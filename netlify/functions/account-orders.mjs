@@ -11,13 +11,14 @@
  *
  * Guest orders remain guest orders. Nothing here requires an account to have
  * existed when the order was placed, and /api/order/:number still answers for
- * anyone holding an order number and the address on it.
+ * anyone holding an order number and a valid private token.
  *
  * What is returned is a receipt: what was bought, what it cost, whether it is
  * paid, and where it is going. Payment credentials do not exist in our
  * database to return.
  */
 
+import { pendingEstimate } from "./_lib/bca.mjs";
 import { ok, fail, serverError, methodNotAllowed } from "./_lib/http.mjs";
 import { getServiceClient } from "./_lib/supabase.mjs";
 import { isAccountsConfigured } from "./_lib/env.mjs";
@@ -46,6 +47,7 @@ export default async (request) => {
         status,
         payment_status,
         customer_name,
+        delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at,
         delivery_method,
         delivery_date,
         delivery_time_window,
@@ -75,8 +77,9 @@ export default async (request) => {
       delivery_date: order.delivery_date,
       delivery_time_window: order.delivery_time_window,
       subtotal_idr: order.subtotal_idr,
-      delivery_fee_idr: order.delivery_fee_idr,
-      total_idr: order.total_idr,
+      delivery_estimate: pendingEstimate(order),
+      delivery_fee_idr: pendingEstimate(order) ? null : order.delivery_fee_idr,
+      total_idr: pendingEstimate(order) ? null : order.total_idr,
       created_at: order.created_at,
       paid_at: order.paid_at,
       items: (order.order_items || []).map((item) => ({

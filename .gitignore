@@ -32,3 +32,4 @@ CatchAStar_*.md
 .wrangler/
 .dev.vars*
 /dist/
+/supabase/.temp/

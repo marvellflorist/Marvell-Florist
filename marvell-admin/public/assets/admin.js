@@ -844,13 +844,22 @@
       </form></details>`;
     const rows = orders.map(o => {
       const pending = o.status === "pending_payment";
-      const late = o.status === "expired" || (pending && Date.parse(o.transfer_due_at) <= Date.now());
+      const review = o.delivery_review_until && !o.delivery_confirmed_at;
+      const until = review ? o.delivery_review_until : o.transfer_due_at;
+      const late = o.status === "expired" || (pending && Date.parse(until) <= Date.now());
       return `<section class="panel bca-row">
-        <h2>${esc(o.public_order_number)} · ${money(o.total_idr)}</h2>
+        <h2>${esc(o.public_order_number)} · ${review ? "Subtotal " + money(o.subtotal_idr) : money(o.total_idr)}</h2>
         <p>${esc(o.customer_name)} · +${esc(o.phone)} · ${esc(o.sales_channel)} · ${esc(o.delivery_date)}</p>
         <p>${esc(o.order_items.map(i=>i.product_name_snapshot).join(", "))}</p>
-        <p class="muted">${late ? "Kedaluwarsa — cek ketersediaan kembali" : pending ? "Menunggu pembayaran" : esc(o.status)}</p>
-        ${owner && (pending || o.status === "expired") ? `<details><summary>Verifikasi mutasi BCA</summary>
+        <p class="muted">${late ? "Kedaluwarsa — cek ketersediaan kembali" : pending ? (review ? "Konfirmasi ongkir" : "Menunggu pembayaran") : esc(o.status)}</p>
+        ${review && pending && !late ? `<form data-bank="confirm_fee" data-id="${o.id}" data-high="${o.delivery_high_idr}" data-base="${o.subtotal_idr}" class="bca-grid">
+          <p>${esc(o.destination)} · ${money(o.delivery_low_idr)} – ${money(o.delivery_high_idr)}</p>
+          <p>Sebelum ${esc(new Date(until).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}))} WIB. Hubungi pembeli jika melebihi estimasi.</p>
+          ${input("Ongkir akhir (Rp)","delivery_fee_idr",'inputmode="numeric" pattern="[0-9]{1,8}" required')}
+          <label><input type="checkbox" name="customer_agreed"> Pembeli menyetujui ongkir di atas estimasi (jika berlaku).</label>
+          <button type="submit" class="primary">Tetapkan ongkir</button>
+        </form>` : ""}
+        ${owner && !review && (pending || o.status === "expired") ? `<details><summary>Verifikasi mutasi BCA</summary>
           <form data-bank="verify" data-id="${o.id}" class="bca-grid">
             ${input("Dana masuk (Rp)","received_idr",'inputmode="numeric" required pattern="[0-9]{1,9}"')}
             ${input("Referensi transaksi bank","reference",'minlength="6" maxlength="80" required autocomplete="off"')}
@@ -889,7 +898,8 @@
       if (state.page !== "bca" || state.auth !== "ready") return;
       state.bankLink = result.link ? result : null;
       state.bankRef = result.order_number;
-      toast(action === "verify" ? "Pembayaran dicatat." : "Tagihan diperbarui.", "ok");
+      toast(action === "verify" ? "Pembayaran dicatat." : action === "confirm_fee"
+        ? "Ongkir dikunci. Minta pembeli memuat ulang tautan yang sama." : "Tagihan diperbarui.", "ok");
       await loadPage();
     } finally { state.savingBank = false; }
   }
@@ -1299,6 +1309,18 @@
         state.bankRef = values.ref.trim(); state.bankLink = null; await loadPage(); return;
       }
       if (form.dataset.bank) {
+        if (form.dataset.bank === "confirm_fee") {
+          const fee = Number(values.delivery_fee_idr);
+          values.customer_agreed = form.elements.customer_agreed.checked;
+          if (fee > Number(form.dataset.high) && !values.customer_agreed) {
+            submitter?.classList.remove("is-busy");
+            return toast("Minta persetujuan pembeli sebelum menetapkan ongkir di atas estimasi.", "error");
+          }
+          if (!confirm("Ongkir " + money(fee) + " · Total " + money(Number(form.dataset.base) + fee) +
+              ". Ongkir akan dikunci. Pembeli punya 30 menit untuk membayar. Lanjutkan?")) {
+            submitter?.classList.remove("is-busy"); return;
+          }
+        }
         await bankAction(form.dataset.bank, form.dataset.id, values);
         submitter?.classList.remove("is-busy"); return;
       }

@@ -67,7 +67,8 @@ test("the migrations are numbered in the order they must run", () => {
       "0012_attribution_and_consent.sql",
       "0013_admin_rpc_acl_and_aal2.sql",
       "0014_ipaymu_sandbox.sql",
-      "0015_bca_orders.sql"
+      "0015_bca_orders.sql",
+      "20261224135830_delivery_estimates.sql"
     ],
     "a new migration needs a number and a place in this list"
   );

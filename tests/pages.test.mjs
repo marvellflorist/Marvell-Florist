@@ -120,7 +120,7 @@ async function renderPage(file, {
       return { ok: true, status: 200, json: async () => catalog };
     }
     if (target.includes("/api/cart/validate")) {
-      const response = typeof cartResponse === "function" ? cartResponse() : cartResponse;
+      const response = typeof cartResponse === "function" ? cartResponse(JSON.parse(init.body)) : cartResponse;
       return { ok: true, status: 200, json: async () => response || { ok: true, lines: [], corrections: [], subtotal_idr: 0, delivery_fee_idr: 0, total_idr: 0 } };
     }
     if (target.includes("/content/featured.json")) {
@@ -851,4 +851,33 @@ test("an order number alone will not open an order", async () => {
   assert.equal(calls[0].body.receipt_token, "", "no token is invented from the reference");
   assert.ok(document.querySelector("[data-order-email-form]"), "the page asks for the email");
   assert.ok(document.querySelector("[data-order-article]").hidden, "no order is shown");
+});
+
+test("Batam delivery gives a range in the bag and checkout, pickup removes the estimate", async () => {
+  const opts = {
+    catalog:{ ...catalogWith([product()]), payments:{ enabled:true,provider:"bca_transfer" } },
+    bag:[{sku:"ST-01",quantity:1}],
+    orderPlan:{date:tomorrow(), timeWindow:"morning",fulfilment:"delivery"},
+    cartResponse: ({delivery_method}) => ({
+      ok:true,lines:[{sku:"ST-01",name:"Roses",quantity:1,unit_price_idr:850000,line_total_idr:850000,available_quantity:1}],
+      corrections:[],subtotal_idr:850000,
+      ...(delivery_method==="delivery" ? {delivery_estimate:{low:10000,high:20000},delivery_fee_idr:null,total_idr:null}
+        : {delivery_fee_idr:0,total_idr:850000})
+    })
+  };
+  const bag = await renderPage("bag.html",opts);
+  assert.equal(bag.document.querySelector("[data-cart-total]").textContent,"Rp860.000 – Rp870.000");
+  const {document} = await renderPage("checkout.html", opts);
+  const field = key => document.querySelector("[" + key + "]");
+  assert.equal(field("data-summary-delivery").textContent,"Rp10.000 – Rp20.000");
+  assert.equal(field("data-summary-total").textContent,"Rp860.000 – Rp870.000");
+  assert.equal(field("data-delivery-address-field").hidden,false);
+  assert.match(field("data-checkout-submit").textContent,/Request delivery quote/);
+  document.querySelector('[name="delivery_method"][value="pickup"]').click();
+  await new Promise(resolve => setTimeout(resolve,30));
+  assert.equal(field("data-summary-total").textContent,"Rp850.000");
+  assert.equal(field("data-delivery-address-field").hidden,true);
+  assert.match(field("data-checkout-submit").textContent,/BCA/);
+  const wa = await renderPage("checkout.html",{...opts,catalog:catalogWith([product()])});
+  assert.match(wa.document.querySelector("[data-checkout-blocked]").textContent,/Rp10.000 – Rp20.000/);
 });

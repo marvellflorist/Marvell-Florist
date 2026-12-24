@@ -1,5 +1,6 @@
--- Only on a disposable database with 0001–0015 applied. Uses simulated JWT claims.
+-- Only on a disposable database with all migrations applied. Uses simulated JWT claims.
 begin;
+set local plpgsql.check_asserts = on;
 do $$
 declare
   actor uuid := gen_random_uuid();
@@ -14,6 +15,11 @@ declare
   bespoke uuid; web uuid; original bytea := gen_random_bytes(32);
 begin
   insert into auth.users(id,email) values(actor,actor::text||'@example.invalid');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',actor,'aal','aal2')::text,true);
+  begin
+    perform public.admin_bca_order('create',gen_random_uuid(),invoice,original);
+    raise exception 'non-staff user accepted';
+  exception when raise_exception then if sqlerrm <> 'STAFF_ACCESS_DENIED' then raise; end if; end;
   insert into public.staff_members(user_id,display_name,role) values(actor,'Test','store_admin');
   perform set_config('request.jwt.claims',jsonb_build_object('sub',actor,'aal','aal1')::text,true);
   begin
@@ -55,6 +61,44 @@ begin
   web := (public.create_bca_checkout(customer,items,0,850000,30,gen_random_uuid(),gen_random_bytes(32))->>'order_id')::uuid;
   perform public.admin_bca_order('cancel',web,'{}');
   assert (select stock_quantity=3 and reserved_quantity=0 from public.products_commerce where sku='TEST-BCA');
+  web := (public.create_bca_checkout(customer,items,0,850000,30,gen_random_uuid(),gen_random_bytes(32))->>'order_id')::uuid;
+  update public.inventory_reservations set expires_at=now()-interval '1 minute' where order_id=web;
+  update public.orders set transfer_due_at=now()-interval '1 minute' where id=web;
+  perform public.admin_bca_order('verify',web,proof||'{"reference":"TEST12347"}'::jsonb);
+  assert (select status='paid' and stock_exception and needs_attention from public.orders where id=web);
+  assert (select stock_quantity=3 and reserved_quantity=0 from public.products_commerce where sku='TEST-BCA');
+  begin
+    perform public.admin_bca_order('verify',web,proof||'{"reference":"TEST12348"}'::jsonb);
+    raise exception 'repeat payment accepted';
+  exception when raise_exception then if sqlerrm <> 'PAYMENT_REVIEW_REQUIRED' then raise; end if; end;
+  customer := customer || '{"delivery_method":"delivery","delivery_address":"Test street","delivery_low_idr":10000,"delivery_high_idr":20000}'::jsonb;
+  web := (public.create_bca_checkout(customer,items,0,850000,30,gen_random_uuid(),gen_random_bytes(32))->>'order_id')::uuid;
+  assert (select transfer_due_at is null and delivery_review_until>now() from public.orders where id=web);
+  begin
+    perform public.admin_bca_order('verify',web,proof||'{"reference":"TEST12349"}'::jsonb);
+    raise exception 'unconfirmed fee accepted';
+  exception when raise_exception then if sqlerrm <> 'DELIVERY_REVIEW_REQUIRED' then raise; end if; end;
+  begin
+    perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":25000}');
+    raise exception 'unapproved surcharge';
+  exception when raise_exception then if sqlerrm <> 'DELIVERY_REVIEW_REQUIRED' then raise; end if; end;
+  update public.staff_members set role='store_admin' where user_id=actor;
+  perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":15000}');
+  assert (select total_idr=865000 and transfer_due_at=now()+interval '30 minutes' from public.orders where id=web);
+  assert (select expires_at=now()+interval '30 minutes' from public.inventory_reservations where order_id=web);
+  begin
+    perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":10000}');
+    raise exception 'changed a confirmed fee';
+  exception when raise_exception then if sqlerrm <> 'DELIVERY_REVIEW_REQUIRED' then raise; end if; end;
+  update public.staff_members set role='owner' where user_id=actor;
+  perform public.admin_bca_order('verify',web,'{"received_idr":865000,"reference":"TEST12349"}');
+  assert (select status='paid' from public.orders where id=web);
+  web := (public.create_bca_checkout(customer,items,0,850000,30,gen_random_uuid(),gen_random_bytes(32))->>'order_id')::uuid;
+  update public.orders set delivery_review_until=now()-interval '1 minute' where id=web;
+  begin
+    perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":10000}');
+    raise exception 'expired quote accepted';
+  exception when raise_exception then if sqlerrm <> 'DELIVERY_REVIEW_REQUIRED' then raise; end if; end;
 end;
 $$;
 rollback;

@@ -21,7 +21,7 @@
  * order as paid.
  */
 
-import { transferDetails } from "./_lib/bca.mjs";
+import { pendingEstimate, transferDetails } from "./_lib/bca.mjs";
 import { readJsonBody, ok, fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
 import { cleanOrderNumber, ValidationError } from "./_lib/validate.mjs";
 import { getServiceClient } from "./_lib/supabase.mjs";
@@ -66,6 +66,7 @@ export default async (request) => {
         payment_status,
         needs_attention,
         fulfillment_state, payment_provider, transfer_due_at,
+        delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at,
         delivery_method,
         delivery_date,
         delivery_time_window,
@@ -116,8 +117,9 @@ export default async (request) => {
         delivery_time_window: data.delivery_time_window,
 
         subtotal_idr: data.subtotal_idr,
-        delivery_fee_idr: data.delivery_fee_idr,
-        total_idr: data.total_idr,
+        delivery_estimate: pendingEstimate(data),
+        delivery_fee_idr: pendingEstimate(data) ? null : data.delivery_fee_idr,
+        total_idr: pendingEstimate(data) ? null : data.total_idr,
         created_at: data.created_at,
         paid_at: data.paid_at,
         items: (data.order_items || []).map((item) => ({

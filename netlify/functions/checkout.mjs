@@ -175,7 +175,10 @@ export default async (request, context) => {
     const createArgs = {
       p_hash: receiptTokenHash(receiptToken),
       p_request: body.request_id,
-      p_customer: customer,
+      p_customer: priced.delivery_estimate ? {
+        ...customer, delivery_low_idr: priced.delivery_estimate.low,
+        delivery_high_idr: priced.delivery_estimate.high
+      } : customer,
       p_items: priced.lines.map((line) => ({
         sku: line.sku,
         quantity: line.quantity,
@@ -184,7 +187,7 @@ export default async (request, context) => {
         selected_options: {},
         production_instructions: ""
       })),
-      p_delivery_fee_idr: priced.delivery_fee_idr,
+      p_delivery_fee_idr: 0,
       p_expected_subtotal_idr: priced.subtotal_idr,
       p_reservation_minutes: appConfig.reservationTtlMinutes
     };
@@ -239,9 +242,10 @@ export default async (request, context) => {
     return ok({
       order_number: created.order_number,
       receipt_token: receiptToken,
-      total_idr: created.total_idr,
+      total_idr: priced.delivery_estimate ? null : created.total_idr,
+      delivery_estimate: priced.delivery_estimate,
       subtotal_idr: created.subtotal_idr,
-      delivery_fee_idr: created.delivery_fee_idr,
+      delivery_fee_idr: priced.delivery_estimate ? null : created.delivery_fee_idr,
       expires_at: created.expires_at,
       payment: {
         ...publicPaymentConfig(),

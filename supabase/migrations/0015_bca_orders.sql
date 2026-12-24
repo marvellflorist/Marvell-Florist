@@ -1,6 +1,9 @@
 -- Apply after 0014. No bank credentials or beneficiary details are stored here.
 begin;
-alter function public.generate_order_number() set search_path = public, extensions, pg_temp;
+set local lock_timeout = '3s';
+-- pgcrypto lives in extensions on hosted projects and public on local installs.
+alter function public.generate_order_number() set search_path = pg_catalog, extensions, public, pg_temp;
+alter function public.set_updated_at() set search_path = pg_catalog, pg_temp;
 alter table public.orders
   add column sales_channel text not null default 'website'
     check (sales_channel in ('website','whatsapp','instagram','store')),
@@ -15,7 +18,7 @@ create index bca_inbox on public.orders(status,created_at desc)
 create or replace function public.create_bca_checkout(p_customer jsonb,p_items jsonb,
   p_delivery_fee_idr int,p_expected_subtotal_idr int,p_reservation_minutes int,
   p_request uuid,p_hash bytea) returns jsonb language plpgsql security definer
-  set search_path=public,pg_temp as $$
+  set search_path=pg_catalog,public,pg_temp as $$
 declare result jsonb;
 begin
   if p_request is null or octet_length(p_hash) is distinct from 32
@@ -37,7 +40,7 @@ grant execute on function public.create_bca_checkout(jsonb,jsonb,int,int,int,uui
 -- A bespoke order is one quoted arrangement or package, with no catalogue stock.
 -- The API checks the staff session and the RPC independently checks its signed JWT.
 create or replace function public.admin_bca_order(p_action text,p_id uuid,p_data jsonb,p_hash bytea default null)
-returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public,pg_temp as $$
 declare
   actor uuid:=auth.uid(); staff_role text; ord public.orders%rowtype;
   amount int; fee int; bank_ref text; event_name text;
@@ -108,7 +111,7 @@ revoke all on function public.admin_bca_order(text,uuid,jsonb,bytea) from public
 grant execute on function public.admin_bca_order(text,uuid,jsonb,bytea) to authenticated;
 -- Phone-only orders receive their receipt through the private link.
 create or replace function public.skip_empty_customer_mail() returns trigger
-language plpgsql security definer set search_path=public,pg_temp as $$
+language plpgsql security definer set search_path=pg_catalog,public,pg_temp as $$
 begin
   if new.recipient_kind='customer' and exists (
     select 1 from public.admin_notifications n join public.orders o on o.id=n.order_id

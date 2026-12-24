@@ -11,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { fetchCommerce } from "./commerce.mjs";
 import { loadProductNameMap, loadRetailProducts } from "./catalog.mjs";
-import { config as appConfig } from "./env.mjs";
+import { deliveryEstimate } from "./bca.mjs";
 
 /**
  * Prices the cart against live state.
@@ -89,15 +89,16 @@ export async function priceCart(requestedLines, { deliveryMethod = "pickup" } = 
     });
   }
 
-  const deliveryFee = deliveryMethod === "delivery" && lines.length ? appConfig.deliveryFeeIdr : 0;
+  const estimate = deliveryMethod === "delivery" && lines.length ? deliveryEstimate() : null;
 
   return {
-    quote: createHash("sha256").update(JSON.stringify([deliveryMethod, deliveryFee,
+    quote: createHash("sha256").update(JSON.stringify([deliveryMethod, estimate,
       lines.map(({ sku, quantity, unit_price_idr }) => [sku, quantity, unit_price_idr])])).digest("hex"),
     lines,
     corrections,
     subtotal_idr: subtotal,
-    delivery_fee_idr: deliveryFee,
-    total_idr: subtotal + deliveryFee
+    delivery_estimate: estimate,
+    delivery_fee_idr: estimate ? null : 0,
+    total_idr: estimate ? null : subtotal
   };
 }

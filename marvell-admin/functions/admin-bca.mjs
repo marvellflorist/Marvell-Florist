@@ -46,22 +46,27 @@ export default async function adminBca(request) {
     if (request.method === "GET") {
       const search = new URL(request.url).searchParams;
       let query = getServiceClient().from("orders")
-        .select("id, public_order_number, sales_channel, customer_name, phone, total_idr, status, transfer_due_at, delivery_date, order_items(product_name_snapshot)")
+        .select("id, public_order_number, sales_channel, customer_name, phone, subtotal_idr, total_idr, status, transfer_due_at, delivery_date, delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at, delivery_address, delivery_unit, order_items(product_name_snapshot)")
         .eq("payment_provider", "bca_transfer");
       if (search.get("ref")) query = query.eq("public_order_number", cleanOrderNumber(search.get("ref")));
       else query = query.eq("status", search.get("status") === "expired" ? "expired" : "pending_payment");
       const { data, error } = await query.order("created_at", { ascending: false }).limit(101);
       if (error) throw error;
-      return reply(ok({ orders: data.slice(0, 100), more: data.length > 100, enabled: !!beneficiary() }));
+      return reply(ok({ orders: data.slice(0, 100).map(({delivery_address,delivery_unit,...o}) => ({
+        ...o, ...(o.delivery_review_until && !o.delivery_confirmed_at && o.status === "pending_payment"
+          ? { destination: [delivery_address,delivery_unit].filter(Boolean).join(", ") } : {})
+      })), more: data.length > 100, enabled: !!beneficiary() }));
     }
     const body = await readJsonBody(request, 8192);
     const { action, id } = body;
-    if (!UUID.test(id) || !["create", "replace_link", "verify", "cancel"].includes(action)) return deny();
+    if (!UUID.test(id) || !["create", "replace_link", "verify", "confirm_fee", "cancel"].includes(action)) return deny();
     if (action === "verify" && session.staff.role !== "owner") return deny();
     if (action === "create" && !beneficiary())
       return reply(fail("offline", "Rekening BCA belum diaktifkan.", 503));
     const token = ["create", "replace_link"].includes(action) ? newReceiptToken() : null;
-    const data = action === "create" ? invoiceData(body) : action === "verify"
+    const data = action === "create" ? invoiceData(body) : action === "confirm_fee"
+      ? { delivery_fee_idr: rupiah(body.delivery_fee_idr), customer_agreed: body.customer_agreed === true }
+      : action === "verify"
       ? { received_idr: rupiah(body.received_idr, 1), reference: cleanText(body.reference, { required: true, max: 80 }) } : {};
     const { data: result, error } = await userClient(session).rpc("admin_bca_order", {
       p_action: action, p_id: id, p_data: data, p_hash: token ? receiptTokenHash(token) : null

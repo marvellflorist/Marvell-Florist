@@ -4,14 +4,14 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { JSDOM } from "jsdom";
 import { invoiceData } from "../marvell-admin/functions/admin-bca.mjs";
-import { beneficiary, publicPaymentConfig, transferDetails } from "../netlify/functions/_lib/bca.mjs";
+import { deliveryEstimate, pendingEstimate, beneficiary, publicPaymentConfig, transferDetails } from "../netlify/functions/_lib/bca.mjs";
 import google from "../netlify/functions/account-google.mjs";
 
 const origin = "https://example.invalid";
 Object.assign(process.env, { SITE_ORIGIN: origin, SUPABASE_URL: origin,
   SUPABASE_ANON_KEY: "demo", SUPABASE_SERVICE_ROLE_KEY: "demo", BREVO_API_KEY: "demo",
   BCA_TRANSFERS_ENABLED: "false", BCA_ACCOUNT_NUMBER: "0000000000",
-  BCA_BENEFICIARY: "CV MARVELL FLORIST", DELIVERY_FEE_IDR:"0", MARVELL_COMMERCE_TEST:"false" });
+  BCA_BENEFICIARY: "CV MARVELL FLORIST", DELIVERY_LOW_IDR:"10000", DELIVERY_HIGH_IDR:"20000", MARVELL_COMMERCE_TEST:"false" });
 
 test("account details only appear on valid pending invoices with explicit activation", () => {
   assert.equal(beneficiary(), null);
@@ -22,6 +22,12 @@ test("account details only appear on valid pending invoices with explicit activa
   assert.equal(transferDetails(row, 999).account, "0000000000");
   assert.equal(transferDetails(row, 1000), null);
   assert.equal(transferDetails({...row,status:"paid"}, 999), null);
+  const pending = {...row, delivery_review_until:row.transfer_due_at, delivery_low_idr:10000, delivery_high_idr:20000};
+  assert.equal(transferDetails(pending, 999), null);
+  assert.deepEqual(pendingEstimate(pending),{low:10000, high:20000, until:row.transfer_due_at});
+  assert.deepEqual(deliveryEstimate(),{low:10000,high:20000});
+  process.env.BCA_BENEFICIARY = "MARVELL FLORIST CV";
+  assert.equal(beneficiary().name, "MARVELL FLORIST CV");
   process.env.BCA_BENEFICIARY = "Unverified";
   assert.equal(beneficiary(), null);
 });
@@ -81,7 +87,8 @@ for (const role of ["store_admin","owner"]) test(role+" BCA controls and private
   assert.equal(!!window.document.querySelector('form[data-bank="verify"]'),role==="owner");
 });
 
-for (const status of ["pending_payment","paid","expired"]) test("private BCA order page " + status, async t => {
+for (const mode of ["pending_payment","paid","expired","estimate"]) test("private BCA order page " + mode, async t => {
+  const status = mode === "estimate" ? "pending_payment" : mode;
   const html = await readFile(new URL("../order.html",import.meta.url),"utf8");
   const token = "a".repeat(43);
   const {window} = new JSDOM(html,{url:origin+"/order/MV-2345-6789#receipt="+token,runScripts:"outside-only"});
@@ -91,6 +98,8 @@ for (const status of ["pending_payment","paid","expired"]) test("private BCA ord
     items:[{sku:"CUSTOM",name:"<img id=unsafe>",quantity:1,line_total_idr:850000}],
     transfer_due_at:new Date(Date.now()+60000).toISOString(), paid_at:new Date().toISOString(),
     beneficiary:{name:"CV MARVELL FLORIST", account:"0000000000"}};
+  if (mode === "estimate") Object.assign(order, {delivery_method:"delivery",total_idr:null,delivery_fee_idr:null,
+    delivery_estimate:{low:10000,high:20000,until:order.transfer_due_at}});
   const requests=[];
   window.fetch = async (path,init) => {
     requests.push({path,body:init?.body});
@@ -104,7 +113,13 @@ for (const status of ["pending_payment","paid","expired"]) test("private BCA ord
   assert.equal(JSON.parse(requests.find(r=>r.path.startsWith("/api/order/")).body).receipt_token,token);
   const doc = window.document;
   assert.equal(doc.querySelector("#unsafe"),null);
-  assert.equal(doc.querySelector("[data-transfer]").textContent.includes("0000000000"),status==="pending_payment");
+  assert.equal(doc.querySelector("[data-transfer]").textContent.includes("0000000000"),mode==="pending_payment");
+  if (mode==="estimate") {
+    assert.equal(doc.querySelector("[data-order-total]").textContent,"Rp860.000 – Rp870.000");
+    assert.match(doc.querySelector("[data-order-status]").textContent,/Awaiting delivery quote/);
+    const url = doc.querySelector("[data-order-whatsapp]").href;
+    assert.ok(url.includes(order.order_number) && !url.includes(token));
+  }
   assert.equal(doc.querySelector("[data-print]").hidden,status!=="paid");
   if (status==="paid") assert.match(doc.querySelector('[aria-current="step"]').textContent,/Ready for pickup/);
 });

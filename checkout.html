@@ -378,6 +378,11 @@ header, header::before, header::after {
     blocked.innerHTML = html;
   }
 
+  function submitLabel() {
+    return cart?.delivery_estimate ? t("Request delivery quote","Minta konfirmasi ongkir")
+      : t("Get BCA transfer details", "Lihat rekening BCA");
+  }
+
   function renderSummary() {
     el("[data-summary-items]").innerHTML = cart.lines.map((line) => {
       const image = safeImage(line.image);
@@ -396,10 +401,18 @@ header, header::before, header::after {
     }).join("");
 
     setText("[data-summary-subtotal]", formatIdr(cart.subtotal_idr));
-    setText("[data-summary-delivery]", cart.delivery_fee_idr > 0
-      ? formatIdr(cart.delivery_fee_idr)
-      : t("No delivery charge", "Tanpa biaya pengiriman"));
-    setText("[data-summary-total]", formatIdr(cart.total_idr));
+    const estimate = cart.delivery_estimate;
+    const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
+    setText("[data-summary-delivery-label]", estimate ? t("Est. delivery", "Estimasi ongkir") : t("Delivery","Pengantaran"));
+    setText("[data-summary-total-label]", estimate ? t("Est. total","Estimasi total") : t("Total","Total"));
+    setText("[data-summary-delivery]", estimate ? range(0) : formatIdr(cart.delivery_fee_idr || 0));
+    setText("[data-summary-total]", estimate ? range(cart.subtotal_idr) : formatIdr(cart.total_idr));
+    setText("[data-checkout-submit]", submitLabel());
+    setText("[data-payment-note]", estimate ? t(
+      "Batam delivery is estimated. Send your address for a final quote. We’ll ask before exceeding the range. Wait for the invoice before paying.",
+      "Ongkir Batam masih berupa estimasi. Kirim alamat untuk konfirmasi biaya. Kami akan meminta persetujuan jika ongkir melebihi estimasi. Tunggu tagihan sebelum membayar."
+    ) : t("Review your total. Transfer only to the company account shown on your invoice.",
+      "Periksa total. Transfer hanya ke rekening perusahaan pada tagihan Anda."));
   }
 
   function showNotice(message, isError = true, corrections = []) {
@@ -495,7 +508,7 @@ header, header::before, header::after {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || el("[data-checkout-submit]").disabled) return;
 
     clearFieldErrors();
     const values = readForm();
@@ -546,12 +559,12 @@ header, header::before, header::after {
         ));
         submitting = false;
         submit.disabled = false;
-        submit.textContent = t("Get BCA transfer details", "Lihat rekening BCA");
+        submit.textContent = submitLabel();
         return;
       }
 
       // The invoice remains unpaid until the owner verifies the bank credit.
-      window.MarvellAnalytics?.track?.("payment_started");
+      if (!result.delivery_estimate) window.MarvellAnalytics?.track?.("payment_started");
 
       // The reference is public; the random receipt token authorizes this
       // browser to view the receipt on the private invoice page.
@@ -570,7 +583,11 @@ header, header::before, header::after {
       ));
       submitting = false;
       submit.disabled = false;
-      submit.textContent = t("Get BCA transfer details", "Lihat rekening BCA");
+      submit.textContent = submitLabel();
+    } finally {
+      submitting = false;
+      submit.disabled = false;
+      submit.textContent = submitLabel();
     }
   }
 
@@ -658,7 +675,12 @@ header, header::before, header::after {
         const field = el("[data-delivery-address-field]");
         field.hidden = !isDelivery;
         form.querySelector('[name="delivery_address"]').required = isDelivery;
-        await refresh();
+        const choices = [...form.querySelectorAll('[name="delivery_method"]')];
+        const button = el("[data-checkout-submit]");
+        choices.forEach(choice => choice.disabled = true);
+        button.disabled = true;
+        try { await refresh(); }
+        finally { choices.forEach(choice => choice.disabled = false); button.disabled = false; }
       });
     });
   }
@@ -705,7 +727,11 @@ header, header::before, header::after {
       const waHref = `https://wa.me/${CUSTOM_REQUEST_PHONE}?text=${encodeURIComponent(
         `Hello, I would like to order: ${cart.lines.map((line) => `${line.name} (${line.sku}) x${line.quantity}`).join(", ")}${savedGiftMessage ? `\nCard message: ${savedGiftMessage}` : ""}`
       )}`;
+      const e = cart.delivery_estimate;
+      const guide = e ? t("Estimated Batam delivery","Estimasi ongkir Batam") + " " +
+        formatIdr(e.low) + " – " + formatIdr(e.high) + ". " + t("We’ll confirm the final fee on WhatsApp.","Kami konfirmasi ongkir akhir lewat WhatsApp.") : "";
       showBlocked("shop-notice", `
+        ${guide ? "<p>" + escapeHtml(guide) + "</p>" : ""}
         <span>${escapeHtml(t(
           "Online payment is not live yet. Your bag is saved — send it to us on WhatsApp and we will complete the order with you personally.",
           "Pembayaran online belum aktif. Tas Anda tersimpan — kirimkan kepada kami lewat WhatsApp dan kami akan menyelesaikan pesanan bersama Anda."
@@ -722,10 +748,9 @@ header, header::before, header::after {
       const cardMessageField = form.querySelector('[name="card_message"]');
       if (cardMessageField instanceof HTMLTextAreaElement && !cardMessageField.value) cardMessageField.value = giftMessage;
     } catch (_error) {}
-    setText("[data-payment-note]", t(
-      "Review the total before continuing. Transfer only to the company account shown on your invoice. Our team verifies each payment.",
-      "Periksa total sebelum melanjutkan. Transfer hanya ke rekening perusahaan di tagihan Anda. Tim kami memeriksa setiap pembayaran."
-    ));
+    const delivery = form.querySelector('[name="delivery_method"]:checked')?.value === "delivery";
+    el("[data-delivery-address-field]").hidden = !delivery;
+    form.querySelector('[name="delivery_address"]').required = delivery;
 
     bindDeliveryToggle();
     form.addEventListener("submit", handleSubmit);

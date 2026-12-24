@@ -319,6 +319,30 @@ header, header::before, header::after {
       return;
     }
     if (order.status === "refunded") return;
+    if (order.delivery_estimate) {
+      const estimate = order.delivery_estimate;
+      const left = Date.parse(estimate.until) - Date.now();
+      if (pending && left > 0) {
+        const wa = el("[data-order-whatsapp]");
+        wa.textContent = t("Ask for my delivery quote","Konfirmasi ongkir via WhatsApp");
+        const request = t("Hello, please confirm the delivery fee for order ","Halo, mohon konfirmasi ongkir pesanan ") + order.order_number;
+        wa.href = "https://wa.me/" + ORDER_PHONE + "?text=" + encodeURIComponent(request);
+      }
+      const open = pending && left > 0;
+      const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
+      el("[data-order-delivery-label]").textContent = t("Est. delivery","Estimasi ongkir");
+      el("[data-order-delivery]").textContent = range(0);
+      el("[data-order-total-label]").textContent = t("Est. total","Estimasi total");
+      el("[data-order-total]").textContent = range(order.subtotal_idr);
+      el("[data-order-kicker]").textContent = t("Marvell Florist · Delivery request","Marvell Florist · Permintaan pengiriman");
+      if (pending) el("[data-order-status]").textContent = open ? t("Awaiting delivery quote","Menunggu konfirmasi ongkir") : t("Expired","Kedaluwarsa");
+      msg.textContent = open ? t("Please wait to pay. Message our team on WhatsApp with this order number and refresh here for your final invoice. Stock held until ",
+        "Jangan transfer dulu. Hubungi tim kami lewat WhatsApp dengan nomor pesanan ini dan perbarui halaman untuk melihat tagihan akhir. Stok ditahan sampai ") + time(estimate.until) + "."
+        : t("This request has closed. Do not transfer. Contact us to check availability.",
+          "Permintaan ini telah ditutup. Jangan transfer. Hubungi kami untuk cek ketersediaan.");
+      if (open) deadlineTimer = setTimeout(() => renderTransfer(order), left + 50);
+      return;
+    }
     const remaining = Date.parse(order.transfer_due_at) - Date.now();
     if (!pending || !order.beneficiary || !(remaining > 0)) {
       msg.textContent = t("Please do not transfer. If you already paid, contact us with your order number.",

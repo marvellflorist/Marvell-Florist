@@ -86,9 +86,6 @@ export const config = {
   get reservationTtlMinutes() {
     return Math.min(Math.max(intEnv("RESERVATION_TTL_MINUTES", 30), 5), 240);
   },
-  get deliveryFeeIdr() {
-    return Math.max(intEnv("DELIVERY_FEE_IDR", 0), 0);
-  },
   get siteOrigin() {
     return env("SITE_ORIGIN", env("URL", "https://marvellflorist.com"));
   },

@@ -829,13 +829,14 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
 
     loading.hidden = false;
     const featuredLinksPending = loadFeaturedLinks();
-    let cart = await Shop.validateBag();
+    const deliveryMethod = window.MarvellBag?.readOrderPlan?.()?.fulfilment || "pickup";
+    let cart = await Shop.validateBag({deliveryMethod});
 
     // Bring local storage in line with what the server will actually honour,
     // then re-price against the corrected bag.
     if (cart?.ok && Shop.applyCorrections(cart.corrections)) {
       const corrections = cart.corrections;
-      cart = await Shop.validateBag();
+      cart = await Shop.validateBag({deliveryMethod});
       if (cart?.ok) cart.corrections = corrections;
     }
 
@@ -877,8 +878,12 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
       `${cart.lines.length} rangkaian`
     );
     el("[data-cart-subtotal]").textContent = formatIdr(cart.subtotal_idr);
-    el("[data-cart-delivery]").textContent = t("Confirmed at checkout", "Dikonfirmasi saat checkout");
-    el("[data-cart-total]").textContent = formatIdr(cart.total_idr);
+    const estimate = cart.delivery_estimate;
+    const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
+    el("[data-cart-delivery-label]").textContent = estimate ? t("Est. delivery", "Estimasi ongkir") : t("Delivery", "Pengantaran");
+    el("[data-cart-delivery]").textContent = estimate ? range(0) : t("Confirmed at checkout", "Dikonfirmasi saat checkout");
+    el("[data-cart-total-label]").textContent = estimate ? t("Est. total", "Estimasi total") : t("Total", "Total");
+    el("[data-cart-total]").textContent = estimate ? range(cart.subtotal_idr) : formatIdr(cart.total_idr);
   }
 
   /**
