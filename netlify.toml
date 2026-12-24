@@ -70,6 +70,36 @@
 # sign-in email loads its images from it.
 # ---------------------------------------------------------------------------
 [[redirects]]
+  from = "/workers/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/dist/*"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/wrangler.store.jsonc"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/wrangler.admin.jsonc"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/BCA-CLOUDFLARE.md"
+  to = "/index.html"
+  status = 404
+  force = true
+
+[[redirects]]
   from = "/supabase/*"
   to = "/index.html"
   status = 404

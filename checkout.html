@@ -259,7 +259,7 @@ header, header::before, header::after {
         <span data-summary-total-label>Total</span>
         <span data-summary-total>—</span>
       </div>
-      <button class="shop-btn is-full" type="submit" data-checkout-submit>Pay Now</button>
+      <button class="shop-btn is-full" type="submit" data-checkout-submit>Get BCA transfer details</button>
       <p class="shop-lede" style="font-size:12px;line-height:1.65;" data-payment-note></p>
     </aside>
   </form>
@@ -279,6 +279,7 @@ header, header::before, header::after {
   const blocked = el("[data-checkout-blocked]");
 
   let cart = null;
+  const requestId = crypto.randomUUID();
   let payments = { enabled: false };
   let submitting = false;
 
@@ -364,7 +365,7 @@ header, header::before, header::after {
     setText("[data-summary-subtotal-label]", t("Subtotal", "Subtotal"));
     setText("[data-summary-delivery-label]", t("Delivery", "Pengantaran"));
     setText("[data-summary-total-label]", t("Total", "Total"));
-    setText("[data-checkout-submit]", t("Pay Now", "Bayar Sekarang"));
+    setText("[data-checkout-submit]", t("Get BCA transfer details", "Lihat rekening BCA"));
     document.querySelectorAll("[data-optional-3],[data-optional-4],[data-optional-5]")
       .forEach((node) => { node.textContent = t("optional", "opsional"); });
   }
@@ -397,7 +398,7 @@ header, header::before, header::after {
     setText("[data-summary-subtotal]", formatIdr(cart.subtotal_idr));
     setText("[data-summary-delivery]", cart.delivery_fee_idr > 0
       ? formatIdr(cart.delivery_fee_idr)
-      : t("Confirmed after checkout", "Dikonfirmasi setelah checkout"));
+      : t("No delivery charge", "Tanpa biaya pengiriman"));
     setText("[data-summary-total]", formatIdr(cart.total_idr));
   }
 
@@ -510,6 +511,7 @@ header, header::before, header::after {
     try {
       const result = await Shop.postJson("/api/checkout", {
         ...values,
+        request_id: requestId, quote: cart.quote,
         analytics_session_id: window.MarvellConsent?.sessionId?.() || "",
         items: Bag.read()
       });
@@ -544,23 +546,23 @@ header, header::before, header::after {
         ));
         submitting = false;
         submit.disabled = false;
-        submit.textContent = t("Pay Now", "Bayar Sekarang");
+        submit.textContent = t("Get BCA transfer details", "Lihat rekening BCA");
         return;
       }
 
-      // Nothing is paid yet. iPaymu collects payment on its hosted sandbox page;
-      // our order only becomes paid when the signed webhook arrives.
+      // The invoice remains unpaid until the owner verifies the bank credit.
       window.MarvellAnalytics?.track?.("payment_started");
 
       // The reference is public; the random receipt token authorizes this
-      // browser to view the receipt after returning from iPaymu.
+      // browser to view the receipt on the private invoice page.
       try {
         window.sessionStorage.setItem(`marvell-receipt:${result.order_number}`, result.receipt_token);
       } catch (_error) {
         // An email receipt or a fresh link request can restore access.
       }
       try { window.sessionStorage.removeItem("marvell-cart-gift-message"); } catch (_error) {}
-      window.location.assign(result.payment.payment_url);
+      Bag.clear();
+      window.location.assign("/order/" + encodeURIComponent(result.order_number) + "#receipt=" + encodeURIComponent(result.receipt_token));
     } catch (_error) {
       showNotice(t(
         "We could not reach the payment service. Please check your connection and try again.",
@@ -568,7 +570,7 @@ header, header::before, header::after {
       ));
       submitting = false;
       submit.disabled = false;
-      submit.textContent = t("Pay Now", "Bayar Sekarang");
+      submit.textContent = t("Get BCA transfer details", "Lihat rekening BCA");
     }
   }
 
@@ -721,8 +723,8 @@ header, header::before, header::after {
       if (cardMessageField instanceof HTMLTextAreaElement && !cardMessageField.value) cardMessageField.value = giftMessage;
     } catch (_error) {}
     setText("[data-payment-note]", t(
-      "Sandbox payment is handled securely on iPaymu's hosted checkout. Marvell never sees or stores your card details.",
-      "Pembayaran sandbox ditangani dengan aman di halaman iPaymu. Marvell tidak pernah melihat atau menyimpan detail kartu Anda."
+      "Review the total before continuing. Transfer only to the company account shown on your invoice. Our team verifies each payment.",
+      "Periksa total sebelum melanjutkan. Transfer hanya ke rekening perusahaan di tagihan Anda. Tim kami memeriksa setiap pembayaran."
     ));
 
     bindDeliveryToggle();

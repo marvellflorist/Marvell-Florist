@@ -543,6 +543,7 @@
     const role = state.staff.role;
     const items = [{ key: "home", label: "Beranda", glyph: "home" },
       { key: "orders", label: "Pesanan", glyph: "orders" }];
+    if (["owner","store_admin"].includes(role)) items.push({ key: "bca", label: "Pembayaran", glyph: "sales" });
     if (role !== "delivery") items.push({ key: "cards", label: "Kartu Ucapan", glyph: "card" });
     if (role !== "florist") items.push({ key: "delivery", label: "Pengiriman", glyph: "delivery" });
     if (["owner", "store_admin", "florist"].includes(role)) items.push({ key: "stock", label: "Produk & Stok", glyph: "stock" });
@@ -818,6 +819,82 @@
 
   /* ─── Other pages ──────────────────────────────────────────────────────── */
 
+  function paymentView() {
+    if (state.loading) return shell(skeletonList(3), "Pembayaran BCA", "Memuat…");
+    const { orders = [], more, enabled } = state.bank || {};
+    const owner = state.staff.role === "owner";
+    const input = (label, name, attrs = "required") =>
+      `<label>${label}<input name="${name}" ${attrs}></label>`;
+    const create = `<details class="panel"><summary>Buat tagihan khusus</summary>
+      <p class="muted">Satu paket sesuai kesepakatan. Periksa ketersediaan sendiri. Stok katalog tidak berkurang. Tagihan berlaku 24 jam.</p>
+      <form data-bank="create" data-id="${crypto.randomUUID()}" class="bca-grid">
+        <label>Asal pesanan<select name="channel"><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="store">Toko</option></select></label>
+        ${input("Nama pemesan","customer_name")}${input("WhatsApp pemesan","phone",'type="tel" required')}
+        ${input("Email pemesan (opsional)","email",'type="email"')}
+        ${input("Rincian paket","description",'maxlength="180" required')}
+        ${input("Harga paket (Rp)","subtotal_idr",'inputmode="numeric" pattern="[0-9]{1,9}" required')}
+        <label>Metode<select name="delivery_method"><option value="pickup">Ambil di toko</option><option value="delivery">Antar</option></select></label>
+        ${input("Ongkir (Rp)","delivery_fee_idr",'inputmode="numeric" pattern="[0-9]{1,9}" value="0" required')}
+        ${input("Tanggal","delivery_date",`type="date" min="${jakartaDay()}" required`)}
+        <label>Waktu<select name="delivery_time_window"><option value="morning">Pagi</option><option value="afternoon">Siang</option></select></label>
+        ${input("Penerima (wajib untuk antar)","recipient_name","")}${input("Telepon penerima","recipient_phone",'type="tel"')}
+        ${input("Alamat pengiriman","delivery_address","")}${input("Kartu ucapan","card_message","")}
+        ${input("Catatan internal","order_notes","")}
+        <button type="submit" class="primary">Buat tagihan</button>
+      </form></details>`;
+    const rows = orders.map(o => {
+      const pending = o.status === "pending_payment";
+      const late = o.status === "expired" || (pending && Date.parse(o.transfer_due_at) <= Date.now());
+      return `<section class="panel bca-row">
+        <h2>${esc(o.public_order_number)} · ${money(o.total_idr)}</h2>
+        <p>${esc(o.customer_name)} · +${esc(o.phone)} · ${esc(o.sales_channel)} · ${esc(o.delivery_date)}</p>
+        <p>${esc(o.order_items.map(i=>i.product_name_snapshot).join(", "))}</p>
+        <p class="muted">${late ? "Kedaluwarsa — cek ketersediaan kembali" : pending ? "Menunggu pembayaran" : esc(o.status)}</p>
+        ${owner && (pending || o.status === "expired") ? `<details><summary>Verifikasi mutasi BCA</summary>
+          <form data-bank="verify" data-id="${o.id}" class="bca-grid">
+            ${input("Dana masuk (Rp)","received_idr",'inputmode="numeric" required pattern="[0-9]{1,9}"')}
+            ${input("Referensi transaksi bank","reference",'minlength="6" maxlength="80" required autocomplete="off"')}
+            <label><input type="checkbox" required> Saya sudah mencocokkan dana masuk di rekening BCA perusahaan.</label>
+            <button type="submit" class="primary">Konfirmasi lunas</button>
+          </form></details>` : ""}
+        <div class="bca-buttons">
+          <button class="secondary" data-bank-action="replace_link" data-id="${o.id}">Ganti tautan pribadi</button>
+          ${pending ? `<button class="secondary" data-bank-action="cancel" data-id="${o.id}">Batalkan tagihan</button>` : ""}
+          ${o.status === "paid" ? `<button class="primary" data-order-id="${o.id}">Buka pesanan</button>` : ""}
+        </div></section>`;
+    }).join("");
+    shell(`<div class="bca-row">
+      ${state.bankLink ? `<section class="panel"><h2>${esc(state.bankLink.order_number)}</h2>
+        <p>Kirim hanya ke pemesan lewat chat pribadi. Tautan berlaku 30 hari. Salin sebelum meninggalkan halaman ini.</p>
+        <input aria-label="Tautan pribadi" readonly value="${esc(state.bankLink.link)}">
+        <button class="primary" data-copy-link>Salin tautan</button></section>` : ""}
+      ${enabled ? create : '<p class="notice">Pembuatan tagihan belum aktif. Periksa pengaturan rekening.</p>'}
+      <form data-bank="search" class="bca-buttons"><input aria-label="Nomor pesanan" placeholder="MV-XXXX-XXXX" name="ref" value="${esc(state.bankRef || "")}">
+        <button type="submit" class="secondary">Cari</button>
+        <button type="button" class="secondary" data-bank-list="pending">Menunggu</button>
+        <button type="button" class="secondary" data-bank-list="expired">Kedaluwarsa</button></form>
+      ${more ? '<p>100 tagihan terbaru. Cari nomor pesanan untuk tagihan lainnya.</p>' : ""}
+      ${rows || '<p class="muted">Tidak ada tagihan yang cocok.</p>'}</div>`,
+      "Pembayaran BCA", "Periksa mutasi rekening perusahaan. Bukti transfer dari pembeli saja tidak cukup.");
+  }
+
+  async function bankAction(action, id, values = {}) {
+    if (state.savingBank) return;
+    if (action === "verify" && !confirm("Konfirmasi dana masuk dan teruskan ke tim produksi?")) return;
+    if (action === "cancel" && !confirm("Batalkan tagihan yang belum dibayar dan lepas reservasi stok?")) return;
+    if (action === "replace_link" && !confirm("Nonaktifkan semua tautan lama dan buat tautan baru?")) return;
+    state.savingBank = true;
+    try {
+      const result = await api("/api/admin/bca", { method: "POST", body: { ...values, action, id } });
+      if (state.page !== "bca" || state.auth !== "ready") return;
+      state.bankLink = result.link ? result : null;
+      state.bankRef = result.order_number;
+      toast(action === "verify" ? "Pembayaran dicatat." : "Tagihan diperbarui.", "ok");
+      await loadPage();
+    } finally { state.savingBank = false; }
+  }
+
+
   function stockView() {
     if (state.loading) { shell(skeletonList(5), "Produk & Stok", "Memuat…"); return; }
     const manager = ["owner", "store_admin"].includes(state.staff.role);
@@ -873,7 +950,7 @@
       </select></label>` : "";
 
     if (state.loading) {
-      shell(skeletonStats(), "Penjualan", "Ringkasan pesanan online yang sudah lunas; bukan laporan akuntansi.", periodSelect);
+      shell(skeletonStats(), "Penjualan", "Ringkasan pesanan yang sudah lunas.", periodSelect);
       return;
     }
     const s = state.sales || {};
@@ -893,18 +970,19 @@
           <p class="stat-note">${esc(s.units_per_order ?? 0)} unit per pesanan</p></div>` : ""}
       </div>
       ${s.truncated ? `<p class="notice">${I.alert()}<span>Data melebihi 5.000 pesanan. Ringkasan ini belum lengkap.</span></p>` : ""}
-      ${owner ? `<section class="panel"><h2>Rincian Pesanan Online</h2>
+      ${owner ? `<section class="panel"><h2>Rincian Pesanan</h2>
         <dl class="facts">
           ${fact("Penjualan produk", money(s.product_sales_idr))}
           ${fact("Biaya pengiriman", money(s.delivery_income_idr))}
           ${fact("Dana dikembalikan", `${s.refunded_orders || 0} pesanan`)}
         </dl>
         <p class="stat-note">Nilai pengembalian parsial dan biaya pembayaran belum tersedia.</p></section>
+        ${rankPanel("Asal pesanan", s.order_channels, "name")}
         ${rankPanel("Produk", s.products, "name")}
         ${s.attribution_available
           ? `${rankPanel("Kanal", s.channels, "name")}${rankPanel("Kampanye", s.campaigns, "name")}`
           : `<section class="panel"><h2>Kanal &amp; Kampanye</h2><p class="muted">Data kanal dan kampanye belum tersedia.</p></section>`}` : ""}`;
-    shell(content, "Penjualan", "Ringkasan pesanan online yang sudah lunas; bukan laporan akuntansi.", periodSelect);
+    shell(content, "Penjualan", "Ringkasan pesanan yang sudah lunas.", periodSelect);
   }
 
   function noticesView() {
@@ -1000,6 +1078,7 @@
   function render() {
     if (state.auth !== "ready") return authView();
     if (["home", "orders", "cards", "delivery"].includes(state.page)) return queueView();
+    if (state.page === "bca") return paymentView();
     if (state.page === "stock") return stockView();
     if (state.page === "sales") return salesView();
     if (state.page === "notices") return noticesView();
@@ -1086,6 +1165,10 @@
         state.loading = false;
         await loadQueue();
       } else {
+        if (state.page === "bca") {
+          state.bank = null;
+          state.bank = await api("/api/admin/bca?" + new URLSearchParams({ref: state.bankRef || "", status: state.bankList || ""}));
+        }
         if (state.page === "stock") state.stock = (await api("/api/admin/stock")).products || [];
         if (state.page === "sales") state.sales = await api(`/api/admin/sales?period=${state.salesPeriod}`);
         if (state.page === "notices") {
@@ -1134,6 +1217,7 @@
   }
 
   async function changePage(page) {
+    state.bankLink = null; state.bankRef = ""; state.bankList = ""; state.bank = null;
     state.page = page;
     state.order = null;
     state.filter = "";
@@ -1211,6 +1295,13 @@
     submitter?.classList.add("is-busy");
     const values = Object.fromEntries(new FormData(form));
     try {
+      if (form.dataset.bank === "search") {
+        state.bankRef = values.ref.trim(); state.bankLink = null; await loadPage(); return;
+      }
+      if (form.dataset.bank) {
+        await bankAction(form.dataset.bank, form.dataset.id, values);
+        submitter?.classList.remove("is-busy"); return;
+      }
       if (form.id === "email-form") {
         state.email = String(values.email || "").trim();
         await api("/api/admin/sign-in", { method: "POST", body: { email: state.email } });
@@ -1291,6 +1382,14 @@
     state.message = "";
 
     try {
+      if (target.hasAttribute("data-copy-link")) {
+        await navigator.clipboard.writeText(state.bankLink.link); toast("Tautan disalin.", "ok"); return;
+      }
+      if (target.dataset.bankList) {
+        state.bankRef = ""; state.bankLink = null; state.bankList = target.dataset.bankList;
+        await loadPage(); return;
+      }
+      if (target.dataset.bankAction) { await bankAction(target.dataset.bankAction, target.dataset.id); return; }
       if (page) await changePage(page);
       else if (queue) { state.queue = queue; state.order = null; state.filter = ""; await loadQueue(); }
       else if (id) { state.page = "orders"; await openOrder(id); }
@@ -1318,6 +1417,7 @@
       else if (action === "enroll" || action === "restart-enroll") await startEnrollment(target);
 
       else if (action === "sign-out") {
+        state.bankLink = null; state.bank = null; state.bankRef = "";
         if (!await confirmModal({ title: "Keluar dari Marvell Admin?",
           message: "Anda perlu memasukkan kode masuk dan verifikasi dua langkah lagi.",
           glyph: "logout", tone: "alert", danger: true, confirmLabel: "Keluar" })) return;

@@ -8,6 +8,7 @@
  * Nothing here reads a price from its caller.
  */
 
+import { createHash } from "node:crypto";
 import { fetchCommerce } from "./commerce.mjs";
 import { loadProductNameMap, loadRetailProducts } from "./catalog.mjs";
 import { config as appConfig } from "./env.mjs";
@@ -91,6 +92,8 @@ export async function priceCart(requestedLines, { deliveryMethod = "pickup" } = 
   const deliveryFee = deliveryMethod === "delivery" && lines.length ? appConfig.deliveryFeeIdr : 0;
 
   return {
+    quote: createHash("sha256").update(JSON.stringify([deliveryMethod, deliveryFee,
+      lines.map(({ sku, quantity, unit_price_idr }) => [sku, quantity, unit_price_idr])])).digest("hex"),
     lines,
     corrections,
     subtotal_idr: subtotal,

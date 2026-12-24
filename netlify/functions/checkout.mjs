@@ -1,20 +1,4 @@
-/**
- * POST /api/checkout
- *
- * Creates a pending order, holds its stock, and asks iPaymu Sandbox for a
- * hosted checkout URL. The order of operations matters:
- *
- *   validate input -> re-price server-side -> reserve stock atomically
- *   -> request hosted payment session -> hand its public URL to the browser
- *
- * Stock is held before payment so a shopper cannot pay for something that sold
- * out while the hosted checkout was open. If payment creation then fails, the hold
- * is released immediately rather than stranding inventory.
- *
- * Nothing here marks anything paid. That can only happen in the webhook, after
- * a signature check.
- */
-
+/** POST /api/checkout — reserve a live SKU and issue a private BCA invoice. */
 import { ok, fail, serverError, methodNotAllowed, readJsonBody, clientIp } from "./_lib/http.mjs";
 import {
   cleanText,
@@ -28,12 +12,12 @@ import {
   ValidationError
 } from "./_lib/validate.mjs";
 import { getServiceClient, parsePostgresError } from "./_lib/supabase.mjs";
-import { config as appConfig, isSupabaseConfigured, isPaymentsConfigured } from "./_lib/env.mjs";
-import { createRedirectPayment, publicPaymentConfig } from "./_lib/ipaymu.mjs";
+import { config as appConfig, isSupabaseConfigured } from "./_lib/env.mjs";
+import { beneficiary, publicPaymentConfig } from "./_lib/bca.mjs";
 import { checkRateLimit } from "./_lib/ratelimit.mjs";
 import { priceCart } from "./_lib/pricing.mjs";
 import { subscribeContact } from "./_lib/brevo.mjs";
-import { newReceiptToken, saveReceiptToken } from "./_lib/receipt-tokens.mjs";
+import { newReceiptToken, receiptTokenHash } from "./_lib/receipt-tokens.mjs";
 
 async function captureOrderAttribution(db, sessionId, orderId) {
   if (!/^[0-9a-f-]{36}$/i.test(String(sessionId || ""))) return;
@@ -146,7 +130,7 @@ export default async (request, context) => {
 
     // No payment keys: refuse cleanly rather than reserving stock that can
     // never be paid for.
-    if (!isPaymentsConfigured()) {
+    if (!beneficiary()) {
       return fail(
         "payments_disabled",
         "Online payment is not live yet. Please contact us on WhatsApp and we will complete your order personally.",
@@ -155,6 +139,10 @@ export default async (request, context) => {
       );
     }
 
+    if (request.headers.get("origin") !== new URL(appConfig.siteOrigin).origin)
+      return fail("invalid_origin", "Please use the Marvell checkout.", 403);
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(body.request_id))
+      return fail("invalid_request", "Reload checkout and try again.", 400);
     const customer = readCustomer(body);
     const requestedLines = cleanCartLines(body.items);
 
@@ -180,7 +168,13 @@ export default async (request, context) => {
 
     const supabase = getServiceClient();
 
+    if (priced.quote !== body.quote || priced.subtotal_idr <= 0)
+      return fail("cart_changed", "Please check the latest total before confirming.", 409,
+        { corrections: [], cart: priced });
+    const receiptToken = newReceiptToken();
     const createArgs = {
+      p_hash: receiptTokenHash(receiptToken),
+      p_request: body.request_id,
       p_customer: customer,
       p_items: priced.lines.map((line) => ({
         sku: line.sku,
@@ -194,17 +188,9 @@ export default async (request, context) => {
       p_expected_subtotal_idr: priced.subtotal_idr,
       p_reservation_minutes: appConfig.reservationTtlMinutes
     };
-    let created;
-    let rpcError;
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const result = await supabase.rpc("create_order_with_reservations", createArgs);
-      created = result.data;
-      rpcError = result.error;
-      // A uniqueness collision aborts that RPC transaction. A fresh attempt
-      // generates a fresh public reference and a fresh internal provider ID.
-      if (!rpcError || rpcError.code !== "23505") break;
-    }
-
+    const { data: created, error: rpcError } = await supabase.rpc("create_bca_checkout", createArgs);
+    if (rpcError?.code === "23505")
+      return fail("duplicate", "This request was already submitted. Check your order with Marvell before trying again.", 409);
     if (rpcError) {
       const parsed = parsePostgresError(rpcError);
       if (parsed.code === "insufficient_stock" || parsed.code === "sku_unavailable") {
@@ -230,65 +216,6 @@ export default async (request, context) => {
         return fail("empty_cart", "Your bag is empty.", 409);
       }
       return serverError("checkout:rpc", rpcError);
-    }
-
-    const order = {
-      order_number: created.order_number,
-      customer_name: customer.customer_name,
-      email: customer.email,
-      phone: customer.phone,
-      total_idr: created.total_idr,
-      delivery_fee_idr: created.delivery_fee_idr,
-      items: priced.lines.map((line) => ({
-        sku: line.sku,
-        product_name: line.name,
-        quantity: line.quantity,
-        unit_price_idr: line.unit_price_idr
-      }))
-    };
-
-    // A public reference never opens a receipt. Create its bearer credential
-    // before handing the customer to the payment provider.
-    const receiptToken = newReceiptToken();
-    try {
-      await saveReceiptToken(supabase, created.order_id, receiptToken);
-    } catch (error) {
-      await supabase.rpc("release_order_reservations", {
-        p_order_number: created.order_number,
-        p_order_status: "cancelled",
-        p_payment_status: "failure"
-      });
-      return serverError("checkout:receipt", error);
-    }
-
-    let ipaymu;
-    try {
-      ipaymu = await createRedirectPayment(order);
-      const savedSession = await supabase.from("orders").update({
-        payment_provider: "ipaymu",
-        payment_session_id: ipaymu.session_id,
-        payment_status: "pending"
-      }).eq("id", created.order_id);
-      if (savedSession.error) throw savedSession.error;
-    } catch (error) {
-      // Payment could not be started: give the stock straight back rather than
-      // letting it sit reserved for the full TTL.
-      console.error("[checkout] iPaymu sandbox payment failed, releasing reservation", created.order_number);
-      await supabase
-        .rpc("release_order_reservations", {
-          p_order_number: created.order_number,
-          p_order_status: "cancelled",
-          p_payment_status: "failure"
-        })
-        .catch((releaseError) =>
-          console.error("[checkout] release failed", releaseError?.message)
-        );
-
-      return fail(
-        "payment_unavailable",
-        "We could not start the payment just now. Nothing has been charged. Please try again, or contact us on WhatsApp.",
-        502
-      );
     }
 
     // Optional measurement is separate from the order/payment path.
@@ -318,8 +245,7 @@ export default async (request, context) => {
       expires_at: created.expires_at,
       payment: {
         ...publicPaymentConfig(),
-        session_id: ipaymu.session_id,
-        payment_url: ipaymu.payment_url
+        payment_url: "/order/" + encodeURIComponent(created.order_number)
       }
     });
   } catch (error) {

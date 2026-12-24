@@ -1,0 +1,23 @@
+import { env, config, isCommerceTestMode, isSupabaseConfigured } from "./env.mjs";
+
+// The account is only disclosed on a valid, unexpired invoice.
+export function beneficiary() {
+  const account = env("BCA_ACCOUNT_NUMBER");
+  const name = env("BCA_BENEFICIARY");
+  if (env("BCA_TRANSFERS_ENABLED") !== "true" || !isSupabaseConfigured() ||
+      !/^\d{10}$/.test(account) || !/^CV\.?\s+MARVELL FLORIST$/i.test(name) ||
+      !/^https:\/\//.test(config.siteOrigin) || isCommerceTestMode() ||
+      !/^\d{1,8}$/.test(env("DELIVERY_FEE_IDR"))) return null;
+  return { account, name };
+}
+
+export function publicPaymentConfig() {
+  const enabled = Boolean(beneficiary());
+  return { enabled, provider: enabled ? "bca_transfer" : null, checkout_mode: enabled ? "invoice" : "consult" };
+}
+
+export function transferDetails(row, now = Date.now()) {
+  if (row.payment_provider !== "bca_transfer" || row.status !== "pending_payment" ||
+      !row.transfer_due_at || !(Date.parse(row.transfer_due_at) > now)) return null;
+  return beneficiary();
+}

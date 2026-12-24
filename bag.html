@@ -403,8 +403,6 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
   background: transparent;
 }
 .bag-payment-logo img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-.bag-payment-logo--ovo img { filter: brightness(0) saturate(100%) invert(16%) sepia(53%) saturate(2036%) hue-rotate(248deg) brightness(88%) contrast(95%); }
-.bag-payment-logo--gopay img { width: 100%; max-width: 118px; max-height: none; height: auto; }
 .bag-payment-note { font-size: 11px; line-height: 1.55; color: rgba(0,0,0,.58); }
 .bag-reassurance-strip { margin-top: 4px; padding-top: 16px; border-top: 1px solid rgba(0, 0, 0, 0.12); }
 .bag-reassurance-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -613,15 +611,12 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
                 </div>
               </section>
 
-              <section class="bag-info-box bag-payment-section" aria-label="Available payment options">
-                <p class="bag-service-label" data-bag-payment-label>Available payment options</p>
+              <section class="bag-info-box bag-payment-section" aria-label="Bank transfer">
+                <p class="bag-service-label" data-bag-payment-label>Bank transfer</p>
                 <div class="bag-payment-options" aria-label="Possible payment methods at checkout">
-                  <span class="bag-payment-logo"><img src="/assets/payment-logos/qris.png" alt="QRIS" loading="lazy" decoding="async"></span>
-                  <span class="bag-payment-logo bag-payment-logo--ovo"><img src="/assets/payment-logos/ovo.png" alt="OVO" loading="lazy" decoding="async"></span>
                   <span class="bag-payment-logo"><img src="/assets/payment-logos/bca.png" alt="BCA" loading="lazy" decoding="async"></span>
-                  <span class="bag-payment-logo bag-payment-logo--gopay"><img src="/assets/payment-logos/gopay.png" alt="GoPay" loading="lazy" decoding="async"></span>
                 </div>
-                <p class="bag-payment-note" data-bag-payment-note>Available options are confirmed in iPaymu sandbox checkout.</p>
+                <p class="bag-payment-note" data-bag-payment-note>Use the BCA account on your private invoice only. Contact us on WhatsApp if checkout is unavailable.</p>
               </section>
 
               <details class="bag-help">
@@ -738,10 +733,10 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
     );
     el("[data-bag-call-label]").textContent = t("Call us", "Telepon kami");
     el("[data-bag-whatsapp-label]").textContent = t("Message Marvell", "Hubungi Marvell");
-    el("[data-bag-payment-label]").textContent = t("Available payment options", "Pilihan pembayaran yang tersedia");
+    el("[data-bag-payment-label]").textContent = t("Bank transfer", "Transfer bank");
     el("[data-bag-payment-note]").textContent = t(
-      "Available options are confirmed in iPaymu sandbox checkout.",
-      "Pilihan yang tersedia dikonfirmasi saat checkout sandbox iPaymu."
+      "Use the BCA account on your private invoice only. Contact us on WhatsApp if checkout is unavailable.",
+      "Gunakan rekening BCA pada tagihan pribadi Anda. Hubungi kami lewat WhatsApp jika checkout belum tersedia."
     );
   }
 

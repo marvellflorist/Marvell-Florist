@@ -368,8 +368,8 @@ test("cart page renders server-priced lines and totals", async () => {
   assert.equal(lines[0].querySelectorAll(".bag-card-price").length, 1, "one product price");
   assert.equal(document.querySelector(".bag-filled-side .bag-info-box [data-cart-checkout]")?.getAttribute("href"), "/checkout.html");
   assert.equal(document.querySelector(".bag-selections [data-cart-checkout]"), null, "checkout does not sit under the products");
-  assert.equal(document.querySelector("[data-bag-payment-label]").textContent, "Available payment options");
-  assert.deepEqual([...document.querySelectorAll(".bag-payment-options img")].map((img) => img.alt), ["QRIS", "OVO", "BCA", "GoPay"]);
+  assert.equal(document.querySelector("[data-bag-payment-label]").textContent, "Bank transfer");
+  assert.deepEqual([...document.querySelectorAll(".bag-payment-options img")].map((img) => img.alt), ["BCA"]);
   assert.equal(document.querySelector(".bag-help").open, false, "help starts as a compact accordion");
   assert.match(document.querySelector("[data-bag-help-copy]").textContent, /Monday to Saturday in Batam/);
 });
@@ -469,7 +469,8 @@ test("the shopping bag controls stay neutral around the hero and payment marks",
     .replace(/\.bag-payment-logo--[^{}]+\{[^}]*\}/g, "")
     .replace(/\.bag-filled-hero\s*\{[^}]*\}/g, "")
     .replace(/\.bag-filled-title\s*\{[^}]*\}/g, "");
-  for (const method of ["QRIS", "OVO", "BCA", "GoPay"]) {
+  assert.doesNotMatch(html, /iPaymu|alt="(?:GoPay|QRIS|OVO)"/i);
+  for (const method of ["BCA"]) {
     assert.match(html, new RegExp(`alt="${method}"`));
   }
 

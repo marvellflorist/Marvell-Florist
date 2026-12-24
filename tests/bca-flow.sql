@@ -1,0 +1,60 @@
+-- Only on a disposable database with 0001–0015 applied. Uses simulated JWT claims.
+begin;
+do $$
+declare
+  actor uuid := gen_random_uuid();
+  request_id uuid := gen_random_uuid();
+  invoice jsonb := jsonb_build_object('channel','whatsapp','customer_name','Example',
+    'phone','08000000000','description','Custom bouquet','subtotal_idr',850000,
+    'delivery_fee_idr',0,'delivery_method','pickup','delivery_date',current_date+1,
+    'delivery_time_window','morning');
+  proof jsonb := '{"reference":"TEST-12345","received_idr":850000}';
+  customer jsonb := invoice || '{"email":"example@example.invalid"}'::jsonb;
+  items jsonb := '[{"sku":"TEST-BCA","quantity":1}]';
+  bespoke uuid; web uuid; original bytea := gen_random_bytes(32);
+begin
+  insert into auth.users(id,email) values(actor,actor::text||'@example.invalid');
+  insert into public.staff_members(user_id,display_name,role) values(actor,'Test','store_admin');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',actor,'aal','aal1')::text,true);
+  begin
+    perform public.admin_bca_order('create',gen_random_uuid(),invoice,original);
+    raise exception 'AAL1 accepted';
+  exception when raise_exception then if sqlerrm <> 'STAFF_ACCESS_DENIED' then raise; end if; end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',actor,'aal','aal2')::text,true);
+  bespoke := (public.admin_bca_order('create',gen_random_uuid(),invoice,original)->>'id')::uuid;
+  perform public.admin_bca_order('replace_link',bespoke,'{}',gen_random_bytes(32));
+  assert (select revoked_at is not null from public.guest_receipt_tokens where token_hash=original);
+  begin
+    perform public.admin_bca_order('verify',bespoke,proof);
+    raise exception 'store_admin confirmed funds';
+  exception when raise_exception then if sqlerrm <> 'PAYMENT_REVIEW_REQUIRED' then raise; end if; end;
+  update public.staff_members set role='owner' where user_id=actor;
+  begin
+    perform public.admin_bca_order('verify',bespoke,proof||'{"received_idr":1}'::jsonb);
+    raise exception 'underpayment accepted';
+  exception when raise_exception then if sqlerrm <> 'PAYMENT_REVIEW_REQUIRED' then raise; end if; end;
+  perform public.admin_bca_order('verify',bespoke,proof);
+  assert (select status='paid' and email='' from public.orders where id=bespoke);
+  assert not exists(select 1 from public.notification_outbox x join public.admin_notifications n
+    on n.id=x.notification_id where n.order_id=bespoke and x.recipient_kind='customer');
+  insert into public.products_commerce(sku,price_idr,stock_quantity) values('TEST-BCA',850000,4);
+  web := (public.create_bca_checkout(customer,items,0,850000,30,request_id,gen_random_bytes(32))->>'order_id')::uuid;
+  begin
+    perform public.create_bca_checkout(customer,items,0,850000,30,request_id,gen_random_bytes(32));
+    raise exception 'duplicate checkout';
+  exception when unique_violation then null; end;
+  assert (select reserved_quantity=1 from public.products_commerce where sku='TEST-BCA');
+  begin
+    perform public.admin_bca_order('verify',web,proof||'{"reference":"test 12345"}'::jsonb);
+    raise exception 'duplicate credit';
+  exception when unique_violation then null; end;
+  assert (select status='pending_payment' and transfer_due_at>now() from public.orders where id=web);
+  perform public.admin_bca_order('verify',web,proof||'{"reference":"TEST12346"}'::jsonb);
+  assert (select status='paid' and payment_reference='TEST12346' from public.orders where id=web);
+  assert (select stock_quantity=3 and reserved_quantity=0 from public.products_commerce where sku='TEST-BCA');
+  web := (public.create_bca_checkout(customer,items,0,850000,30,gen_random_uuid(),gen_random_bytes(32))->>'order_id')::uuid;
+  perform public.admin_bca_order('cancel',web,'{}');
+  assert (select stock_quantity=3 and reserved_quantity=0 from public.products_commerce where sku='TEST-BCA');
+end;
+$$;
+rollback;

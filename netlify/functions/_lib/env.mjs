@@ -123,6 +123,7 @@ export const config = {
  * only shows it with ?commerce-test=1.
  */
 export function isCommerceTestMode() {
+  if (env("MARVELL_WORKER") === "1") return false;
   // Only sandbox exists in this integration. Any other value is a fail-closed
   // production request and must not activate prototype commerce data.
   if (config.ipaymuEnvironment !== "sandbox") return false;

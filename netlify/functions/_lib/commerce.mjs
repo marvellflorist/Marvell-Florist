@@ -18,6 +18,7 @@
  * nothing can be bought at a placeholder price even with the flag on.
  */
 
+import switches from "../../../content/retail-commerce.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { config, boolEnv, isSupabaseConfigured, isCommerceTestMode } from "./env.mjs";
@@ -101,6 +102,7 @@ async function fetchPlaceholderState(skus) {
  * placeholder file, because it is deployed exactly the same way.
  */
 async function loadRetailCommerceFile() {
+  if (process.env.MARVELL_WORKER === "1") return switches;
   if (retailCache && Date.now() - retailCachedAt < CACHE_TTL_MS) return retailCache;
 
   for (const candidate of [
@@ -217,8 +219,7 @@ export async function fetchCommerce(skus) {
    *
    * Two jobs, and the difference between them is the whole safety argument.
    *
-   * For a SKU nothing else answered for, the row is simply used: that is how
-   * a collection goes on sale before anybody has written it into Supabase.
+   * File-only rows are for previews. Live orders require a database SKU.
    *
    * For a SKU Supabase already answered for, the row may only take the piece
    * off sale. Its price and its stock figure are ignored, because a file in
@@ -232,7 +233,7 @@ export async function fetchCommerce(skus) {
   admin.forEach((row, sku) => {
     const existing = base.get(sku);
     if (!existing) {
-      base.set(sku, row);
+      if (!isSupabaseConfigured()) base.set(sku, row);
       return;
     }
     if (row.purchasable) return;

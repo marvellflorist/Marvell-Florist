@@ -17,11 +17,12 @@
  * Even once both match, the response withholds the email and the full address
  * it has on file: enough to confirm an order, not enough to harvest a customer
  * record. Payment state is read from our database, which only the verified
- * webhook can write, so this can never be talked into reporting an unpaid
+ * payment process can write, so this can never be talked into reporting an unpaid
  * order as paid.
  */
 
-import { ok, fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
+import { transferDetails } from "./_lib/bca.mjs";
+import { readJsonBody, ok, fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
 import { cleanOrderNumber, ValidationError } from "./_lib/validate.mjs";
 import { getServiceClient } from "./_lib/supabase.mjs";
 import { isSupabaseConfigured } from "./_lib/env.mjs";
@@ -49,7 +50,7 @@ export default async (request) => {
     }
 
     const url = new URL(request.url);
-    const body = await request.json().catch(() => ({}));
+    const body = await readJsonBody(request, 2048).catch(() => ({}));
     const requested = url.pathname.split("/").filter(Boolean).pop() || body?.order_number;
     const orderNumber = cleanOrderNumber(requested);
     const tokenHash = receiptTokenHash(body?.receipt_token);
@@ -64,11 +65,11 @@ export default async (request) => {
         status,
         payment_status,
         needs_attention,
-        customer_name,
+        fulfillment_state, payment_provider, transfer_due_at,
         delivery_method,
         delivery_date,
         delivery_time_window,
-        recipient_name,
+
         subtotal_idr,
         delivery_fee_idr,
         total_idr,
@@ -106,12 +107,14 @@ export default async (request) => {
         status: data.status,
         payment_status: data.payment_status,
         needs_attention: data.needs_attention,
-        // First name only — enough to recognise, not enough to harvest.
-        customer_first_name: String(data.customer_name || "").split(" ")[0] || "",
+        fulfillment_state: data.fulfillment_state,
+        bank_transfer: data.payment_provider === "bca_transfer",
+        transfer_due_at: data.transfer_due_at,
+        beneficiary: transferDetails(data),
         delivery_method: data.delivery_method,
         delivery_date: data.delivery_date,
         delivery_time_window: data.delivery_time_window,
-        recipient_name: data.recipient_name,
+
         subtotal_idr: data.subtotal_idr,
         delivery_fee_idr: data.delivery_fee_idr,
         total_idr: data.total_idr,

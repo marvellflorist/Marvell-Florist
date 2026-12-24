@@ -18,10 +18,21 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Your Order | Marvell Florist">
 <meta name="twitter:description" content="Your Marvell Florist order confirmation.">
-<script src="assets/site-language.js?v=20261004a"></script>
+<script>
+(() => {
+  const key = new URLSearchParams(location.hash.slice(1)).get("receipt");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(key || "")) return;
+  const number = (location.pathname.split("/")[2] || new URLSearchParams(location.search).get("order") || "").toUpperCase();
+  try {
+    sessionStorage.setItem("marvell-receipt:" + number, key);
+    history.replaceState(null, "", location.pathname + location.search);
+  } catch {}
+})();
+</script>
+<script src="/assets/site-language.js?v=20261004a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
-<script src="assets/marvell-icons.js?v=20260920e"></script>
-<script src="assets/header-template.js?v=20260923a"></script>
+<script src="/assets/marvell-icons.js?v=20260920e"></script>
+<script src="/assets/header-template.js?v=20260923a"></script>
 <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32">
 <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32" media="(prefers-color-scheme: light)">
 <link rel="icon" href="/assets/darklogo.png?v=1" type="image/png" sizes="32x32" media="(prefers-color-scheme: dark)">
@@ -89,13 +100,25 @@ header, header::before, header::after {
   pointer-events: auto;
 }
 .shop-main { padding-top: var(--header-height); }
+[data-transfer]:not([hidden]) {display:grid;gap:10px;margin:4px auto 32px;padding:24px;background:#f8f6f1;line-height:1.5;font-size:14px}
+[data-transfer] strong {font-size:24px;letter-spacing:.09em;font-weight:500}
+[data-transfer] ol {list-style:none;padding:0;margin-top:8px}
+[data-transfer] li {padding:6px 0 6px 16px;border-left:2px solid #dad6cd;color:#726d64}
+[data-transfer] li.reached {border-color:#38513f;color:#263c2b}
+[data-transfer] li[aria-current] {font-weight:700}
+[data-print][hidden] {display:none!important}
+@media print {
+  body > :not(main), main a, main button, main ol, [data-order-missing] {display:none!important}
+  #order-main {margin:0;padding:0;width:100%}
+  .checkout-aside {position:static!important}
+}
 </style>
 </head>
 <body class="shop-page">
 <header>
   <div class="header-bar">
     <a class="header-contact" href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">Contact Us</a>
-    <a class="header-logo" href="index.html" aria-label="Marvell Florist home">
+    <a class="header-logo" href="/index.html" aria-label="Marvell Florist home">
       <span class="header-logo-text">MARVELL FLORIST</span>
     </a>
     <a class="search-toggle" href="gallery.html?entry=home-hero" aria-label="Browse arrangements">
@@ -123,6 +146,7 @@ header, header::before, header::after {
       <p class="shop-lede" data-order-message></p>
     </header>
 
+    <section data-transfer hidden aria-live="polite"></section>
     <div class="checkout-layout">
       <section class="field-grid">
         <h2 class="shop-section-title" data-order-items-title>What you ordered</h2>
@@ -145,6 +169,8 @@ header, header::before, header::after {
           <span data-order-total-label>Total</span>
           <span data-order-total>—</span>
         </div>
+        <button class="shop-btn is-full" type="button" data-print hidden></button>
+        <button class="shop-btn is-ghost is-full" type="button" data-refresh></button>
         <a class="shop-btn is-full" data-order-whatsapp href="#" target="_blank" rel="noopener noreferrer">
           Message us about this order
         </a>
@@ -243,6 +269,77 @@ header, header::before, header::after {
     })
   };
 
+  let deadlineTimer;
+  function renderTransfer(order) {
+    clearTimeout(deadlineTimer);
+    const box = el("[data-transfer]");
+    box.replaceChildren();
+    box.hidden = true;
+    const print = el("[data-print]");
+    print.hidden = order.status !== "paid";
+    print.textContent = t("Print or save receipt", "Cetak atau simpan tanda terima");
+    print.onclick = () => window.print();
+    el("[data-refresh]").textContent = t("Refresh status", "Perbarui status");
+    el("[data-refresh]").onclick = () => location.reload();
+    if (!order.bank_transfer) return;
+    const msg = el("[data-order-message]");
+    const time = value => new Date(value).toLocaleString("id-ID", { timeZone:"Asia/Jakarta",
+      day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit" }) + " WIB";
+    const paid = order.status === "paid";
+    const pending = order.status === "pending_payment";
+    el("[data-order-kicker]").textContent = paid ? t("Marvell Florist · Receipt", "Marvell Florist · Tanda terima")
+      : pending ? t("Marvell Florist · Invoice", "Marvell Florist · Tagihan") : "Marvell Florist";
+    if (paid) {
+      const pickup = order.delivery_method === "pickup";
+      const steps = [
+        ["new", t("Payment received","Dana diterima")],
+        ["acknowledged", t("Order confirmed","Pesanan dikonfirmasi")],
+        ["preparing", t("Preparing your arrangement","Rangkaian sedang disiapkan")],
+        ["ready", pickup ? t("Ready for pickup","Siap diambil") : t("Ready to send","Siap dikirim")],
+        ...pickup ? [] : [["out_for_delivery",t("Out for delivery","Dalam pengiriman")]],
+        ["delivered", pickup ? t("Collected","Sudah diambil") : t("Delivered","Sudah diterima")]
+      ];
+      const current = steps.findIndex(([key]) => key === order.fulfillment_state);
+      const line = document.createElement("p");
+      line.textContent = "BCA · " + time(order.paid_at);
+      box.append(line);
+      box.hidden = false;
+      if (!order.needs_attention && current >= 0) {
+        msg.textContent = steps[current][1];
+        const list = document.createElement("ol");
+        steps.forEach(([,label],i) => {
+          const item = document.createElement("li");
+          item.textContent = label;
+          if (i <= current) item.className = "reached";
+          if (i === current) item.setAttribute("aria-current","step");
+          list.append(item);
+        });
+        box.append(list);
+      }
+      return;
+    }
+    if (order.status === "refunded") return;
+    const remaining = Date.parse(order.transfer_due_at) - Date.now();
+    if (!pending || !order.beneficiary || !(remaining > 0)) {
+      msg.textContent = t("Please do not transfer. If you already paid, contact us with your order number.",
+        "Jangan transfer. Jika sudah membayar, hubungi kami dengan nomor pesanan Anda.");
+      if (pending && remaining <= 0) el("[data-order-status]").textContent = t("Expired", "Kedaluwarsa");
+      return;
+    }
+    msg.textContent = t("Transfer once and include your order number in the remarks. Already paid? Please wait for our team to verify the transfer.",
+      "Transfer satu kali dan tulis nomor pesanan di berita transfer. Jika sudah membayar, tunggu verifikasi tim kami.");
+    const add = (tag, value) => { const node = document.createElement(tag); node.textContent = value; box.append(node); };
+    add("p", "BCA · " + order.beneficiary.name);
+    add("strong", order.beneficiary.account);
+    add("p", formatIdr(order.total_idr) + " · " + order.order_number);
+    add("p", t("Pay by ", "Batas pembayaran ") + time(order.transfer_due_at));
+    add("p", t("Check the account name in your banking app. Never share a PIN or OTP.",
+      "Cocokkan nama rekening di aplikasi bank. Jangan berikan PIN atau OTP."));
+    box.hidden = false;
+    deadlineTimer = setTimeout(() => renderTransfer(order), remaining + 50);
+  }
+
+
   function render(order) {
     loading.hidden = true;
     article.hidden = false;
@@ -307,7 +404,7 @@ header, header::before, header::after {
     el("[data-order-subtotal]").textContent = formatIdr(order.subtotal_idr);
     el("[data-order-delivery]").textContent = order.delivery_fee_idr > 0
       ? formatIdr(order.delivery_fee_idr)
-      : t("Confirmed with you", "Dikonfirmasi bersama Anda");
+      : formatIdr(0);
     el("[data-order-total]").textContent = formatIdr(order.total_idr);
 
     const whatsapp = el("[data-order-whatsapp]");
@@ -316,13 +413,12 @@ header, header::before, header::after {
       `${t("Hello, about my order", "Halo, mengenai pesanan saya")} ${order.order_number}`
     )}`;
 
-    // The bag has become an order; carrying it forward would invite a
-    // duplicate purchase.
-    if (order.status === "paid") Bag.clear();
+    renderTransfer(order);
+    if (!order.bank_transfer && order.status === "paid") Bag.clear();
 
     // Payment clears through a webhook, not the browser, so a freshly placed
     // order is often still pending on first paint. Poll briefly, then stop.
-    if (order.status === "pending_payment" && polls < POLL_ATTEMPTS) {
+    if (!order.bank_transfer && order.status === "pending_payment" && polls < POLL_ATTEMPTS) {
       polls += 1;
       window.setTimeout(load, POLL_INTERVAL_MS);
     }
@@ -356,11 +452,13 @@ header, header::before, header::after {
         "Masukkan email pesanan Anda. Kami akan mengirim tautan tanda terima yang aman."
       ))}</p>
       <form data-order-email-form style="display:grid;gap:14px;justify-items:center;margin-top:18px;">
+        <input class="field-input" aria-label="Order number" name="number" required maxlength="24" placeholder="${escapeHtml(t("Order number","Nomor pesanan"))}" value="${escapeHtml(readOrderNumber())}">
         <input type="email" name="email" autocomplete="email" spellcheck="false" maxlength="254" required
           placeholder="${escapeHtml(t("Email address", "Alamat email"))}"
           style="width:min(320px,100%);height:40px;padding:0 0 2px;border:0;border-bottom:1px solid rgba(29,26,24,0.24);background:transparent;font:inherit;font-size:14px;text-align:center;">
         <button class="shop-btn" type="submit">${escapeHtml(t("Email receipt link", "Kirim tautan email"))}</button>
       </form>
+      <a class="shop-btn is-ghost" href="https://wa.me/${ORDER_PHONE}" rel="noreferrer">${escapeHtml(t("Ordered without email? Contact us","Tanpa email? Hubungi kami"))}</a>
     `;
 
     const form = missing.querySelector("[data-order-email-form]");
@@ -372,7 +470,7 @@ header, header::before, header::after {
       try {
         await fetch("/api/receipt/request", {
           method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ order_number: readOrderNumber(), email: value })
+          body: JSON.stringify({ order_number: form.elements.number.value, email: value })
         });
         missing.querySelector("p").textContent = t(
           "If the details match, we will email a secure link.",
@@ -388,6 +486,7 @@ header, header::before, header::after {
 
   async function load() {
     const orderNumber = readOrderNumber();
+    if (!orderNumber && /^\/order(?:\.html)?\/?$/.test(location.pathname)) return renderEmailPrompt();
     if (!orderNumber) return renderNotFound();
 
     const receiptToken = readReceiptToken(orderNumber);
@@ -402,6 +501,7 @@ header, header::before, header::after {
       const data = await response.json().catch(() => null);
 
       if (!data?.ok || !data.order) {
+        if (response.status !== 404) return renderNotFound();
         try { window.sessionStorage.removeItem(`marvell-receipt:${orderNumber}`); } catch (_error) {}
         return renderEmailPrompt(data?.message);
       }
@@ -416,12 +516,12 @@ header, header::before, header::after {
 </script>
 
 <script src="/assets/newsletter.js?v=20261007a"></script>
-<script src="assets/shared-contact.js?v=20260921f"></script>
-<script src="assets/favorites.js?v=20260923a"></script>
+<script src="/assets/shared-contact.js?v=20260921f"></script>
+<script src="/assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>
 <script src="/assets/account.js?v=20260923a"></script>
 
-<script src="assets/secondary-menu.js?v=20260923a"></script>
-<script src="assets/shared-footer.js?v=20260923c"></script>
+<script src="/assets/secondary-menu.js?v=20260923a"></script>
+<script src="/assets/shared-footer.js?v=20260923c"></script>
 </body>
 </html>
