@@ -368,7 +368,8 @@ test("cart page renders server-priced lines and totals", async () => {
   assert.equal(lines[0].querySelectorAll(".bag-card-price").length, 1, "one product price");
   assert.equal(document.querySelector(".bag-filled-side .bag-info-box [data-cart-checkout]")?.getAttribute("href"), "/checkout.html");
   assert.equal(document.querySelector(".bag-selections [data-cart-checkout]"), null, "checkout does not sit under the products");
-  assert.equal(document.querySelector("[data-bag-payment-label]").textContent, "Bank transfer");
+  assert.equal(document.querySelector("[data-bag-payment-label]").textContent, "Payment options");
+  assert.match(document.querySelector("[data-bag-payment-note]").textContent, /QRIS only if it appears on your private invoice/);
   assert.deepEqual([...document.querySelectorAll(".bag-payment-options img")].map((img) => img.alt), ["BCA"]);
   assert.equal(document.querySelector(".bag-help").open, false, "help starts as a compact accordion");
   assert.match(document.querySelector("[data-bag-help-copy]").textContent, /Monday to Saturday in Batam/);

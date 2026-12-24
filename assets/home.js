@@ -1849,7 +1849,7 @@ const SEARCH_FAQ_ENTRIES = {
     { question: "Can I request a custom design?", answer: "Yes. We accept custom requests tailored to your needs, theme, and occasion." },
     { question: "Do you offer delivery?", answer: "We provide delivery across Batam, with fees adjusted based on destination." },
     { question: "Is same-day ordering possible?", answer: "Same-day ordering may be possible depending on availability and complexity." },
-    { question: "What payment methods are available?", answer: "We accept bank transfer, cash, and other available payment methods." },
+    { question: "What payment methods are available?", answer: "Your private invoice lists the available payment methods. Use QRIS only if it appears there. For other arrangements, please contact us on WhatsApp." },
     { question: "When is my order considered confirmed?", answer: "Orders are confirmed after design details are agreed upon and payment has been received." },
     { question: "Can an order be changed or cancelled?", answer: "Changes or cancellations may be possible before production begins." }
   ],
@@ -1861,7 +1861,7 @@ const SEARCH_FAQ_ENTRIES = {
     { question: "Apakah saya dapat memesan desain khusus?", answer: "Tentu. Kami menerima pesanan khusus sesuai kebutuhan, tema, dan momen Anda." },
     { question: "Apakah tersedia layanan pengiriman?", answer: "Kami menyediakan layanan pengiriman untuk area Batam dengan biaya menyesuaikan lokasi tujuan." },
     { question: "Apakah memungkinkan untuk pemesanan di hari yang sama?", answer: "Pemesanan di hari yang sama mungkin dilakukan tergantung ketersediaan dan tingkat kompleksitasnya." },
-    { question: "Metode pembayaran apa yang tersedia?", answer: "Kami menerima pembayaran melalui transfer bank, tunai, serta metode lain yang tersedia." },
+    { question: "Metode pembayaran apa yang tersedia?", answer: "Metode pembayaran tersedia di tagihan pribadi Anda. Gunakan QRIS hanya jika tercantum di sana. Untuk pilihan lain, hubungi kami melalui WhatsApp." },
     { question: "Kapan pesanan saya dianggap selesai dikonfirmasi?", answer: "Pesanan diproses setelah detail desain disepakati dan pembayaran diterima." },
     { question: "Apakah pesanan dapat diubah atau dibatalkan?", answer: "Perubahan atau pembatalan bisa dilakukan selama pesanan belum masuk tahap produksi." }
   ]

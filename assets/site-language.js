@@ -283,7 +283,7 @@
       },
       {
         question: "What payment methods are available?",
-        answer: "We accept bank transfer, cash, and other available payment methods."
+        answer: "Your private invoice lists the available payment methods. Use QRIS only if it appears there. For other arrangements, please contact us on WhatsApp."
       },
       {
         question: "When is my order considered confirmed?",
@@ -325,7 +325,7 @@
       },
       {
         question: "Metode pembayaran apa yang tersedia?",
-        answer: "Kami menerima pembayaran melalui transfer bank, tunai, serta metode pembayaran lain yang tersedia."
+        answer: "Metode pembayaran tersedia di tagihan pribadi Anda. Gunakan QRIS hanya jika tercantum di sana. Untuk pilihan lain, hubungi kami melalui WhatsApp."
       },
       {
         question: "Kapan pesanan saya dianggap selesai dikonfirmasi?",
@@ -1550,7 +1550,7 @@
               title: "Bagaimana sistem pembayarannya?",
               tocTitle: "Pembayaran",
               paragraphs: [
-                "Pembayaran diperlukan sebelum pesanan dikonfirmasi. Jika checkout online tersedia, pembayaran diproses secara aman oleh penyedia layanan pembayaran kami; pesanan yang diatur melalui konsultasi dibayar dengan metode yang kami sepakati bersama Anda. Produksi baru dimulai setelah pembayaran diterima."
+                "Kami mengonfirmasi pesanan setelah pembayaran diterima. Jika Anda menerima tagihan pribadi, periksa nama penerima dan totalnya. Bayar satu kali melalui QRIS jika tersedia atau pilih metode lain yang tertera. Jika belum ada tagihan, konfirmasikan detail pembayaran dengan kami melalui WhatsApp."
               ]
             },
             {
@@ -1624,7 +1624,7 @@
               title: "How is payment handled?",
               tocTitle: "Payment",
               paragraphs: [
-                "Payment is required before an order is confirmed. Where online checkout is available, payment is processed securely by our payment provider; orders arranged through consultation are paid through the method we agree with you. Production only begins once payment has been received."
+                "We confirm your order once payment arrives. If you receive a private invoice, check the recipient and total. Pay once using QRIS if shown or another listed method. For orders without an invoice, confirm the payment details with us on WhatsApp."
               ]
             },
             {
@@ -2091,7 +2091,7 @@
               tocTitle: "Pembayaran",
               paragraphs: [
                 "Pembayaran penuh diperlukan untuk mengonfirmasi pesanan.",
-                "Jika checkout online tersedia, pembayaran diproses secara aman oleh penyedia layanan pembayaran kami. Pesanan yang diatur melalui konsultasi dibayar dengan metode yang disepakati saat konsultasi. Produksi baru dimulai setelah pembayaran selesai."
+                "Gunakan metode pembayaran yang disepakati bersama tim kami. Jika Anda menerima tagihan pribadi, pilih salah satu metode yang tertera dan periksa nama penerima serta totalnya sebelum membayar. Kami mulai menyiapkan pesanan setelah pembayaran diterima."
               ]
             },
             {
@@ -2170,7 +2170,7 @@
               tocTitle: "Payment",
               paragraphs: [
                 "Full payment is required to confirm an order.",
-                "Where online checkout is available, payment is processed securely by our payment provider. Orders arranged through consultation are paid through the method agreed during consultation. Production begins only after payment is completed."
+                "Use the payment method agreed with our team. If we send you a private invoice, choose one of the options shown there and check the recipient and total before paying. We start preparing your order once we receive payment."
               ]
             },
             {
@@ -2242,7 +2242,7 @@
       <div class="divider"></div>
       <section class="section"><h2>Pesanan &amp; Konfirmasi</h2><p>Semua pesanan dimulai dari konsultasi. Detail seperti desain, ketersediaan, dan pengiriman dibahas sebelum rangkaian disiapkan.</p><p>Pesanan hanya dianggap terkonfirmasi setelah pembayaran diterima. Kami tidak memulai produksi tanpa konfirmasi.</p></section>
       <div class="divider"></div>
-      <section class="section"><h2>Pembayaran</h2><p>Pembayaran penuh diperlukan untuk mengonfirmasi pesanan.</p><p>Pembayaran dapat dilakukan melalui transfer atau tunai, sesuai kesepakatan. Pesanan diproses setelah pembayaran selesai.</p></section>
+      <section class="section"><h2>Pembayaran</h2><p>Pembayaran penuh diperlukan untuk mengonfirmasi pesanan.</p><p>Gunakan metode pembayaran yang disepakati bersama tim kami. Jika Anda menerima tagihan pribadi, pilih salah satu metode yang tertera dan periksa nama penerima serta totalnya sebelum membayar. Kami mulai menyiapkan pesanan setelah pembayaran diterima.</p></section>
       <div class="divider"></div>
       <section class="section"><h2>Kustomisasi &amp; Kesesuaian Produk</h2><p>Setiap rangkaian dibuat secara khusus.</p><p>Pelanggan dapat meminta warna, gaya, atau referensi tertentu. Namun, reproduksi yang persis sama tidak dapat dijamin karena perbedaan ketersediaan bunga, material, dan musim.</p><p>Penggantian bunga atau material dapat dilakukan bila diperlukan, sambil tetap menjaga tampilan dan kualitas keseluruhan rangkaian.</p></section>
       <div class="divider"></div>
@@ -2260,7 +2260,7 @@
       <div class="divider"></div>
       <section class="section"><h2>Orders &amp; Confirmation</h2><p>All orders begin as a consultation. Details such as design, availability, and delivery are discussed before any arrangement is prepared.</p><p>An order is only considered confirmed once payment has been received. We do not proceed with production without confirmation.</p></section>
       <div class="divider"></div>
-      <section class="section"><h2>Payment</h2><p>Full payment is required to confirm an order.</p><p>Payments can be made via transfer or cash, depending on the arrangement discussed. Orders are processed only after payment is completed.</p></section>
+      <section class="section"><h2>Payment</h2><p>Full payment is required to confirm an order.</p><p>Use the payment method agreed with our team. If we send you a private invoice, choose one of the options shown there and check the recipient and total before paying. We start preparing your order once we receive payment.</p></section>
       <div class="divider"></div>
       <section class="section"><h2>Customization &amp; Product Accuracy</h2><p>Each arrangement is custom-made.</p><p>Customers may request specific colors, styles, or references. However, exact replication of any image cannot be guaranteed due to differences in flower availability, materials, and seasonality.</p><p>Substitutions may be made when necessary, while maintaining the overall look and quality of the arrangement.</p></section>
       <div class="divider"></div>

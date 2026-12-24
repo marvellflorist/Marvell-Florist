@@ -611,12 +611,12 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
                 </div>
               </section>
 
-              <section class="bag-info-box bag-payment-section" aria-label="Bank transfer">
-                <p class="bag-service-label" data-bag-payment-label>Bank transfer</p>
+              <section class="bag-info-box bag-payment-section" aria-labelledby="bag-payment-title">
+                <p class="bag-service-label" id="bag-payment-title" data-bag-payment-label>Payment options</p>
                 <div class="bag-payment-options" aria-label="Possible payment methods at checkout">
                   <span class="bag-payment-logo"><img src="/assets/payment-logos/bca.png" alt="BCA" loading="lazy" decoding="async"></span>
                 </div>
-                <p class="bag-payment-note" data-bag-payment-note>Use the BCA account on your private invoice only. Contact us on WhatsApp if checkout is unavailable.</p>
+                <p class="bag-payment-note" data-bag-payment-note>Use QRIS only if it appears on your private invoice. Check the recipient and total before paying. If checkout is unavailable, contact us on WhatsApp.</p>
               </section>
 
               <details class="bag-help">
@@ -733,10 +733,10 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
     );
     el("[data-bag-call-label]").textContent = t("Call us", "Telepon kami");
     el("[data-bag-whatsapp-label]").textContent = t("Message Marvell", "Hubungi Marvell");
-    el("[data-bag-payment-label]").textContent = t("Bank transfer", "Transfer bank");
+    el("[data-bag-payment-label]").textContent = t("Payment options", "Pilihan pembayaran");
     el("[data-bag-payment-note]").textContent = t(
-      "Use the BCA account on your private invoice only. Contact us on WhatsApp if checkout is unavailable.",
-      "Gunakan rekening BCA pada tagihan pribadi Anda. Hubungi kami lewat WhatsApp jika checkout belum tersedia."
+      "Use QRIS only if it appears on your private invoice. Check the recipient and total before paying. If checkout is unavailable, contact us on WhatsApp.",
+      "Gunakan QRIS hanya jika tercantum di tagihan pribadi Anda. Periksa nama penerima dan total sebelum membayar. Hubungi kami melalui WhatsApp jika checkout belum tersedia."
     );
   }
 
