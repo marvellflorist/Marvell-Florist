@@ -13,7 +13,7 @@ import {
 } from "./_lib/validate.mjs";
 import { getServiceClient, parsePostgresError } from "./_lib/supabase.mjs";
 import { config as appConfig, isSupabaseConfigured } from "./_lib/env.mjs";
-import { beneficiary, publicPaymentConfig } from "./_lib/bca.mjs";
+import { publicPaymentConfig } from "./_lib/bca.mjs";
 import { checkRateLimit } from "./_lib/ratelimit.mjs";
 import { priceCart } from "./_lib/pricing.mjs";
 import { subscribeContact } from "./_lib/brevo.mjs";
@@ -130,7 +130,7 @@ export default async (request, context) => {
 
     // No payment keys: refuse cleanly rather than reserving stock that can
     // never be paid for.
-    if (!beneficiary()) {
+    if (!publicPaymentConfig().enabled) {
       return fail(
         "payments_disabled",
         "Online payment is not live yet. Please contact us on WhatsApp and we will complete your order personally.",
@@ -228,7 +228,7 @@ export default async (request, context) => {
     // closed. Checkout never waits for it.
 
     // Marketing consent is a side errand; it must never fail a paid order.
-    if (customer.email_opt_in || customer.whatsapp_opt_in) {
+    if (publicPaymentConfig().provider !== "snap_sandbox" && (customer.email_opt_in || customer.whatsapp_opt_in)) {
       subscribeContact({
         email: customer.email,
         firstName: customer.customer_name.split(" ")[0] || "",

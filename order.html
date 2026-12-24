@@ -269,9 +269,49 @@ header, header::before, header::after {
     })
   };
 
+  let sandboxPoll;
+  function renderSandbox(info, box) {
+    const text = {
+      ready:t("Choose a method on Midtrans. Options depend on test account settings.",
+        "Pilih metode di Midtrans sesuai pengaturan akun uji coba."),
+      creating:t("Preparing your test payment…","Menyiapkan simulasi pembayaran…"),
+      open:t("Use the same test link to finish checkout.","Gunakan tautan simulasi yang sama untuk melanjutkan."),
+      pending:t("Waiting for Midtrans confirmation. Do not pay again.","Menunggu konfirmasi Midtrans. Jangan bayar lagi."),
+      settled:t("Test payment verified","Simulasi pembayaran terverifikasi"),
+      expired:t("Test payment window closed.","Waktu simulasi pembayaran telah berakhir."),
+      failed:t("Test payment unsuccessful.","Simulasi pembayaran tidak berhasil."),
+      unavailable:t("Status unavailable. Refresh before trying again.","Status belum tersedia. Perbarui halaman terlebih dahulu."),
+      review:t("Test payment needs review. Do not pay again.","Simulasi perlu diperiksa. Jangan bayar lagi.")
+    };
+    el("[data-order-kicker]").textContent = "Midtrans · Sandbox";
+    el("[data-order-status]").textContent = text[info.state] || text.review;
+    el("[data-order-message]").textContent = t("Test only. No money moves and no flowers will be sent.",
+      "Hanya simulasi. Tidak ada dana atau bunga yang dikirim.");
+    el("[data-order-whatsapp]").hidden = true;
+    box.hidden = false;
+    if (info.state === "ready") {
+      const start = document.createElement("button");
+      start.className = "shop-btn";
+      start.textContent = t("Start test checkout","Mulai simulasi pembayaran");
+      start.onclick = () => { start.disabled = true; load(true); };
+      box.append(start);
+    } else if (info.state === "open" && /^https:\/\/app\.sandbox\.midtrans\.com\/snap\/v[123]\/(vtweb|redirection)\/[a-zA-Z0-9_-]{16,128}$/.test(info.url || "")) {
+      const link = document.createElement("a");
+      link.className = "shop-btn";
+      link.href = info.url;
+      link.rel = "noreferrer noopener";
+      link.textContent = t("Choose payment method","Pilih metode pembayaran");
+      box.append(link);
+    } else if (info.state === "settled") {
+      box.textContent = "Sandbox · " + String(info.channel || "").toUpperCase();
+    }
+    if (["open","creating","pending"].includes(info.state) && polls++ < POLL_ATTEMPTS)
+      sandboxPoll = window.setTimeout(load,POLL_INTERVAL_MS);
+  }
   let deadlineTimer;
   function renderTransfer(order) {
     clearTimeout(deadlineTimer);
+    clearTimeout(sandboxPoll);
     const box = el("[data-transfer]");
     box.replaceChildren();
     box.hidden = true;
@@ -281,6 +321,7 @@ header, header::before, header::after {
     print.onclick = () => window.print();
     el("[data-refresh]").textContent = t("Refresh status", "Perbarui status");
     el("[data-refresh]").onclick = () => location.reload();
+    if (order.sandbox) return renderSandbox(order.sandbox, box);
     if (!order.bank_transfer) return;
     const msg = el("[data-order-message]");
     const time = value => new Date(value).toLocaleString("id-ID", { timeZone:"Asia/Jakarta",
@@ -530,7 +571,7 @@ header, header::before, header::after {
     });
   }
 
-  async function load() {
+  async function load(start = false) {
     const orderNumber = readOrderNumber();
     if (!orderNumber && /^\/order(?:\.html)?\/?$/.test(location.pathname)) return renderEmailPrompt();
     if (!orderNumber) return renderNotFound();
@@ -542,7 +583,7 @@ header, header::before, header::after {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         cache: "no-store",
-        body: JSON.stringify({ receipt_token: receiptToken })
+        body: JSON.stringify({ receipt_token: receiptToken, ...(start === true ? {start_snap:true} : {}) })
       });
       const data = await response.json().catch(() => null);
 

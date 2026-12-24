@@ -5,6 +5,7 @@ import { cleanText, cleanEmail, cleanPhone, cleanIsoDate, cleanOrderNumber, Vali
 import { getServiceClient } from "../../netlify/functions/_lib/supabase.mjs";
 import { newReceiptToken, receiptTokenHash } from "../../netlify/functions/_lib/receipt-tokens.mjs";
 import { config as settings } from "../../netlify/functions/_lib/env.mjs";
+import { snapStage } from "../../netlify/functions/_lib/snap-sandbox.mjs";
 import { beneficiary } from "../../netlify/functions/_lib/bca.mjs";
 
 function rupiah(value, minimum = 0) {
@@ -56,6 +57,7 @@ export default async function adminBca(request) {
     const deny = () => reply(fail("denied", "Akses ditolak.", 403));
     if (!["owner", "store_admin"].includes(session.staff.role)) return deny();
     const owner = session.staff.role === "owner";
+    const sandbox = snapStage();
     if (request.method === "GET") {
       const search = new URL(request.url).searchParams;
       let query = getServiceClient().from("orders")
@@ -67,16 +69,24 @@ export default async function adminBca(request) {
       else query = query.eq("status", search.get("status") === "expired" ? "expired" : "pending_payment");
       const { data, error } = await query.order("created_at", { ascending: false }).limit(101);
       if (error) throw error;
-      return reply(ok({ orders: data.slice(0, 100).map(({delivery_address,delivery_unit,...o}) => ({
-        ...o, ...(!owner ? { bca_net_idr: undefined } : {}), ...(o.delivery_review_until && !o.delivery_confirmed_at && o.status === "pending_payment"
+      const sessions = new Map();
+      if (sandbox && data.length) {
+        const result = await getServiceClient().from("snap_sandbox_sessions")
+          .select("order_id,state,channel,gross_idr").in("order_id",data.map(row=>row.id));
+        if (result.error) throw result.error;
+        for (const s of result.data) sessions.set(s.order_id,s);
+      }
+      return reply(ok({ sandbox, orders: data.slice(0, 100).map(({delivery_address,delivery_unit,...o}) => ({
+        ...o, sandbox_status:sessions.get(o.id), ...(!owner ? { bca_net_idr: undefined } : {}), ...(o.delivery_review_until && !o.delivery_confirmed_at && o.status === "pending_payment"
           ? { destination: [delivery_address,delivery_unit].filter(Boolean).join(", ") } : {})
-      })), more: data.length > 100, enabled: !!beneficiary() }));
+      })), more: data.length > 100, enabled: sandbox || !!beneficiary() }));
     }
     const body = await readJsonBody(request, 8192);
     const { action, id } = body;
     if (!UUID.test(id) || !["create", "replace_link", "verify", "settle_qris", "confirm_fee", "cancel"].includes(action)) return deny();
     if (["verify","settle_qris"].includes(action) && !owner) return deny();
-    if (action === "create" && !beneficiary())
+    if (sandbox && ["verify","settle_qris"].includes(action)) return deny();
+    if (action === "create" && !sandbox && !beneficiary())
       return reply(fail("offline", "Rekening BCA belum diaktifkan.", 503));
     const token = ["create", "replace_link"].includes(action) ? newReceiptToken() : null;
     const quote = ["confirm_fee", "create"].includes(action) ? courierData(body,owner) : {};

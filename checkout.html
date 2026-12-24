@@ -379,6 +379,7 @@ header, header::before, header::after {
   }
 
   function submitLabel() {
+    if (payments.provider === "snap_sandbox") return t("Create test invoice","Buat tagihan uji coba");
     return cart?.delivery_estimate ? t("Request delivery quote","Minta konfirmasi ongkir")
       : t("Get BCA payment options", "Lihat pilihan pembayaran BCA");
   }
@@ -408,6 +409,11 @@ header, header::before, header::after {
     setText("[data-summary-delivery]", estimate ? range(0) : formatIdr(cart.delivery_fee_idr || 0));
     setText("[data-summary-total]", estimate ? range(cart.subtotal_idr) : formatIdr(cart.total_idr));
     setText("[data-checkout-submit]", submitLabel());
+    if (payments.provider === "snap_sandbox") {
+      setText("[data-payment-note]", t("Midtrans sandbox. Use fictional details only. No funds will move.",
+        "Simulasi Midtrans. Gunakan data fiktif saja. Tidak ada uang yang ditransfer."));
+      return;
+    }
     setText("[data-payment-note]", estimate ? t(
       "Batam delivery is estimated. Send your address for a final quote. We’ll ask before exceeding the range. Wait for the invoice before paying.",
       "Ongkir Batam masih berupa estimasi. Kirim alamat untuk konfirmasi biaya. Kami akan meminta persetujuan jika ongkir melebihi estimasi. Tunggu tagihan sebelum membayar."

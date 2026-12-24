@@ -1,3 +1,5 @@
+import { snapReady, pollSandbox } from "../netlify/functions/_lib/snap-sandbox.mjs";
+import { getServiceClient } from "../netlify/functions/_lib/supabase.mjs";
 import { router } from "./router.mjs";
 import * as endpoint0 from "../netlify/functions/account-confirm.mjs";
 import * as endpoint1 from "../netlify/functions/account-google.mjs";
@@ -24,6 +26,7 @@ export default {
     if (event.cron === "*/10 * * * *") {
       if (!(await cleanup()).ok) throw new Error("reservation_cleanup_failed");
     } else if (event.cron === "7,37 * * * *") await analytics();
+    else if (snapReady()) await pollSandbox(getServiceClient());
     else if (env.BREVO_API_KEY) await notifications();
   }
 };

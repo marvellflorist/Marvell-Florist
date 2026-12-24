@@ -821,7 +821,7 @@
 
   function paymentView() {
     if (state.loading) return shell(skeletonList(3), "Pembayaran BCA", "Memuat…");
-    const { orders = [], more, enabled } = state.bank || {};
+    const { orders = [], more, enabled, sandbox } = state.bank || {};
     const owner = state.staff.role === "owner";
     const input = (label, name, attrs = "required") =>
       `<label>${label}<input name="${name}" ${attrs}></label>`;
@@ -873,7 +873,8 @@
           <label><input type="checkbox" name="customer_agreed"> Pembeli menyetujui ongkir di atas estimasi (jika berlaku).</label>
           <button type="submit" class="primary">Tetapkan ongkir</button>
         </form>` : ""}
-        ${owner && !review && (pending || o.status === "expired") ? `<details><summary>Verifikasi pembayaran BCA</summary>
+        ${sandbox && o.sandbox_status ? '<p>Simulasi Midtrans · ' + esc(o.sandbox_status.state) + ' · ' + esc(o.sandbox_status.channel || '—') + ' · ' + money(o.sandbox_status.gross_idr) + '</p>' : ''}
+        ${!sandbox && owner && !review && (pending || o.status === "expired") ? `<details><summary>Verifikasi pembayaran BCA</summary>
           <form data-bank="verify" data-id="${o.id}" class="bca-grid">
             <label>Metode pembayaran<select name="method" required><option value="">Pilih metode</option><option value="qris">QRIS BCA</option><option value="transfer">Transfer BCA</option></select></label>
             ${input("Nominal dibayar sebelum potongan (Rp)","received_idr",'inputmode="numeric" required pattern="[0-9]{1,9}"')}
@@ -897,6 +898,7 @@
         </div></section>`;
     }).join("");
     shell(`<div class="bca-row">
+      ${sandbox ? '<p class="notice">Uji coba Midtrans. Gunakan data fiktif dan jangan kirim tautan ke pelanggan. Simulasi tidak masuk ke penjualan.</p>' : ''}
       ${state.bankLink ? `<section class="panel"><h2>${esc(state.bankLink.order_number)}</h2>
         <p>Kirim hanya ke pemesan lewat chat pribadi. Tautan berlaku 30 hari. Salin sebelum meninggalkan halaman ini.</p>
         <input aria-label="Tautan pribadi" readonly value="${esc(state.bankLink.link)}">

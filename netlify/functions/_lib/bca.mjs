@@ -1,16 +1,19 @@
 import { env, config, isCommerceTestMode, isSupabaseConfigured } from "./env.mjs";
 
+import { snapReady } from "./snap-sandbox.mjs";
+
 // The account is only disclosed on a valid, unexpired invoice.
 export function beneficiary() {
   const account = env("BCA_ACCOUNT_NUMBER");
   const name = env("BCA_BENEFICIARY");
-  if (env("BCA_TRANSFERS_ENABLED") !== "true" || !isSupabaseConfigured() ||
+  if (env("MARVELL_SNAP_SANDBOX") === "true" || env("BCA_TRANSFERS_ENABLED") !== "true" || !isSupabaseConfigured() ||
       !/^\d{10}$/.test(account) || !/^(?:CV\.?\s+MARVELL FLORIST|MARVELL FLORIST\s+CV\.?)$/i.test(name) ||
       !/^https:\/\//.test(config.siteOrigin) || isCommerceTestMode()) return null;
   return { account, name };
 }
 
 export function publicPaymentConfig() {
+  if (snapReady()) return { enabled:true, provider:"snap_sandbox", checkout_mode:"invoice" };
   const enabled = Boolean(beneficiary());
   return { enabled, provider: enabled ? "bca_transfer" : null, checkout_mode: enabled ? "invoice" : "consult" };
 }

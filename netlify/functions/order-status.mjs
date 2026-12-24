@@ -21,6 +21,8 @@
  * order as paid.
  */
 
+import { snapInvoice } from "./_lib/snap-sandbox.mjs";
+import { config as settings } from "./_lib/env.mjs";
 import { pendingEstimate, transferDetails, qrisDetails } from "./_lib/bca.mjs";
 import { readJsonBody, ok, fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
 import { cleanOrderNumber, ValidationError } from "./_lib/validate.mjs";
@@ -102,8 +104,12 @@ export default async (request) => {
       return fail("order_not_found", NOT_FOUND_MESSAGE, 404);
     }
 
+    if (body?.start_snap === true && request.headers.get("origin") !== settings.siteOrigin)
+      return fail("invalid_origin","Open your private invoice to continue.",403);
+    const sandbox = await snapInvoice(supabase, data, body?.start_snap === true);
     return ok({
       order: {
+        ...(sandbox ? {sandbox} : {}),
         order_number: data.public_order_number,
         status: data.status,
         payment_status: data.payment_status,
