@@ -39,7 +39,18 @@ begin
     perform public.admin_bca_order('verify',bespoke,proof||'{"received_idr":1}'::jsonb);
     raise exception 'underpayment accepted';
   exception when raise_exception then if sqlerrm <> 'PAYMENT_REVIEW_REQUIRED' then raise; end if; end;
-  perform public.admin_bca_order('verify',bespoke,proof);
+  perform public.admin_bca_order('verify',bespoke,proof||'{"method":"qris"}');
+  assert (select bca_method='qris' and bca_net_idr is null from public.orders where id=bespoke);
+  begin
+    perform public.admin_bca_order('settle_qris',bespoke,'{"reference":"WRONG123","gross_idr":850000,"net_idr":845000}');
+    raise exception 'wrong settlement matched';
+  exception when raise_exception then if sqlerrm <> 'SETTLEMENT_REVIEW_REQUIRED' then raise; end if; end;
+  perform public.admin_bca_order('settle_qris',bespoke,'{"reference":"TEST12345","gross_idr":850000,"net_idr":845000}');
+  assert (select bca_net_idr=845000 and bca_reconciled_at is not null from public.orders where id=bespoke);
+  begin
+    perform public.admin_bca_order('settle_qris',bespoke,'{"reference":"TEST12345","gross_idr":850000,"net_idr":845000}');
+    raise exception 'double settlement';
+  exception when raise_exception then if sqlerrm <> 'SETTLEMENT_REVIEW_REQUIRED' then raise; end if; end;
   assert (select status='paid' and email='' from public.orders where id=bespoke);
   assert not exists(select 1 from public.notification_outbox x join public.admin_notifications n
     on n.id=x.notification_id where n.order_id=bespoke and x.recipient_kind='customer');
@@ -83,7 +94,13 @@ begin
     raise exception 'unapproved surcharge';
   exception when raise_exception then if sqlerrm <> 'DELIVERY_REVIEW_REQUIRED' then raise; end if; end;
   update public.staff_members set role='store_admin' where user_id=actor;
-  perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":15000}');
+  begin
+    perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":15000,"courier_provider":"maxim","courier_quote_idr":25000,"half_price":true}');
+    raise exception 'non-owner subsidy';
+  exception when raise_exception then if sqlerrm <> 'INVALID_COURIER_QUOTE' then raise; end if; end;
+  update public.staff_members set role='owner' where user_id=actor;
+  perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":15000,"courier_provider":"maxim","courier_quote_idr":25000,"half_price":true}');
+  assert (select courier_quote_idr=25000 and delivery_fee_idr=15000 from public.orders where id=web);
   assert (select total_idr=865000 and transfer_due_at=now()+interval '30 minutes' from public.orders where id=web);
   assert (select expires_at=now()+interval '30 minutes' from public.inventory_reservations where order_id=web);
   begin

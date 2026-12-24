@@ -1570,3 +1570,4 @@ body.modal-open { overflow: hidden; }
 .bca-row input:not([type=checkbox]),.bca-row select {font:inherit;min-width:0;width:100%;padding:11px;border:1px solid #c9c3b9;border-radius:6px;background:white;color:#231f1a}
 .bca-buttons input {flex:1 1 180px}
 .bca-row p {overflow-wrap:anywhere}
+.bca-grid label[hidden] {display:none}

@@ -34,3 +34,15 @@ export function transferDetails(row, now = Date.now()) {
       !row.transfer_due_at || !(Date.parse(row.transfer_due_at) > now)) return null;
   return beneficiary();
 }
+
+// Use only the bank-issued image, after approval for private online invoices.
+// Never encode a bank account or alter a merchant QR to simulate dynamic QRIS.
+export function qrisDetails(row, now = Date.now()) {
+  if (!transferDetails(row, now) || env("BCA_QRIS_ONLINE_APPROVED") !== "true" ||
+      !Number.isSafeInteger(row.total_idr) || row.total_idr < 1 || row.total_idr > 10000000) return null;
+  const png = env("BCA_QRIS_PNG_BASE64");
+  const merchant = env("BCA_QRIS_DISPLAY_NAME");
+  if (!/^MARVELL FLORIST(?: QR)?$/i.test(merchant) ||
+      png.length > 300000 || png.length % 4 || !/^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(png)) return null;
+  return { merchant, image: "data:image/png;base64," + png };
+}

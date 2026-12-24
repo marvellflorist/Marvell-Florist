@@ -301,7 +301,7 @@ header, header::before, header::after {
       ];
       const current = steps.findIndex(([key]) => key === order.fulfillment_state);
       const line = document.createElement("p");
-      line.textContent = "BCA · " + time(order.paid_at);
+      line.textContent = (order.paid_via === "qris" ? "QRIS BCA · " : "BCA · ") + time(order.paid_at);
       box.append(line);
       box.hidden = false;
       if (!order.needs_attention && current >= 0) {
@@ -353,6 +353,28 @@ header, header::before, header::after {
     msg.textContent = t("Transfer once and include your order number in the remarks. Already paid? Please wait for our team to verify the transfer.",
       "Transfer satu kali dan tulis nomor pesanan di berita transfer. Jika sudah membayar, tunggu verifikasi tim kami.");
     const add = (tag, value) => { const node = document.createElement(tag); node.textContent = value; box.append(node); };
+    if (order.qris?.image?.startsWith("data:image/png;base64,")) {
+      msg.textContent = t("Pay once using QRIS or bank transfer. If you have paid, wait for verification.",
+        "Bayar satu kali melalui QRIS atau transfer. Jika sudah membayar, tunggu verifikasi.");
+      add("strong", "QRIS · " + formatIdr(order.total_idr));
+      add("p", t("Enter the exact total in your banking app. Check the merchant before paying. This code does not include your order number.",
+        "Masukkan total sesuai tagihan di aplikasi bank. Periksa nama merchant sebelum membayar. Kode ini tidak memuat nomor pesanan."));
+      add("p", order.qris.merchant);
+      const qr = document.createElement("img");
+      qr.src = order.qris.image;
+      qr.alt = "QRIS · " + order.qris.merchant;
+      qr.style.cssText = "width:280px;max-width:100%;height:auto;margin:12px auto;display:block";
+      box.append(qr);
+      const save = document.createElement("a");
+      save.href = order.qris.image;
+      save.download = "Marvell-QRIS.png";
+      save.textContent = t("Save QR for this payment","Simpan QR untuk pembayaran ini");
+      box.append(save);
+      add("p",t("Send your transaction reference and order number privately via WhatsApp. Never pay again while waiting.",
+        "Kirim nomor referensi transaksi dan nomor pesanan melalui WhatsApp pribadi. Jangan bayar lagi saat menunggu."));
+      add("strong", t("Or use bank transfer","Atau transfer bank"));
+      add("p",t("Include your order number in the remarks.","Tulis nomor pesanan di berita transfer."));
+    }
     add("p", "BCA · " + order.beneficiary.name);
     add("strong", order.beneficiary.account);
     add("p", formatIdr(order.total_idr) + " · " + order.order_number);

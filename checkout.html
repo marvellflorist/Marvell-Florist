@@ -259,7 +259,7 @@ header, header::before, header::after {
         <span data-summary-total-label>Total</span>
         <span data-summary-total>—</span>
       </div>
-      <button class="shop-btn is-full" type="submit" data-checkout-submit>Get BCA transfer details</button>
+      <button class="shop-btn is-full" type="submit" data-checkout-submit>Get BCA payment options</button>
       <p class="shop-lede" style="font-size:12px;line-height:1.65;" data-payment-note></p>
     </aside>
   </form>
@@ -365,7 +365,7 @@ header, header::before, header::after {
     setText("[data-summary-subtotal-label]", t("Subtotal", "Subtotal"));
     setText("[data-summary-delivery-label]", t("Delivery", "Pengantaran"));
     setText("[data-summary-total-label]", t("Total", "Total"));
-    setText("[data-checkout-submit]", t("Get BCA transfer details", "Lihat rekening BCA"));
+    setText("[data-checkout-submit]", t("Get BCA payment options", "Lihat pilihan pembayaran BCA"));
     document.querySelectorAll("[data-optional-3],[data-optional-4],[data-optional-5]")
       .forEach((node) => { node.textContent = t("optional", "opsional"); });
   }
@@ -380,7 +380,7 @@ header, header::before, header::after {
 
   function submitLabel() {
     return cart?.delivery_estimate ? t("Request delivery quote","Minta konfirmasi ongkir")
-      : t("Get BCA transfer details", "Lihat rekening BCA");
+      : t("Get BCA payment options", "Lihat pilihan pembayaran BCA");
   }
 
   function renderSummary() {
@@ -411,8 +411,8 @@ header, header::before, header::after {
     setText("[data-payment-note]", estimate ? t(
       "Batam delivery is estimated. Send your address for a final quote. We’ll ask before exceeding the range. Wait for the invoice before paying.",
       "Ongkir Batam masih berupa estimasi. Kirim alamat untuk konfirmasi biaya. Kami akan meminta persetujuan jika ongkir melebihi estimasi. Tunggu tagihan sebelum membayar."
-    ) : t("Review your total. Transfer only to the company account shown on your invoice.",
-      "Periksa total. Transfer hanya ke rekening perusahaan pada tagihan Anda."));
+    ) : t("Review your total. Choose one payment method on your invoice.",
+      "Periksa total. Pilih satu metode pembayaran di tagihan Anda."));
   }
 
   function showNotice(message, isError = true, corrections = []) {

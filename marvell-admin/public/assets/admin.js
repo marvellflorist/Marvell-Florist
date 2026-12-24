@@ -825,6 +825,18 @@
     const owner = state.staff.role === "owner";
     const input = (label, name, attrs = "required") =>
       `<label>${label}<input name="${name}" ${attrs}></label>`;
+    const courier = `<label>Dasar ongkir<select name="courier_provider">
+      <option value="">Tarif sendiri</option><option value="maxim">Maxim</option>
+      <option value="gosend">GoSend</option><option value="other">Kurir lain</option></select></label>
+      <label hidden>Tarif dari aplikasi (Rp)<input name="courier_quote_idr" inputmode="numeric" pattern="[0-9]{1,8}" disabled></label>
+      ${owner ? '<label hidden><input type="checkbox" name="half_price" disabled> Subsidi 50% (maks. Rp10.000)</label>' : ""}
+      <output aria-live="polite" data-courier-summary></output>`;
+    const receipts = orders.filter(o => o.status === "paid" && o.bca_method);
+    const sum = fn => money(receipts.reduce((a,o)=>a+fn(o),0));
+    const totals = owner && receipts.length ? `<section class="panel"><h2>Penerimaan · ${receipts.length} pesanan yang tampil</h2>
+      <p>Bruto ${sum(o=>o.total_idr)} · QRIS ${sum(o=>o.bca_method==="qris"?o.total_idr:0)} · Transfer ${sum(o=>o.bca_method==="transfer"?o.total_idr:0)}</p>
+      <p>Masuk rekening ${sum(o=>o.bca_net_idr||0)} · Potongan ${sum(o=>o.bca_net_idr==null?0:o.total_idr-o.bca_net_idr)} · QRIS belum dicocokkan ${sum(o=>o.bca_net_idr==null?o.total_idr:0)}</p>
+      <p>Ongkir pembeli ${sum(o=>o.delivery_fee_idr||0)} · Subsidi ${sum(o=>o.courier_quote_idr==null?0:o.courier_quote_idr-o.delivery_fee_idr)}</p></section>` : "";
     const create = `<details class="panel"><summary>Buat tagihan khusus</summary>
       <p class="muted">Satu paket sesuai kesepakatan. Periksa ketersediaan sendiri. Stok katalog tidak berkurang. Tagihan berlaku 24 jam.</p>
       <form data-bank="create" data-id="${crypto.randomUUID()}" class="bca-grid">
@@ -834,6 +846,7 @@
         ${input("Rincian paket","description",'maxlength="180" required')}
         ${input("Harga paket (Rp)","subtotal_idr",'inputmode="numeric" pattern="[0-9]{1,9}" required')}
         <label>Metode<select name="delivery_method"><option value="pickup">Ambil di toko</option><option value="delivery">Antar</option></select></label>
+        ${courier}
         ${input("Ongkir (Rp)","delivery_fee_idr",'inputmode="numeric" pattern="[0-9]{1,9}" value="0" required')}
         ${input("Tanggal","delivery_date",`type="date" min="${jakartaDay()}" required`)}
         <label>Waktu<select name="delivery_time_window"><option value="morning">Pagi</option><option value="afternoon">Siang</option></select></label>
@@ -855,17 +868,28 @@
         ${review && pending && !late ? `<form data-bank="confirm_fee" data-id="${o.id}" data-high="${o.delivery_high_idr}" data-base="${o.subtotal_idr}" class="bca-grid">
           <p>${esc(o.destination)} · ${money(o.delivery_low_idr)} – ${money(o.delivery_high_idr)}</p>
           <p>Sebelum ${esc(new Date(until).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}))} WIB. Hubungi pembeli jika melebihi estimasi.</p>
+          ${courier}
           ${input("Ongkir akhir (Rp)","delivery_fee_idr",'inputmode="numeric" pattern="[0-9]{1,8}" required')}
           <label><input type="checkbox" name="customer_agreed"> Pembeli menyetujui ongkir di atas estimasi (jika berlaku).</label>
           <button type="submit" class="primary">Tetapkan ongkir</button>
         </form>` : ""}
-        ${owner && !review && (pending || o.status === "expired") ? `<details><summary>Verifikasi mutasi BCA</summary>
+        ${owner && !review && (pending || o.status === "expired") ? `<details><summary>Verifikasi pembayaran BCA</summary>
           <form data-bank="verify" data-id="${o.id}" class="bca-grid">
-            ${input("Dana masuk (Rp)","received_idr",'inputmode="numeric" required pattern="[0-9]{1,9}"')}
+            <label>Metode pembayaran<select name="method" required><option value="">Pilih metode</option><option value="qris">QRIS BCA</option><option value="transfer">Transfer BCA</option></select></label>
+            ${input("Nominal dibayar sebelum potongan (Rp)","received_idr",'inputmode="numeric" required pattern="[0-9]{1,9}"')}
             ${input("Referensi transaksi bank","reference",'minlength="6" maxlength="80" required autocomplete="off"')}
-            <label><input type="checkbox" required> Saya sudah mencocokkan dana masuk di rekening BCA perusahaan.</label>
+            <label><input type="checkbox" required> Saya sudah memeriksa status berhasil, referensi, waktu dan nominal di Merchant BCA atau mutasi rekening.</label>
             <button type="submit" class="primary">Konfirmasi lunas</button>
           </form></details>` : ""}
+        ${o.courier_provider ? `<p>${esc(o.courier_provider)} · Tarif ${money(o.courier_quote_idr)} · Pembeli ${money(o.delivery_fee_idr)} · Subsidi ${money(o.courier_quote_idr-o.delivery_fee_idr)}</p>` : ""}
+        ${o.bca_method ? `<p>${o.bca_method==="qris"?"QRIS":"Transfer"} BCA ${owner && o.bca_net_idr!=null?"· Neto "+money(o.bca_net_idr):""}</p>` : ""}
+        ${owner && o.status==="paid" && o.bca_method==="qris" && o.bca_net_idr==null ? `<details><summary>Cocokkan settlement QRIS</summary>
+          <form data-bank="settle_qris" data-id="${o.id}" class="bca-grid">
+          <p>Masukkan satu transaksi dari laporan BCA, bukan total harian.</p>
+          ${input("Referensi transaksi","reference",'required maxlength="80"')}
+          ${input("Bruto (Rp)","gross_idr",'required inputmode="numeric" pattern="[0-9]{1,9}"')}
+          ${input("Neto diterima (Rp)","net_idr",'required inputmode="numeric" pattern="[0-9]{1,9}"')}
+          <button type="submit" class="primary">Catat settlement</button></form></details>` : ""}
         <div class="bca-buttons">
           <button class="secondary" data-bank-action="replace_link" data-id="${o.id}">Ganti tautan pribadi</button>
           ${pending ? `<button class="secondary" data-bank-action="cancel" data-id="${o.id}">Batalkan tagihan</button>` : ""}
@@ -881,7 +905,9 @@
       <form data-bank="search" class="bca-buttons"><input aria-label="Nomor pesanan" placeholder="MV-XXXX-XXXX" name="ref" value="${esc(state.bankRef || "")}">
         <button type="submit" class="secondary">Cari</button>
         <button type="button" class="secondary" data-bank-list="pending">Menunggu</button>
-        <button type="button" class="secondary" data-bank-list="expired">Kedaluwarsa</button></form>
+        <button type="button" class="secondary" data-bank-list="expired">Kedaluwarsa</button>
+        ${owner ? '<button type="button" class="secondary" data-bank-list="paid">Lunas</button><button type="button" class="secondary" data-bank-list="qris">Cek settlement QRIS</button>' : ""}</form>
+      ${totals}
       ${more ? '<p>100 tagihan terbaru. Cari nomor pesanan untuk tagihan lainnya.</p>' : ""}
       ${rows || '<p class="muted">Tidak ada tagihan yang cocok.</p>'}</div>`,
       "Pembayaran BCA", "Periksa mutasi rekening perusahaan. Bukti transfer dari pembeli saja tidak cukup.");
@@ -889,6 +915,7 @@
 
   async function bankAction(action, id, values = {}) {
     if (state.savingBank) return;
+    if (action === "settle_qris" && !confirm("Catat dana neto " + money(Number(values.net_idr)) + " dan potongan " + money(Number(values.gross_idr)-Number(values.net_idr)) + "? Periksa kembali laporan BCA.")) return;
     if (action === "verify" && !confirm("Konfirmasi dana masuk dan teruskan ke tim produksi?")) return;
     if (action === "cancel" && !confirm("Batalkan tagihan yang belum dibayar dan lepas reservasi stok?")) return;
     if (action === "replace_link" && !confirm("Nonaktifkan semua tautan lama dan buat tautan baru?")) return;
@@ -1295,6 +1322,36 @@
 
   /* ─── Events ───────────────────────────────────────────────────────────── */
 
+  function refreshQuote(form) {
+    const f = form.elements;
+    const pickup = f.delivery_method?.value === "pickup";
+    if (pickup) f.courier_provider.value = "";
+    f.courier_provider.disabled = pickup;
+    const quoted = !!f.courier_provider.value;
+    if (f.delivery_fee_idr.readOnly && !quoted && !pickup) f.delivery_fee_idr.value = "";
+    const fare = f.courier_quote_idr;
+    for (const field of [fare,f.half_price].filter(Boolean)) {
+      field.disabled = !quoted;
+      field.closest("label").hidden = !quoted;
+    }
+    fare.required = quoted;
+    if (!quoted && f.half_price) f.half_price.checked = false;
+    f.delivery_fee_idr.readOnly = quoted || pickup;
+    const cost = Number(fare.value);
+    const discount = f.half_price?.checked ? Math.min(10000,Math.floor(cost/2)) : 0;
+    if (pickup) f.delivery_fee_idr.value = "0";
+    if (quoted) f.delivery_fee_idr.value = cost>0 ? String(cost-discount) : "";
+    form.querySelector("[data-courier-summary]").textContent = quoted && cost>0
+      ? "Pembeli " + money(cost-discount) + " · Subsidi Marvell " + money(discount) : "";
+  }
+  document.addEventListener("input", event => {
+    const form = event.target.form;
+    if (form?.dataset.bank && form.elements.courier_provider) refreshQuote(form);
+  });
+  document.addEventListener("change", event => {
+    const form = event.target.form;
+    if (form?.dataset.bank && form.elements.courier_provider) refreshQuote(form);
+  });
   document.addEventListener("submit", async (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
@@ -1309,6 +1366,11 @@
         state.bankRef = values.ref.trim(); state.bankLink = null; await loadPage(); return;
       }
       if (form.dataset.bank) {
+        if (form.elements.courier_provider) {
+          refreshQuote(form);
+          values.delivery_fee_idr = form.elements.delivery_fee_idr.value;
+          values.half_price = !!form.elements.half_price?.checked;
+        }
         if (form.dataset.bank === "confirm_fee") {
           const fee = Number(values.delivery_fee_idr);
           values.customer_agreed = form.elements.customer_agreed.checked;

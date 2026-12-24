@@ -21,7 +21,7 @@
  * order as paid.
  */
 
-import { pendingEstimate, transferDetails } from "./_lib/bca.mjs";
+import { pendingEstimate, transferDetails, qrisDetails } from "./_lib/bca.mjs";
 import { readJsonBody, ok, fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
 import { cleanOrderNumber, ValidationError } from "./_lib/validate.mjs";
 import { getServiceClient } from "./_lib/supabase.mjs";
@@ -65,7 +65,7 @@ export default async (request) => {
         status,
         payment_status,
         needs_attention,
-        fulfillment_state, payment_provider, transfer_due_at,
+        fulfillment_state, bca_method, payment_provider, transfer_due_at,
         delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at,
         delivery_method,
         delivery_date,
@@ -112,6 +112,8 @@ export default async (request) => {
         bank_transfer: data.payment_provider === "bca_transfer",
         transfer_due_at: data.transfer_due_at,
         beneficiary: transferDetails(data),
+        qris: qrisDetails(data),
+        paid_via: data.status === "paid" ? data.bca_method : null,
         delivery_method: data.delivery_method,
         delivery_date: data.delivery_date,
         delivery_time_window: data.delivery_time_window,

@@ -97,6 +97,7 @@ for (const mode of ["pending_payment","paid","expired","estimate"]) test("privat
     subtotal_idr:850000, delivery_fee_idr:0, delivery_method:"pickup", fulfillment_state:"ready",
     items:[{sku:"CUSTOM",name:"<img id=unsafe>",quantity:1,line_total_idr:850000}],
     transfer_due_at:new Date(Date.now()+60000).toISOString(), paid_at:new Date().toISOString(),
+    qris:{merchant:"MARVELL FLORIST QR",image:"data:image/png;base64,iVBORw0KGgo="},
     beneficiary:{name:"CV MARVELL FLORIST", account:"0000000000"}};
   if (mode === "estimate") Object.assign(order, {delivery_method:"delivery",total_idr:null,delivery_fee_idr:null,
     delivery_estimate:{low:10000,high:20000,until:order.transfer_due_at}});
@@ -114,6 +115,7 @@ for (const mode of ["pending_payment","paid","expired","estimate"]) test("privat
   const doc = window.document;
   assert.equal(doc.querySelector("#unsafe"),null);
   assert.equal(doc.querySelector("[data-transfer]").textContent.includes("0000000000"),mode==="pending_payment");
+  assert.equal(!!doc.querySelector("[data-transfer] img"),mode==="pending_payment");
   if (mode==="estimate") {
     assert.equal(doc.querySelector("[data-order-total]").textContent,"Rp860.000 – Rp870.000");
     assert.match(doc.querySelector("[data-order-status]").textContent,/Awaiting delivery quote/);
@@ -122,4 +124,30 @@ for (const mode of ["pending_payment","paid","expired","estimate"]) test("privat
   }
   assert.equal(doc.querySelector("[data-print]").hidden,status!=="paid");
   if (status==="paid") assert.match(doc.querySelector('[aria-current="step"]').textContent,/Ready for pickup/);
+});
+
+test("only approved static QRIS is offered on an active, final invoice within the QRIS limit",async t=>{
+  const {qrisDetails}=await import("../netlify/functions/_lib/bca.mjs");
+  const old={...process.env};
+  t.after(()=>{for(const k of Object.keys(process.env)) if(!(k in old)) delete process.env[k];Object.assign(process.env,old)});
+  const row={status:"pending_payment",payment_provider:"bca_transfer",total_idr:875000,transfer_due_at:new Date(5000).toISOString()};
+  Object.assign(process.env,{BCA_BENEFICIARY:"MARVELL FLORIST CV",BCA_TRANSFERS_ENABLED:"true",BCA_QRIS_DISPLAY_NAME:"MARVELL FLORIST QR",BCA_QRIS_PNG_BASE64:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/w8AAgMBApVsMsQAAAAASUVORK5CYII="});
+  assert.equal(qrisDetails(row,100),null);
+  process.env.BCA_QRIS_ONLINE_APPROVED="true";
+  assert.equal(qrisDetails(row,100).merchant,"MARVELL FLORIST QR");
+  assert.equal(qrisDetails(row,5000),null);
+  for(const patch of [{total_idr:10000001},{status:"paid"},{delivery_review_until:row.transfer_due_at}]) assert.equal(qrisDetails({...row,...patch},100),null);
+  process.env.BCA_QRIS_PNG_BASE64="https://example.invalid";
+  assert.equal(qrisDetails(row,100),null);
+});
+
+test("courier quotes keep the shop subsidy separate and capped",async()=>{
+  const {courierData}=await import("../marvell-admin/functions/admin-bca.mjs");
+  const data={courier_provider:"gosend",courier_quote_idr:16000,half_price:true};
+  assert.equal(courierData(data,true).delivery_fee_idr,8000);
+  assert.equal(courierData({...data,courier_quote_idr:35000},true).delivery_fee_idr,25000);
+  assert.equal(courierData({...data,half_price:false},false).delivery_fee_idr,16000);
+  assert.throws(()=>courierData(data,false));
+  assert.throws(()=>courierData({...data,delivery_method:"pickup"},true));
+  assert.throws(()=>courierData({...data,courier_quote_idr:-45},true));
 });

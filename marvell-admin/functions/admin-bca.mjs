@@ -13,6 +13,18 @@ function rupiah(value, minimum = 0) {
   return Number(value);
 }
 
+export function courierData(body, owner) {
+  if (!body.courier_provider) return {};
+  const quote = rupiah(body.courier_quote_idr, 1);
+  const promo = body.half_price === true;
+  if (body.delivery_method === "pickup" || !["maxim","gosend","other"].includes(body.courier_provider) ||
+      quote > 99999999 || (promo && !owner))
+    throw new ValidationError("delivery", "Periksa tarif dan izin subsidi.");
+  const discount = promo ? Math.min(10000, Math.floor(quote/2)) : 0;
+  return { courier_provider:body.courier_provider, courier_quote_idr:quote,
+    half_price:promo, delivery_fee_idr:quote-discount };
+}
+
 export function invoiceData(body) {
   const field = (name, max, required = false) => cleanText(body[name], { field: name, max, required });
   const delivery = body.delivery_method === "delivery";
@@ -43,31 +55,39 @@ export default async function adminBca(request) {
     const reply = response => withCookies(response, session.cookies);
     const deny = () => reply(fail("denied", "Akses ditolak.", 403));
     if (!["owner", "store_admin"].includes(session.staff.role)) return deny();
+    const owner = session.staff.role === "owner";
     if (request.method === "GET") {
       const search = new URL(request.url).searchParams;
       let query = getServiceClient().from("orders")
-        .select("id, public_order_number, sales_channel, customer_name, phone, subtotal_idr, total_idr, status, transfer_due_at, delivery_date, delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at, delivery_address, delivery_unit, order_items(product_name_snapshot)")
+        .select("id, bca_method, bca_net_idr, courier_provider, courier_quote_idr, delivery_fee_idr, public_order_number, sales_channel, customer_name, phone, subtotal_idr, total_idr, status, transfer_due_at, delivery_date, delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at, delivery_address, delivery_unit, order_items(product_name_snapshot)")
         .eq("payment_provider", "bca_transfer");
       if (search.get("ref")) query = query.eq("public_order_number", cleanOrderNumber(search.get("ref")));
+      else if (owner && search.get("status") === "qris") query = query.eq("status","paid").eq("bca_method","qris").is("bca_net_idr", null);
+      else if (owner && search.get("status") === "paid") query = query.eq("status","paid");
       else query = query.eq("status", search.get("status") === "expired" ? "expired" : "pending_payment");
       const { data, error } = await query.order("created_at", { ascending: false }).limit(101);
       if (error) throw error;
       return reply(ok({ orders: data.slice(0, 100).map(({delivery_address,delivery_unit,...o}) => ({
-        ...o, ...(o.delivery_review_until && !o.delivery_confirmed_at && o.status === "pending_payment"
+        ...o, ...(!owner ? { bca_net_idr: undefined } : {}), ...(o.delivery_review_until && !o.delivery_confirmed_at && o.status === "pending_payment"
           ? { destination: [delivery_address,delivery_unit].filter(Boolean).join(", ") } : {})
       })), more: data.length > 100, enabled: !!beneficiary() }));
     }
     const body = await readJsonBody(request, 8192);
     const { action, id } = body;
-    if (!UUID.test(id) || !["create", "replace_link", "verify", "confirm_fee", "cancel"].includes(action)) return deny();
-    if (action === "verify" && session.staff.role !== "owner") return deny();
+    if (!UUID.test(id) || !["create", "replace_link", "verify", "settle_qris", "confirm_fee", "cancel"].includes(action)) return deny();
+    if (["verify","settle_qris"].includes(action) && !owner) return deny();
     if (action === "create" && !beneficiary())
       return reply(fail("offline", "Rekening BCA belum diaktifkan.", 503));
     const token = ["create", "replace_link"].includes(action) ? newReceiptToken() : null;
+    const quote = ["confirm_fee", "create"].includes(action) ? courierData(body,owner) : {};
+    Object.assign(body,quote);
     const data = action === "create" ? invoiceData(body) : action === "confirm_fee"
       ? { delivery_fee_idr: rupiah(body.delivery_fee_idr), customer_agreed: body.customer_agreed === true }
       : action === "verify"
-      ? { received_idr: rupiah(body.received_idr, 1), reference: cleanText(body.reference, { required: true, max: 80 }) } : {};
+      ? { method: body.method || "transfer", received_idr: rupiah(body.received_idr, 1), reference: cleanText(body.reference, { required: true, max: 80 }) }
+      : action === "settle_qris"
+      ? { gross_idr: rupiah(body.gross_idr,1), net_idr: rupiah(body.net_idr,1), reference: cleanText(body.reference, { required: true, max: 80 }) } : {};
+    Object.assign(data,quote);
     const { data: result, error } = await userClient(session).rpc("admin_bca_order", {
       p_action: action, p_id: id, p_data: data, p_hash: token ? receiptTokenHash(token) : null
     });

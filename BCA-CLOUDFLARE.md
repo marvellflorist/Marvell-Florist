@@ -30,3 +30,11 @@ node scripts/build-cloudflare.mjs
 npx wrangler@4.177.0 deploy --dry-run --config wrangler.store.jsonc
 npx wrangler@4.177.0 deploy --dry-run --config wrangler.admin.jsonc
 ```
+
+## Static QRIS and delivery offers
+
+Apply qris_reconciliation after delivery_estimates and before deploying the new endpoints. An invoice requires a verified transfer fallback. Keep BCA_QRIS_ONLINE_APPROVED off until BCA confirms online use and the shop checks a test scan. On the storefront only, configure BCA_QRIS_PNG_BASE64 with the original BCA merchant PNG as bare base64 and BCA_QRIS_DISPLAY_NAME with the verified scan name. Keep the image and account settings out of Git. Check host secret-size limits before activation. A static code is reusable outside the site. Expiry removes it from the page only. Never generate a replacement from a bank number.
+
+Select QRIS or transfer when matching the exact gross amount, order, reference and time to a successful transaction in the bank's own records. Investigate ambiguous payments before marking paid. For QRIS, match the same reference and gross to the actual net deposit using the merchant report under Cek settlement QRIS. The owner summary covers only paid rows displayed (up to 100). A settlement updates the net amount without booking a second sale. No bank callbacks, automated settlement imports or live courier connections are configured.
+
+For a delivery, enter the current Maxim or GoSend quote for a suitable vehicle. The owner can opt into a discount of half the quote, capped at Rp10,000 per order. It starts off. Get customer agreement when the final delivery charge exceeds the estimate. Record actual changes or refunds separately.
