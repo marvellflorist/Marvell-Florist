@@ -71,6 +71,11 @@
         let cached;
         try {cached=JSON.parse(read()||"null")} catch {}
         data=cached?.data||structuredClone(initial);
+        if (name==="five-skies" && cached && data.pieces?.length===5) {
+          // Preserve older local edits when optional media and captions are added.
+          const pieces=data.pieces.map((row,i)=>({...initial.pieces[i],...row}));
+          data={...initial,...data,pieces};
+        }
         if (cached && sha!==cached.sha) canStage=false;
         draw();
         if (cached && sha!==cached.sha) status.textContent=t("New version. Export draft before resetting.","Versi baru. Ekspor draf sebelum mengatur ulang.");
@@ -154,6 +159,12 @@
       if (media(image)) {const img=el("img");img.alt=title;img.src=media(image);preview.append(img);}
       preview.append(el("h3",title),el("p",description));
       if (name==="five-skies") {
+        const caption=t(item.caption,item.captionId);
+        if (caption) preview.append(el("p",caption));
+        if (Number.isSafeInteger(item.price_idr) && item.price_idr>0)
+          preview.append(el("p",new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(item.price_idr)));
+        const frames=[item.image,item.still,item.detail].filter(safeImage).length;
+        preview.append(el("p",frames+" / 3 "+t("images","foto")+" · "+(data.film?t("Film linked","Film ditautkan"):t("No film yet","Belum ada film"))));
         preview.append(el("strong",t(data.enquiry,data.enquiryId)),el("p",t(data.note,data.noteId)));
         if (demo) {
           const link=el("a",t("View collection draft ↗","Lihat draf koleksi ↗"));

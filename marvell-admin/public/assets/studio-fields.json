@@ -1460,6 +1460,19 @@
       "widget": "text"
     },
     {
+      "name": "film",
+      "label": "Collection film",
+      "widget": "file",
+      "required": false,
+      "hint": "MP4 with audio · /assets/five-skies/film.mp4"
+    },
+    {
+      "name": "poster",
+      "label": "Film cover",
+      "widget": "image",
+      "required": false
+    },
+    {
       "name": "enquiry",
       "label": "WhatsApp button",
       "widget": "string"
@@ -1504,8 +1517,40 @@
         },
         {
           "name": "image",
-          "label": "Portrait",
+          "label": "01 · Bouquet portrait",
           "widget": "image"
+        },
+        {
+          "name": "still",
+          "label": "02 · CGI film still",
+          "widget": "image",
+          "required": false
+        },
+        {
+          "name": "detail",
+          "label": "03 · Close-up",
+          "widget": "image",
+          "required": false
+        },
+        {
+          "name": "price_idr",
+          "label": "Price (IDR)",
+          "widget": "number",
+          "min": 1,
+          "step": 1,
+          "value_type": "int",
+          "required": false,
+          "hint": "Whole rupiah. Leave blank until confirmed."
+        },
+        {
+          "name": "caption",
+          "label": "Caption",
+          "widget": "string"
+        },
+        {
+          "name": "captionId",
+          "label": "Caption · ID",
+          "widget": "string"
         },
         {
           "name": "description",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Five Skies by Marvell Florist, Batam. Five bouquets from dawn to evening.">
+<meta name="description" content="Five Skies by Marvell Florist. Five bouquets follow the changing light over Batam, from dawn to evening.">
 <meta property="og:image" content="/assets/five-skies/dawn.webp">
 <title>Five Skies | Marvell Florist</title>
 <link rel="stylesheet" href="/assets/five-skies.css">
@@ -13,22 +13,39 @@
 <header><a href="/" id="back">← Home</a><a class="wordmark" href="/">Marvell Florist</a>
 <div class="language"><button lang="en">EN</button><button lang="id">ID</button></div></header>
 <main>
-<section class="visual" aria-label="Five Skies">
-<button id="prev" aria-label="Previous">←</button>
-<a id="full" href="/assets/five-skies/dawn.webp" target="_blank" rel="noopener"><img id="portrait" src="/assets/five-skies/dawn.webp" alt="Five Skies" fetchpriority="high"></a>
-<button id="next" aria-label="Next">→</button>
+<section id="cinema" aria-label="Five Skies" hidden>
+  <video id="film" muted loop playsinline preload="metadata" aria-label="Five Skies"></video>
+  <div id="controls" hidden>
+    <button id="play" type="button" aria-label="Play film">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="m8 5 10 7-10 7z"/><path class="pause" d="M9 5v14M15 5v14"/></svg>
+    </button>
+    <button id="sound" type="button" aria-label="Unmute film">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="mute" d="m15 9 6 6m0-6-6 6"/><path class="audible" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+    </button>
+  </div>
 </section>
-<section class="panel">
-<div class="intro"><h1>Five Skies</h1><p id="intro"></p></div>
-<div aria-live="polite" aria-atomic="true">
-<span id="count"></span><h2></h2><p id="description"></p>
-</div>
-<nav aria-label="Five Skies"></nav>
-<div class="ask">
-<a id="enquire" href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
-<p id="note"></p>
-</div>
-</section>
+<div class="introduction"><h1>Five Skies</h1><p id="intro"></p></div>
+<article id="bouquet" aria-labelledby="name">
+  <figure class="visual">
+    <div id="frame">
+      <a id="full" href="/assets/five-skies/dawn.webp" target="_blank" rel="noopener"><img id="portrait" src="/assets/five-skies/dawn.webp" alt="Five Skies" fetchpriority="high"></a>
+      <button id="prev" aria-label="Previous image" hidden>←</button>
+      <button id="next" aria-label="Next image" hidden>→</button>
+    </div>
+    <div id="views" role="group" hidden></div>
+    <figcaption id="caption"></figcaption>
+  </figure>
+  <div class="panel">
+    <div aria-live="polite" aria-atomic="true">
+      <span id="count"></span><h2 id="name"></h2><p id="price" hidden></p><p id="description"></p>
+    </div>
+    <nav aria-label="Five Skies"></nav>
+    <div class="ask">
+      <a id="enquire" href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+      <p id="note"></p>
+    </div>
+  </div>
+</article>
 </main>
 <noscript><a href="https://wa.me/6281275017456">Five Skies · WhatsApp</a></noscript>
 </body>

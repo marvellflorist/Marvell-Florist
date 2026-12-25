@@ -1,41 +1,78 @@
 {
   "title": "Five Skies",
-  "intro": "One day, from the first pink to the last trace of red.",
-  "introId": "Satu hari, dari semburat merah muda hingga sisa merah di langit malam.",
-  "enquiry": "Ask on WhatsApp",
+  "intro": "In Batam, a day can begin and end in pink. For Five Skies, Marvell Florist follows the light between those two moments, from the yellow of a lily to the blue of a rose.",
+  "introId": "Di Batam, langit bisa bersemu merah muda dua kali dalam sehari. Lewat Five Skies, Marvell Florist mengikuti perubahan cahaya di antara keduanya, dari kuning kelopak lili hingga biru bunga mawar.",
+  "film": "",
+  "poster": "",
+  "enquiry": "Enquire on WhatsApp",
   "enquiryId": "Tanya lewat WhatsApp",
-  "note": "Our florist will confirm the flowers, price and delivery date with you.",
-  "noteId": "Florist kami akan mengonfirmasi pilihan bunga, harga, dan tanggal pengiriman.",
+  "note": "Our florist will confirm availability and delivery with you.",
+  "noteId": "Florist kami akan mengonfirmasi ketersediaan bunga dan jadwal pengiriman.",
   "pieces": [
     {
-      "slug": "dawn", "name": "Dawn", "nameId": "Fajar",
+      "slug": "dawn",
+      "name": "Dawn",
+      "nameId": "Fajar",
       "image": "/assets/five-skies/dawn.webp",
-      "description": "Pale pink roses and gerberas, a lily just opening. A little blue between the petals.",
-      "descriptionId": "Mawar dan gerbera merah muda, lili yang baru mekar. Sedikit biru di sela kelopak."
+      "still": "",
+      "detail": "",
+      "price_idr": null,
+      "caption": "The first hint of blue is in the folds.",
+      "captionId": "Semburat biru pertama terselip di antara lipatan.",
+      "description": "A pink lily rises above a circle of roses and gerberas. Around them, fine pleats of peach paper open like a fan. An iridescent fold catches the light, turning from blush to pale blue.",
+      "descriptionId": "Setangkai lili merah muda menjulang di atas mawar dan gerbera. Lipatan kertas berwarna persik mengembang bagai kipas. Saat terkena cahaya, selapis pembungkus berkilau beralih dari merah muda lembut ke biru pucat."
     },
     {
-      "slug": "morning", "name": "Morning", "nameId": "Pagi",
+      "slug": "morning",
+      "name": "Morning",
+      "nameId": "Pagi",
       "image": "/assets/five-skies/morning.webp",
-      "description": "Yellow lilies open wide above a fan of peach paper, tied with a gold ribbon.",
-      "descriptionId": "Lili kuning mekar di atas lipatan kertas persik, diikat dengan pita emas."
+      "still": "",
+      "detail": "",
+      "price_idr": null,
+      "caption": "Morning, tied in gold.",
+      "captionId": "Pagi dalam ikatan pita emas.",
+      "description": "Yellow lilies open at different heights among small lilac blossoms and sprigs of eucalyptus. A sweep of pink mesh gathers the peach wrapping at the waist, where a broad gold ribbon picks up the colour of the lilies.",
+      "descriptionId": "Lili kuning bermekaran di antara bunga-bunga kecil berwarna ungu muda dan tangkai eukaliptus. Jaring merah muda merangkum lipatan pembungkus persik. Di simpulnya, pita emas lebar mengulang rona kuning lili."
     },
     {
-      "slug": "noon", "name": "Noon", "nameId": "Siang",
+      "slug": "noon",
+      "name": "Noon",
+      "nameId": "Siang",
       "image": "/assets/five-skies/noon.webp",
-      "description": "Blue roses edged with tiny white flowers. The clearest sky of the five.",
-      "descriptionId": "Mawar biru dikelilingi kuntum putih kecil. Langit paling cerah di antara kelimanya."
+      "still": "",
+      "detail": "",
+      "price_idr": null,
+      "caption": "A passing cloud of white.",
+      "captionId": "Seulas awan putih melintas.",
+      "description": "At the heart of each blue rose, the petals curl into a tight spiral. Clusters of tiny white flowers trace the spaces between them. Below the crisp white folds, the blue reappears in the long tails of a bow.",
+      "descriptionId": "Di tengah setiap mawar biru, kelopaknya menggulung rapat membentuk spiral kecil. Kuntum-kuntum putih mengisi sela di antaranya. Di bawah lipatan kertas putih, warna biru kembali terlihat pada kedua ujung pita yang menjuntai."
     },
     {
-      "slug": "dusk", "name": "Dusk", "nameId": "Senja",
+      "slug": "dusk",
+      "name": "Dusk",
+      "nameId": "Senja",
       "image": "/assets/five-skies/dusk.webp",
-      "description": "Magenta lilies reach past white roses. The pink deepens at the edges.",
-      "descriptionId": "Lili magenta menjulang di antara mawar putih. Warna merah muda kian pekat di tepian."
+      "still": "",
+      "detail": "",
+      "price_idr": null,
+      "caption": "The last light gathers at the edges.",
+      "captionId": "Cahaya terakhir di tepi kelopak.",
+      "description": "A fine white line follows the curve of each magenta lily. Ivory roses echo that pale edge against a scattering of burgundy flowers. At the base of the bouquet, a length of white lace falls beneath the pink bow.",
+      "descriptionId": "Garis putih tipis mengikuti lekuk kelopak lili magenta. Ronanya berulang pada mawar putih gading di antara taburan bunga merah anggur. Di pangkal buket, renda putih menjuntai dari balik simpul pita merah muda."
     },
     {
-      "slug": "evening", "name": "Evening", "nameId": "Malam",
+      "slug": "evening",
+      "name": "Evening",
+      "nameId": "Malam",
       "image": "/assets/five-skies/evening.webp",
-      "description": "The pink of dawn returns, this time among deep burgundy flowers and trailing ribbons.",
-      "descriptionId": "Merah muda fajar kembali, kali ini di antara bunga merah anggur dan pita yang menjuntai."
+      "still": "",
+      "detail": "",
+      "price_idr": null,
+      "caption": "Pink returns after sundown.",
+      "captionId": "Merah muda kembali selepas matahari terbenam.",
+      "description": "Evening returns to the pink roses of Dawn, now set among deep reds and burgundy. Slender stems rise beyond the rounded silhouette. A dark red ribbon, tied low against the pink wrapping, brings the day to a close.",
+      "descriptionId": "Mawar merah muda dari Fajar hadir kembali, kali ini di antara merah tua dan merah anggur. Tangkai-tangkai ramping mencuat dari rangkaian yang membulat. Pita merah tua di pangkal pembungkus merah muda menutup kisah satu hari ini."
     }
   ]
 }

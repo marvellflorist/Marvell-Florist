@@ -74,3 +74,91 @@ test("translation compiler safely updates both languages and FAQ without executi
     assert.doesNotThrow(()=>new Function(result));
   } finally {rmSync(root,{recursive:true});}
 });
+
+async function preview(data,options={}) {
+  const {window:w}=new JSDOM(file("five-skies.html"),{url:"https://marvell-florist-stage.pages.dev/five-skies?lang=en",runScripts:"outside-only"});
+  w.fetch=async()=>Response.json(data);
+  w.matchMedia=()=>({matches:!!options.reduce});
+  const $=s=>w.document.querySelector(s);
+  const film=$("#film");
+  let paused=true;
+  Object.defineProperty(film,"paused",{get:()=>paused});
+  film.play=async()=>{paused=false;film.dispatchEvent(new w.Event("play"))};
+  film.pause=()=>{paused=true;film.dispatchEvent(new w.Event("pause"))};
+  await w.eval(file("assets/five-skies.js"));
+  return {w,$,film};
+}
+
+test("pending media and prices produce no blank slides, player or invented amount",async()=>{
+  const data=read("five-skies");
+  data.film="";data.pieces[0].price_idr=null;
+  data.pieces[0].still="";data.pieces[0].detail="";
+  const {w,$,film}=await preview(data);
+  try {
+    assert.equal(film.hasAttribute("src"),false);
+    for(const id of ["cinema","controls","views","prev","next","price"]) assert.ok($("#"+id).hidden,id);
+    assert.equal($("#price").textContent,"");
+    assert.equal($("#caption").textContent,data.pieces[0].caption);
+  } finally {w.close();}
+});
+test("portrait, CGI and detail stay in order. Translation keeps the current view and product change resets it",async()=>{
+  const data=read("five-skies");
+  Object.assign(data.pieces[0],{still:"/assets/scene.webp",detail:"/assets/close.jpg",price_idr:123456});
+  assert.equal(validContent("five-skies",data),true);
+  const {w,$}=await preview(data);
+  try {
+    assert.equal($("#views").childElementCount,3);
+    assert.equal($("#views").hidden,false);
+    assert.match($("#price").textContent,/Rp\s*123\.456/);
+    assert.doesNotMatch(decodeURIComponent($("#enquire").href),/price/);
+    $("#next").click();
+    assert.equal($("#portrait").getAttribute("src"),"/assets/scene.webp");
+    $("button[lang=id]").click();
+    assert.equal($("#portrait").getAttribute("src"),"/assets/scene.webp");
+    assert.equal($("#caption").textContent,data.pieces[0].captionId);
+    $("#next").click();
+    assert.equal($("#portrait").getAttribute("src"),"/assets/close.jpg");
+    $("#portrait").dispatchEvent(new w.Event("error"));
+    assert.equal($("#views").childElementCount,2);
+    assert.equal($("#portrait").getAttribute("src"),data.pieces[0].image);
+    $("#next").click();
+    w.location.hash="evening";await tick();
+    assert.equal($("#portrait").getAttribute("src"),data.pieces[4].image);
+    assert.ok($("#price").hidden);
+  } finally {w.close();}
+});
+test("the film starts muted, supports sound, pause, Indonesian controls and reduced motion",async()=>{
+  const data=read("five-skies");
+  data.film="/assets/five-skies/film.mp4";
+  data.poster=data.pieces[0].image;
+  assert.equal(validContent("five-skies",data),true);
+  for(const reduce of [false,true]) {
+    const {w,$,film}=await preview(data,{reduce});
+    try {
+      assert.equal(film.muted,true);
+      assert.equal(film.autoplay,!reduce);
+      assert.ok(film.loop&&film.playsInline);
+      film.dispatchEvent(new w.Event("loadedmetadata"));
+      assert.equal($("#cinema").hidden,false);
+      $("#sound").click();
+      assert.equal(film.muted,false);
+      assert.equal(film.paused,false);
+      $("#play").click();
+      assert.equal(film.paused,true);
+      $("button[lang=id]").click();
+      assert.equal($("#sound").getAttribute("aria-label"),"Matikan suara");
+      $("#sound").click();
+      assert.equal(film.muted,true);
+      film.dispatchEvent(new w.Event("error"));
+      assert.equal($("#cinema").hidden,true);
+    } finally {w.close();}
+  }
+});
+test("Five Skies rejects untrusted media URLs and invalid pricing",()=>{
+  for(const [key,value] of [["price_idr",0],["price_idr",-1],["price_idr",1.2],["price_idr","1000"],["still","https://external.example/image.jpg"],["detail","/assets/../other.jpg"]]){
+    const data=read("five-skies");data.pieces[0][key]=value;
+    assert.equal(validContent("five-skies",data),false);
+  }
+  const data=read("five-skies");data.film="https://external.example/test.mp4";
+  assert.equal(validContent("five-skies",data),false);
+});

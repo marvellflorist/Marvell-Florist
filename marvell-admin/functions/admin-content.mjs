@@ -37,6 +37,7 @@ function validRecord(row, schema) {
     if (f.multiple) return Array.isArray(v) && v.every(validText);
     if (!validText(v)) return false;
     if (f.widget==="image") return image.test(v);
+    if (f.widget==="file") return /^\/assets\/(?!.*\.\.)[\w./()+, -]+\.mp4$/i.test(v);
     if (key==="trailer_url") return /^https:\/\/[^\s"'<>]+$/.test(v);
     return true;
   });
@@ -46,9 +47,13 @@ export function validContent(name, data) {
   if (name==="site-copy") return Object.keys(data).length===1 && Array.isArray(data.entries) &&
     data.entries.every(r=>r && Object.keys(r).length===3 && /^[a-f0-9]{24}$/.test(r.key) &&
       [r.en,r.id].every(v=>validText(v) && v.trim() && v.length<=5000));
-  if (!fields[name].every(f=>data[f.name]!=null) || !validRecord(data,fields[name])) return false;
-  if (name==="five-skies") return data.pieces.length===5 && data.pieces.every((p,i)=>
-    p.slug===skies.pieces[i].slug && fields[name].at(-1).fields.every(f=>p[f.name]?.trim()));
+  if (!fields[name].every(f=>f.required===false || data[f.name]!=null) || !validRecord(data,fields[name])) return false;
+  if (name==="five-skies") {
+    const required = (row, schema) => schema.every(f=>f.required===false ||
+      f.widget==="list" || (typeof row[f.name]==="string" && row[f.name].trim()));
+    return required(data,fields[name]) && Array.isArray(data.pieces) && data.pieces.length===5 &&
+      data.pieces.every((p,i)=>p.slug===skies.pieces[i].slug && required(p,fields[name].at(-1).fields));
+  }
   return true;
 }
 
