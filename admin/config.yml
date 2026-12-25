@@ -556,7 +556,7 @@ collections:
               - {name: image, label: 01 · Bouquet portrait, widget: image}
               - {name: still, label: 02 · CGI film still, widget: image, required: false}
               - {name: detail, label: 03 · Close-up, widget: image, required: false}
-              - {name: price_idr, label: Price (IDR), widget: number, min: 1, step: 1, value_type: int, required: false, hint: "Whole rupiah. Leave blank until confirmed."}
+              - {name: price_idr, label: Fresh flowers (IDR), widget: number, min: 1, step: 1, value_type: int, required: false, hint: "Enter the fresh price in rupiah. Artificial flowers are automatically 20% less."}
               - {name: caption, label: Caption, widget: string}
               - {name: captionId, label: Caption · ID, widget: string}
               - {name: description, label: Description, widget: text}

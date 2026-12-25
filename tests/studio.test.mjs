@@ -195,7 +195,7 @@ test("Graduation and Five Skies keep bilingual copy on the product page and pric
     assert.equal(archive.price,330000);
     assert.ok($("#featured-title"));
   } finally {w.close();}
-  for (const row of [archive,skies.pieces[0],skies.pieces[1]]) {
+  for (const row of [archive,...skies.pieces]) {
     const url=new URL("https://marvell-florist-stage.pages.dev/product?lang=en&price=1");
     url.searchParams.set("image",row.src||row.image);
     url.searchParams.set("title",row.name);
@@ -226,6 +226,64 @@ test("Graduation and Five Skies keep bilingual copy on the product page and pric
       assert.equal(get("product-title").textContent,row.nameId||row.name);
       assert.equal(get("product-description-toggle").textContent,"Tampilkan lebih sedikit");
       if(!price) assert.equal(get("product-price").textContent,"Harga sesuai permintaan");
+      const switcher=win.document.querySelector(".sky-flowers");
+      if (row===archive) {
+        assert.equal(switcher,null);
+        assert.equal(get("product-price").textContent,"Rp330.000");
+        continue;
+      }
+      const expected="Rp"+Math.round(row.price_idr*0.8).toLocaleString("id-ID");
+      switcher.querySelector('[value="artificial"]').click();
+      assert.equal(get("product-price").textContent,expected);
+      assert.equal(get("product-save").dataset.favoritePrice,expected);
+      assert.equal(get("product-save").dataset.favoriteTitle,row.name+" · Bunga artifisial");
+      const savedUrl = new URL(get("product-save").dataset.favoriteHref,url);
+      assert.equal(savedUrl.pathname,"/product.html");
+      assert.equal(savedUrl.searchParams.has("price"),false);
+      assert.equal(new URL(get("product-save").dataset.favoriteHref,url).searchParams.get("flowers"),"artificial");
+      const message=()=>new URL(get("product-whatsapp").href).searchParams.get("text");
+      assert.ok(message().includes(row.name+" · Bunga artifisial · "+expected));
+      assert.ok(message().includes("flowers=artificial"));
+      assert.equal(new URL(win.location.href).searchParams.get("price"),expected);
+      assert.ok(get("product-breadcrumb").querySelector('a[href*="flowers=artificial"]'));
+      win.MarvellLanguage.setLanguage("en");
+      await frame();
+      assert.ok(message().includes("Artificial flowers · "+expected));
+      switcher.querySelector('[value="fresh"]').click();
+      assert.equal(get("product-price").textContent,"Rp"+price.toLocaleString("id-ID"));
+      assert.ok(message().includes("Fresh flowers"));
+      assert.equal(new URL(win.location.href).searchParams.has("flowers"),false);
     } finally {win.close();}
   }
+});
+
+test("Five Skies switches all five catalogue prices, links, saved prices and range filters together",async()=>{
+  const data=read("five-skies");
+  const {w,$}=await preview(data);
+  try {
+    const cards=[...w.document.querySelectorAll("[data-featured-card]")];
+    const prices=()=>cards.map(card=>card.querySelector(".featured-product-price").textContent);
+    assert.deepEqual(cards.map(c=>c.querySelector(".featured-product-name").textContent),["Dawn","Morning","Noon","Dusk","Evening"]);
+    assert.deepEqual(prices(),["Rp500.000","Rp450.000","Rp450.000","Rp600.000","Rp550.000"]);
+    const max=$('input[data-range-bound="max"]');
+    max.value="420000";
+    max.dispatchEvent(new w.Event("input",{bubbles:true}));
+    assert.equal(cards.filter(c=>!c.hidden).length,0);
+    $('.sky-flowers [value="artificial"]').click();
+    assert.deepEqual(prices(),["Rp400.000","Rp360.000","Rp360.000","Rp480.000","Rp440.000"]);
+    assert.equal(cards.filter(c=>!c.hidden).length,3);
+    for (const card of cards) {
+      const link = new URL(card.querySelector(".featured-product-link").href);
+      assert.equal(link.searchParams.get("flowers"),"artificial");
+      const save=card.querySelector("[data-favorite-toggle]").dataset;
+      assert.equal(save.favoritePrice,link.searchParams.get("price"));
+      assert.equal(save.favoriteTitle,link.searchParams.get("title")+" · Artificial flowers");
+      assert.equal(new URL(save.favoriteHref,w.location.href).searchParams.get("flowers"),"artificial");
+    }
+    w.MarvellLanguage.setLanguage("id");
+    assert.match($(".sky-flowers").textContent,/Bunga artifisial/);
+    assert.equal(prices()[4],"Rp440.000");
+    $('.sky-flowers [value="fresh"]').click();
+    assert.equal(prices()[3],"Rp600.000");
+  } finally { w.close(); }
 });

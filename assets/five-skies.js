@@ -42,7 +42,7 @@
       id:"five-skies",title:data.title+" Collection",forceActive:true,priority:5,
       heroImage:imagePath(data.poster)?data.poster:products[0].src,
       film:data.film, lead:data.intro, leadId:data.introId, products,
-      footerImage:products.at(-1).src,footerSlogan:products.at(-1).caption,footerSloganId:products.at(-1).captionId
+      footerImage:products.at(-1).src,footerSlogan:data.pieces.at(-1).caption,footerSloganId:data.pieces.at(-1).captionId
     };
   }
   let pending;
@@ -93,27 +93,91 @@
     film.src=event.film;
   }
 
-  function bindCollection(event,target) {
-    function translate() {
+  // One fresh price per bouquet. Never use a price supplied in a link.
+  function priceFor(fresh, kind) {
+    if (!Number.isSafeInteger(fresh) || fresh <= 0) return null;
+    return kind === "artificial" ? Math.round(fresh * 0.8) : fresh;
+  }
+  const choice = () => new URL(location.href).searchParams.get("flowers") === "artificial" ? "artificial" : "fresh";
+  const label = kind => kind === "artificial" ? t("Artificial flowers","Bunga artifisial") : t("Fresh flowers","Bunga segar");
+  const rupiah = price => price ? "Rp" + price.toLocaleString("id-ID") : "";
+  function withChoice(href, kind, fresh) {
+    const url = new URL(href,location.href);
+    if (kind === "artificial") url.searchParams.set("flowers",kind);
+    else url.searchParams.delete("flowers");
+    if (fresh !== undefined) {
+      const amount = priceFor(fresh,kind);
+      if (amount) url.searchParams.set("price",rupiah(amount));
+      else url.searchParams.delete("price");
+    }
+    return url.pathname + url.search + url.hash;
+  }
+
+  // The wishlist keys entries by URL. Use the same URL from the grid and
+  // detail page, regardless of language, redirects or a stale price parameter.
+  function syncFavorite(button, title, category, image, fresh, kind) {
+    if (!button) return;
+    const params = new URLSearchParams({category,title,image});
+    if (draft) params.set("draft","1");
+    const href = withChoice("/product.html?"+params, kind);
+    button.dataset.favoriteHref = href;
+    button.dataset.favoriteTitle = title+" · "+label(kind);
+    button.dataset.favoritePrice = rupiah(priceFor(fresh,kind));
+    button.dataset.favoriteId = window.MarvellFavorites?.buildItemId?.({href}) || "href:"+href;
+  }
+
+  function mountChoice(before, fresh, refresh) {
+    const field = document.createElement("fieldset");
+    field.className = "sky-flowers";
+    field.innerHTML = '<legend></legend>' + ["fresh","artificial"].map(kind =>
+      '<label><input type="radio" name="sky-flowers" value="'+kind+'"><span></span></label>'
+    ).join("");
+    before.before(field);
+    function sync() {
+      const current = choice();
+      field.querySelector("legend").textContent = t("Flower type","Jenis bunga");
+      field.querySelectorAll("input").forEach(input => {
+        input.checked = input.value === current;
+        input.nextElementSibling.textContent = label(input.value);
+      });
+      refresh(current);
+    }
+    field.addEventListener("change", e => {
+      if (!e.target.checked) return;
+      history.replaceState(history.state, "", withChoice(location.href,e.target.value,fresh));
+      sync();
+    });
+    window.addEventListener("marvell-language-change",sync);
+    window.addEventListener("pageshow",e => { if (e.persisted) sync(); });
+    sync();
+  }
+
+  function bindCollection(event,target,updatePrices) {
+    mountChoice(target.querySelector("[data-featured-grid]"),undefined,kind => {
       $("#featured-lead").textContent=t(event.lead,event.leadId);
       target.querySelectorAll("[data-featured-card]").forEach(card=>{
         const row=event.products[Number(card.dataset.featuredIndex)];
         const name=t(row.name,row.nameId) || row.name;
+        const amount=rupiah(priceFor(row.price,kind));
         card.querySelector(".featured-product-name").textContent=name;
-        card.querySelectorAll(".featured-product-link").forEach(link=>link.setAttribute("aria-label",name));
-        const quote=card.querySelector("[data-price-on-request]");
-        if (quote) quote.textContent=t("Price on request","Harga sesuai permintaan");
+        card.querySelector(".featured-product-price").textContent=amount || t("Price on request","Harga sesuai permintaan");
+        card.querySelectorAll(".featured-product-link").forEach(link=>{
+          link.setAttribute("aria-label",name);
+          link.href=withChoice(link.href,kind,row.price);
+        });
+        const save=card.querySelector("[data-favorite-toggle]");
+        syncFavorite(save,row.name,event.title,row.src,row.price,kind);
       });
+      updatePrices?.(kind);
+      window.MarvellFavorites?.syncButtons?.(target);
       const footer=target.querySelector(".featured-endcap-copy");
       if (footer) footer.textContent=t(event.footerSlogan,event.footerSloganId);
-    }
-    translate();
-    window.addEventListener("marvell-language-change",translate);
+    });
     const selected=event.products.findIndex(product=>"#"+product.slug===location.hash);
     if (selected>=0) {
       const card=target.querySelector('[data-featured-index="'+selected+'"]');
       requestAnimationFrame(()=>card?.scrollIntoView?.({block:"center"}));
     }
   }
-  window.MarvellSkies={extend,bindCollection,mountFilm,draft};
+  window.MarvellSkies={extend,bindCollection,mountFilm,draft,priceFor,choice,label,withChoice,mountChoice,syncFavorite};
 })();

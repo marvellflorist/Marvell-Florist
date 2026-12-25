@@ -161,8 +161,11 @@
       if (name==="five-skies") {
         const caption=t(item.caption,item.captionId);
         if (caption) preview.append(el("p",caption));
-        if (Number.isSafeInteger(item.price_idr) && item.price_idr>0)
-          preview.append(el("p",new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(item.price_idr)));
+        if (Number.isSafeInteger(item.price_idr) && item.price_idr>0) {
+          const rupiah = value => "Rp" + value.toLocaleString("id-ID");
+          preview.append(el("p", t("Fresh flowers", "Bunga segar")+" · "+rupiah(item.price_idr)),
+            el("p", t("Artificial flowers", "Bunga artifisial")+" · "+rupiah(Math.round(item.price_idr * 0.8))));
+        }
         const frames=[item.image,item.still,item.detail].filter(safeImage).length;
         preview.append(el("p",frames+" / 3 "+t("images","foto")+" · "+(data.film?t("Film linked","Film ditautkan"):t("No film yet","Belum ada film"))));
         preview.append(el("strong",t(data.enquiry,data.enquiryId)),el("p",t(data.note,data.noteId)));

@@ -27,6 +27,7 @@
   <meta name="twitter:image:src" content="https://marvellflorist.com/assets/preview.png?v=2">
   <meta name="image" content="https://marvellflorist.com/assets/preview.png?v=2">
   <link rel="image_src" href="https://marvellflorist.com/assets/preview.png?v=2">
+<link rel="stylesheet" href="/assets/five-skies.css">
 <script defer src="assets/site-loader.js?v=20260424d"></script>
 <script src="assets/site-language.js?v=20261004a"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
@@ -3112,6 +3113,8 @@ async function initDetail() {
     ? baseTitle
     : (hasExplicitTitle ? baseTitle : withDisplayNumber(baseTitle, productNumber || 1));
   const isFlowerBoardProduct = normalizeCategoryKey(category) === "flower boards";
+  const skies = matchedFeaturedItem?.eventId === "five-skies" ? window.MarvellSkies : null;
+  const skyPrice = () => formatRupiah(skies.priceFor(matchedFeaturedItem.price,skies.choice()));
   const mediaCollection = buildProductMediaCollection(matchedGalleryItem || matchedFeaturedItem, image);
   const desktopMedia = document.getElementById("product-media-desktop");
   const mobileCarousel = document.getElementById("product-mobile-carousel");
@@ -3552,7 +3555,9 @@ async function initDetail() {
     updateOrderApplyState();
     if (waBtn instanceof HTMLAnchorElement) {
       waBtn.href = buildWaLink(resolvePhone(category, title, image), {
-        productName: title,
+        productName: skies
+          ? [title, skies.label(skies.choice()), skyPrice()].filter(Boolean).join(" · ")
+          : title,
         link: window.location.href,
         giftingEnabled: isFlowerBoardProduct ? false : config.giftingEnabled,
         cardChoice: isFlowerBoardProduct ? "" : (config.giftingEnabled ? config.cardChoice : ""),
@@ -3621,7 +3626,7 @@ async function initDetail() {
   updateQuickConfigCopy();
   if (priceEl instanceof HTMLElement) {
     const priceText =
-      matchedFeaturedItem?.eventId === "five-skies" ? formatRupiah(matchedFeaturedItem.price) :
+      skies ? skyPrice() :
       formatRupiah(matchedGalleryItem?.price)
       || formatRupiah(matchedFeaturedItem?.price)
       || formatRupiah(priceParam)
@@ -3995,7 +4000,7 @@ async function initDetail() {
       `;
     }
   }
-  renderRelatedProducts({
+  const showRelated = () => renderRelatedProducts({
     category,
     currentImage: image,
     currentTitle: title,
@@ -4003,6 +4008,29 @@ async function initDetail() {
     galleryItems,
     featuredItems
   });
+  if (skies) {
+    priceEl.setAttribute("aria-live","polite");
+    skies.mountChoice(document.getElementById("product-quick-config"),matchedFeaturedItem.price,kind => {
+      // Rebuild from the catalogue even when the visitor follows an old saved URL.
+      const href = skies.withChoice(location.href,kind,matchedFeaturedItem.price);
+      if (href !== location.pathname + location.search + location.hash) {
+        history.replaceState(history.state,"",href);
+      }
+      const amount = skyPrice();
+      if (amount) {
+        priceEl.textContent = amount;
+        priceEl.hidden = false;
+      }
+      if (saveBtn) {
+        skies.syncFavorite(saveBtn,title,category,image,matchedFeaturedItem.price,kind);
+        window.MarvellFavorites?.syncButtons?.(document);
+      }
+      const back = breadcrumbEl?.querySelector('a[href*="event=five-skies"]');
+      if (back) back.href = skies.withChoice(back.href,kind);
+      updateQuickConfigUI();
+      showRelated();
+    });
+  } else showRelated();
 }
 
 function toFilterList(value) {
@@ -4072,11 +4100,13 @@ function buildFeaturedRelatedCard(item) {
   const categoryName = String(item?.category || "Seasonal Collection").trim();
   const title = String(item?.title || "").trim();
   const image = String(item?.image || "").trim();
+  const href = `product.html?category=${encodeURIComponent(categoryName)}&title=${encodeURIComponent(title)}&image=${encodeURIComponent(image)}`;
+  const skies = item.eventId === "five-skies" ? window.MarvellSkies : null;
   return {
-    href: `product.html?category=${encodeURIComponent(categoryName)}&title=${encodeURIComponent(title)}&image=${encodeURIComponent(image)}`,
+    href: skies ? skies.withChoice(href,skies.choice(),item.price) : href,
     image,
     title,
-    price: formatRupiah(item?.price)
+    price: formatRupiah(skies ? skies.priceFor(item.price,skies.choice()) : item.price)
   };
 }
 

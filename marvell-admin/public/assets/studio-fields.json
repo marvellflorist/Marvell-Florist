@@ -1541,13 +1541,13 @@
         },
         {
           "name": "price_idr",
-          "label": "Price (IDR)",
+          "label": "Fresh flowers (IDR)",
           "widget": "number",
           "min": 1,
           "step": 1,
           "value_type": "int",
           "required": false,
-          "hint": "Whole rupiah. Leave blank until confirmed."
+          "hint": "Enter the fresh price in rupiah. Artificial flowers are automatically 20% less."
         },
         {
           "name": "caption",
