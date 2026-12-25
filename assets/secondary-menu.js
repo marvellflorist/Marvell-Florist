@@ -1321,6 +1321,7 @@
                    the seasonal editions — so the menu names it once, at the
                    top, and every edition hangs off it. -->
               <button class="menu-link menu-link-button" type="button" data-menu-open="featured" data-menu-quick="collections" data-seasonal-featured-link>Collections</button>
+              <a class="menu-link" href="/five-skies">Five Skies</a>
               <a class="menu-link" href="gallery.html?category=standing-flowers">Standing Flowers</a>
               <a class="menu-link" href="gallery.html?category=artificial-flowers">Table Arrangements</a>
               <a class="menu-link" href="gallery.html?category=bouquets">Bouquets</a>

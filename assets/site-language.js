@@ -531,6 +531,7 @@
     ".language-switcher{display:inline-flex;align-items:center;gap:4px;margin-left:10px;pointer-events:auto;color:inherit;order:3;}",
     ".language-switcher__button{border:0;background:transparent;padding:0;font-family:\"Inter Tight\",sans-serif;font-size:11px;letter-spacing:.08em;color:currentColor;opacity:.54;cursor:pointer;transition:opacity .18s ease,color .18s ease;}",
     ".language-switcher__button.is-active{opacity:1;}",
+    ".mv-locale{display:flex;gap:16px;flex-wrap:wrap}.mv-locale button.language-switcher__button{font-size:13px;min-height:44px;letter-spacing:0}.mv-locale button.is-active{text-decoration:underline;text-underline-offset:5px}.mv-locale button:focus-visible{outline:1px solid currentColor}",
     ".language-switcher__button:hover,.language-switcher__button:focus-visible{opacity:.72;outline:none;}",
     ".language-switcher__divider{font-family:\"Inter Tight\",sans-serif;font-size:10px;color:currentColor;opacity:.34;}",
     "body.desktop-header-hero-mode .language-switcher{color:rgba(242,236,224,.96)!important;}",
@@ -685,8 +686,31 @@
     document.documentElement.lang = currentLanguage;
   }
 
+  const sectionBindings = {
+    "home-hero-subtitle":["homeHero","eyebrow"], "home-hero-title":["homeHero","heading"],
+    "home-hero-link":["homeHero","ctaLabel"], "portfolio-kicker":["homePortfolio","kicker"],
+    "portfolio-heading":["homePortfolio","heading"], "portfolio-lead":["homePortfolio","lead"],
+    "portfolio-request-note":["homePortfolio","requestNote"], "portfolio-request-btn":["homePortfolio","requestButtonLabel"],
+    "gallery-portfolio-note":["galleryPage","note"], "collection-hook-copy":["galleryPage","byRequestHook"],
+    "consult-collection":["galleryPage","consultButtonLabel"]
+  };
+  function sectionText(id) {
+    if (!Object.hasOwn(sectionBindings,id)) return "";
+    const [group, key] = sectionBindings[id];
+    const copy = window.__MARVELL_SITE_SECTIONS__?.[group];
+    return (currentLanguage==="id" && copy?.[key+"Id"]) || copy?.[key] || "";
+  }
+  function syncSections() {
+    for (const id of Object.keys(sectionBindings)) {
+      const value = sectionText(id);
+      if (value) setText(document.getElementById(id),value);
+    }
+  }
+  window.addEventListener("sitesectionsupdated",syncSections);
+
   function setText(node, value) {
     if (!(node instanceof HTMLElement) || typeof value !== "string") return;
+    value = sectionText(node.id) || value;
     if (node.textContent !== value) node.textContent = value;
   }
 
@@ -734,6 +758,11 @@
     const nextLanguage = normalizeLanguage(value);
     if (!nextLanguage) return false;
     try { window.localStorage.setItem(STORAGE_KEY, nextLanguage); } catch (_error) { return false; }
+    const url = new URL(location.href);
+    if (url.searchParams.has("lang")) {
+      url.searchParams.set("lang", nextLanguage);
+      history.replaceState(history.state, "", url);
+    }
     if (nextLanguage === currentLanguage) return true;
     currentLanguage = nextLanguage;
     document.documentElement.lang = currentLanguage;
@@ -753,7 +782,22 @@
   }
 
   function injectLanguageSwitcher() {
-    // Language choice lives with the footer's region controls on every page.
+    const menu = document.querySelector('#menu-panel .menu-main-secondary');
+    if (menu && !menu.querySelector(".mv-locale")) {
+      const options = document.createElement("div");
+      options.className = "mv-locale";
+      options.setAttribute("role","group");
+      options.setAttribute("aria-label","Language / Bahasa");
+      for (const [lang,label] of [["en","English"],["id","Bahasa Indonesia"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.lang = button.lang = lang;
+        button.className = "language-switcher__button";
+        button.textContent = label;
+        options.append(button);
+      }
+      menu.append(options);
+    }
     document.querySelectorAll(".header-bar .language-switcher, header nav .language-switcher").forEach((node) => node.remove());
     const trigger = document.querySelector(".footer-language-trigger");
     const popover = document.querySelector(".footer-language-popover");
@@ -784,6 +828,7 @@
     Array.from(document.querySelectorAll(".language-switcher__button")).forEach((button) => {
       if (!(button instanceof HTMLButtonElement)) return;
       button.classList.toggle("is-active", button.dataset.lang === currentLanguage);
+      button.setAttribute("aria-pressed",String(button.dataset.lang === currentLanguage));
       if (button.dataset.bound === "1") return;
       button.dataset.bound = "1";
       button.addEventListener("click", () => {
@@ -2855,11 +2900,13 @@
     if (pageName === "custom") translateCustomPage();
     if (pageName === "stories") translateStoriesPage();
     if (pageName === "story") translateStoryPage();
+    syncSections();
     translateFooter(document);
     decorateInternalLinks();
     Array.from(document.querySelectorAll(".language-switcher__button")).forEach((button) => {
       if (!(button instanceof HTMLButtonElement)) return;
       button.classList.toggle("is-active", button.dataset.lang === currentLanguage);
+      button.setAttribute("aria-pressed",String(button.dataset.lang === currentLanguage));
     });
   }
 

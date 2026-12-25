@@ -17,11 +17,11 @@ function publicFiles(root, prefix, allowed) {
     copy(full, prefix + "/" + rel);
   }
 }
-for (const file of "about account animationloader bag checkout contact custom-arrangements faq featured gallery index journal journals order privacy-policy product services shop-product stories story terms-conditions wishlist".split(" "))
+for (const file of "five-skies about account animationloader bag checkout contact custom-arrangements faq featured gallery index journal journals order privacy-policy product services shop-product stories story terms-conditions wishlist".split(" "))
   copy(file + ".html", "store/" + file + ".html");
 for (const file of ["robots.txt","sitemap.xml","style.css","gallery-fallback-data.js","data/gallery.json"])
   copy(file,"store/" + file);
-for (const name of ["gallery","featured","stories","site-sections","portfolio-categories","collections","retail-products"])
+for (const name of ["five-skies","gallery","featured","stories","site-sections","portfolio-categories","collections","retail-products"])
   copy("content/" + name + ".json","store/content/" + name + ".json");
 const media = /\.(?:css|js|png|webp|jpe?g|avif|woff2?|ttf|otf|svg|gif|mp4|ico)$/i;
 for (const folder of ["assets","seasonal","email"]) publicFiles(folder,"store/" + folder,media);
@@ -54,3 +54,17 @@ writeFileSync(output+"/admin/_headers",common+`  Cache-Control: private, no-stor
   X-Robots-Tag: noindex, nofollow
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://marvellflorist.com; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'
 `);
+
+import { compileCopy } from "./studio-copy.mjs";
+import { readFileSync } from "node:fs";
+const catalog = compileCopy(output+"/store/assets", JSON.parse(readFileSync("content/site-copy.json","utf8")).entries);
+const studioFiles = ["studio.js","studio.css","studio-fields.json"];
+copy("marvell-admin/public/assets/studio-fields.json","admin/assets/studio-fields.json");
+writeFileSync(output+"/admin/assets/studio-copy.json",JSON.stringify(catalog));
+if (process.env.CF_PAGES_BRANCH === "marvell-bca-cloudflare") {
+  // The public playground has no staff API, login or stock data.
+  copy("scripts/studio-demo.html","store/studio/index.html");
+  for (const file of studioFiles) copy("marvell-admin/public/assets/"+file,"store/studio/"+file);
+  copy("content/site-copy.json","store/studio/site-copy.json");
+  writeFileSync(output+"/store/studio/studio-copy.json",JSON.stringify(catalog));
+}

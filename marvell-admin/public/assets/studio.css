@@ -1,0 +1,29 @@
+.studio-demo{background:#f6f5f1;color:#292721;margin:0 auto;max-width:1240px;padding:clamp(12px,3vw,42px)}
+.ms,.ms *{box-sizing:border-box}
+.ms{font:15px/1.45 system-ui,sans-serif;color:#292721;min-width:0;overflow-wrap:anywhere}
+.ms h2,.ms h3{font:normal clamp(28px,4vw,44px)/1.05 Georgia,serif;letter-spacing:-.04em;margin:0}
+.ms h3{font-size:32px;margin:16px 0 6px}.ms h4{margin:12px 0}.ms p{margin:8px 0 16px}.ms small,.ms .ms-notice,.ms .ms-status{font-size:13px;color:#666052}
+.ms .ms-head,.ms .ms-tools,.ms .ms-actions,.ms .ms-nav,.ms .ms-picks{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ms .ms-head{justify-content:space-between}.ms .ms-nav{margin:18px 0}
+.ms button{border-radius:5px;border:1px solid #d8d4ca;background:white;color:#28251f;font:500 14px/1.3 system-ui;min-height:41px;padding:9px 13px;cursor:pointer}
+.ms button:hover{border-color:#524e46}.ms button[aria-pressed=true],.ms .ms-primary{background:#302d26;color:white;border-color:#302d26}
+.ms button:disabled{cursor:default;opacity:.5}.ms .ms-tools{padding:10px 0;border-top:1px solid #dad8cf;margin-bottom:12px}
+.ms .ms-status{flex:auto}.ms .ms-content{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+.ms .ms-form,.ms .ms-preview{background:white;border:1px solid #dfdcd5;border-radius:10px;padding:clamp(14px,2vw,26px)}
+.ms .ms-preview{position:sticky;top:16px;text-align:center}.ms .ms-preview img{display:block;width:100%;max-height:40vh;object-fit:contain;margin:14px auto}
+.ms .ms-preview small,.ms .ms-pair small{letter-spacing:.12em;text-transform:uppercase;font-size:11px}
+.ms .ms-preview a{color:inherit;text-underline-offset:4px}.ms .ms-picks{justify-content:center;margin:10px 0}
+.ms .ms-picks button{padding:8px 10px}.ms summary{font-weight:500;cursor:pointer;padding:14px 0;border-top:1px solid #dfdcd5}
+.ms details details{padding-left:12px;border-left:1px solid #dfdcd5}
+.ms .ms-field{display:grid;gap:6px;font:500 14px/1.5 system-ui;margin:14px 0}
+.ms input,.ms textarea,.ms select{display:block;color:#27241f;background:#faf9f7;border:1px solid #dcd8cf;min-height:44px;min-width:0;width:100%;padding:10px;border-radius:5px;font:400 16px/1.45 system-ui;resize:vertical}
+.ms input[type=checkbox]{width:24px;accent-color:#342f29}.ms input[type=search]{margin:0 0 18px}
+.ms input[readonly]{opacity:.65}.ms .ms-field img{width:74px;max-height:100px;object-fit:contain}
+.ms .ms-pair,.ms .ms-list{margin:20px 0}.ms .ms-pair{border-top:1px solid #dedcd5;padding-top:16px}.ms .ms-actions{justify-content:space-between}
+@media(max-width:760px){
+.ms .ms-content{display:flex;flex-direction:column;gap:12px}.ms .ms-form,.ms .ms-preview{width:100%}
+.ms .ms-preview{position:static;order:-1;text-align:left}.ms .ms-preview img{width:31%;max-height:160px;float:left;margin:0 16px 4px 0}
+.ms .ms-preview p{font-size:13px;margin:6px 0}.ms .ms-preview h3{margin-top:8px;font-size:26px}
+.ms .ms-nav{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin:10px 0}.ms button{font-size:13px;padding:8px;min-height:40px}
+.ms .ms-status{width:100%}.ms .ms-picks{display:inline-flex;margin:0 0 6px 10px;gap:3px}.ms .ms-picks button{padding:5px 8px;min-height:34px}
+.ms .ms-head h2{font-size:25px}.ms .ms-preview small{display:none}.ms .ms-field{grid-template-columns:minmax(0,1fr)}}

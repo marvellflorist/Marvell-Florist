@@ -5093,6 +5093,7 @@ function renderCategoryPage(activeCategory, items) {
 }
 
 function applyGalleryPageCopy(payload = {}) {
+  window.__MARVELL_SITE_SECTIONS__ = payload;
   const noteElement = document.getElementById("gallery-portfolio-note");
   const collectionHookCopy = document.getElementById("collection-hook-copy");
   const customArrangementsLink = document.getElementById("custom-arrangements-link");
@@ -5111,6 +5112,7 @@ function applyGalleryPageCopy(payload = {}) {
   if (collectionHookCopy instanceof HTMLElement) collectionHookCopy.textContent = resolved.byRequestHook;
   if (customArrangementsLink instanceof HTMLAnchorElement) customArrangementsLink.textContent = resolved.byRequestLinkLabel;
   if (consultButton instanceof HTMLAnchorElement) consultButton.textContent = resolved.consultButtonLabel;
+  window.dispatchEvent(new CustomEvent("sitesectionsupdated"));
 }
 
 function activateProductFromHash() {

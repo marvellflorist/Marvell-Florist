@@ -551,6 +551,7 @@
       items.push({ key: "sales", label: "Penjualan", glyph: "sales" },
         { key: "notices", label: "Notifikasi", glyph: "notices", count: state.noticeCount });
     }
+    if (role === "owner") items.push({ key: "studio", label: "Website", glyph: "card" });
     if (role === "owner") items.push({ key: "staff", label: "Staf", glyph: "staff" });
     items.push({ key: "account", label: "Akun", glyph: "account" });
     return items;
@@ -1121,6 +1122,11 @@
   function render() {
     if (state.auth !== "ready") return authView();
     if (["home", "orders", "cards", "delivery"].includes(state.page)) return queueView();
+    if (state.page === "studio" && state.staff.role === "owner") {
+      shell('<div data-studio></div>', "Website");
+      if (!state.loading) window.MarvellStudio.mount(app.querySelector("[data-studio]"), api);
+      return;
+    }
     if (state.page === "bca") return paymentView();
     if (state.page === "stock") return stockView();
     if (state.page === "sales") return salesView();
@@ -1519,6 +1525,7 @@
         if (!await confirmModal({ title: "Keluar dari Marvell Admin?",
           message: "Anda perlu memasukkan kode masuk dan verifikasi dua langkah lagi.",
           glyph: "logout", tone: "alert", danger: true, confirmLabel: "Keluar" })) return;
+        window.MarvellStudio?.clear();
         await api("/api/admin/sign-out", { method: "POST", body: {} });
         state.auth = "email"; state.staff = null; state.order = null; state.message = ""; render();
       }

@@ -2478,7 +2478,7 @@ const applySiteSectionsCopy = (payload = {}) => {
     ctaTarget: String(homeHero.ctaTarget || "").trim() || "gallery-entry"
   };
   const activeFeaturedHref = String(window.__MARVELL_HOMEPAGE_FEATURED_HREF__ || "").trim();
-  const homeHeroHref = homeHeroResolved.ctaTarget === "featured-primary"
+  const homeHeroHref = homeHeroResolved.ctaTarget === "five-skies" ? "/five-skies" : homeHeroResolved.ctaTarget === "featured-primary"
     ? (activeFeaturedHref || "featured.html")
     : "gallery.html?entry=home-hero";
 

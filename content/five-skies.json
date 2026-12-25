@@ -1,0 +1,41 @@
+{
+  "title": "Five Skies",
+  "intro": "One day, from the first pink to the last trace of red.",
+  "introId": "Satu hari, dari semburat merah muda hingga sisa merah di langit malam.",
+  "enquiry": "Ask on WhatsApp",
+  "enquiryId": "Tanya lewat WhatsApp",
+  "note": "Our florist will confirm the flowers, price and delivery date with you.",
+  "noteId": "Florist kami akan mengonfirmasi pilihan bunga, harga, dan tanggal pengiriman.",
+  "pieces": [
+    {
+      "slug": "dawn", "name": "Dawn", "nameId": "Fajar",
+      "image": "/assets/five-skies/dawn.webp",
+      "description": "Pale pink roses and gerberas, a lily just opening. A little blue between the petals.",
+      "descriptionId": "Mawar dan gerbera merah muda, lili yang baru mekar. Sedikit biru di sela kelopak."
+    },
+    {
+      "slug": "morning", "name": "Morning", "nameId": "Pagi",
+      "image": "/assets/five-skies/morning.webp",
+      "description": "Yellow lilies open wide above a fan of peach paper, tied with a gold ribbon.",
+      "descriptionId": "Lili kuning mekar di atas lipatan kertas persik, diikat dengan pita emas."
+    },
+    {
+      "slug": "noon", "name": "Noon", "nameId": "Siang",
+      "image": "/assets/five-skies/noon.webp",
+      "description": "Blue roses edged with tiny white flowers. The clearest sky of the five.",
+      "descriptionId": "Mawar biru dikelilingi kuntum putih kecil. Langit paling cerah di antara kelimanya."
+    },
+    {
+      "slug": "dusk", "name": "Dusk", "nameId": "Senja",
+      "image": "/assets/five-skies/dusk.webp",
+      "description": "Magenta lilies reach past white roses. The pink deepens at the edges.",
+      "descriptionId": "Lili magenta menjulang di antara mawar putih. Warna merah muda kian pekat di tepian."
+    },
+    {
+      "slug": "evening", "name": "Evening", "nameId": "Malam",
+      "image": "/assets/five-skies/evening.webp",
+      "description": "The pink of dawn returns, this time among deep burgundy flowers and trailing ribbons.",
+      "descriptionId": "Merah muda fajar kembali, kali ini di antara bunga merah anggur dan pita yang menjuntai."
+    }
+  ]
+}
