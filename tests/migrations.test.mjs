@@ -69,7 +69,8 @@ test("the migrations are numbered in the order they must run", () => {
       "0014_ipaymu_sandbox.sql",
       "0015_bca_orders.sql",
       "20261224135830_delivery_estimates.sql",
-      "20261224155137_qris_reconciliation.sql"
+      "20261224155137_qris_reconciliation.sql",
+      "20261225000100_gosend_delivery_offer.sql"
     ],
     "a new migration needs a number and a place in this list"
   );

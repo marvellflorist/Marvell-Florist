@@ -165,6 +165,7 @@ header, header::before, header::after {
           <span data-order-delivery-label>Delivery</span>
           <span data-order-delivery>—</span>
         </div>
+        <p hidden data-delivery-saving style="font-size:13px;color:#38513f"></p>
         <div class="summary-line is-total">
           <span data-order-total-label>Total</span>
           <span data-order-total>—</span>
@@ -492,6 +493,12 @@ header, header::before, header::after {
     el("[data-order-delivery]").textContent = order.delivery_fee_idr > 0
       ? formatIdr(order.delivery_fee_idr)
       : formatIdr(0);
+    const saving = el("[data-delivery-saving]");
+    saving.hidden = !(order.delivery_discount_idr > 0 && !order.delivery_estimate);
+    saving.textContent = saving.hidden ? "" : t("Marvell covered ", "Marvell menanggung ") +
+      formatIdr(order.delivery_discount_idr) + t(" of delivery.", " dari ongkir.");
+    if (!saving.hidden && order.delivery_fee_idr === 0)
+      el("[data-order-delivery]").textContent = t("Free","Gratis");
     el("[data-order-total]").textContent = formatIdr(order.total_idr);
 
     const whatsapp = el("[data-order-whatsapp]");

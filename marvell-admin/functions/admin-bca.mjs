@@ -15,15 +15,19 @@ function rupiah(value, minimum = 0) {
 }
 
 export function courierData(body, owner) {
+  const offer = body.gosend_offer === true;
+  if (offer && (!owner || body.courier_provider !== "gosend" || body.half_price === true ||
+      (body.action !== "confirm_fee" && rupiah(body.subtotal_idr) < 500000)))
+    throw new ValidationError("delivery","Periksa syarat promo GoSend.");
   if (!body.courier_provider) return {};
   const quote = rupiah(body.courier_quote_idr, 1);
   const promo = body.half_price === true;
   if (body.delivery_method === "pickup" || !["maxim","gosend","other"].includes(body.courier_provider) ||
       quote > 99999999 || (promo && !owner))
     throw new ValidationError("delivery", "Periksa tarif dan izin subsidi.");
-  const discount = promo ? Math.min(10000, Math.floor(quote/2)) : 0;
+  const discount = offer ? Math.min(20000,quote) : promo ? Math.min(10000, Math.floor(quote/2)) : 0;
   return { courier_provider:body.courier_provider, courier_quote_idr:quote,
-    half_price:promo, delivery_fee_idr:quote-discount };
+    half_price:promo, gosend_offer:offer, delivery_fee_idr:quote-discount };
 }
 
 export function invoiceData(body) {

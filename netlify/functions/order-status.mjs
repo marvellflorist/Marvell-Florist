@@ -74,7 +74,7 @@ export default async (request) => {
         delivery_time_window,
 
         subtotal_idr,
-        delivery_fee_idr,
+        delivery_fee_idr, courier_quote_idr,
         total_idr,
         created_at,
         paid_at,
@@ -126,6 +126,8 @@ export default async (request) => {
 
         subtotal_idr: data.subtotal_idr,
         delivery_estimate: pendingEstimate(data),
+        delivery_discount_idr: !pendingEstimate(data) && data.courier_quote_idr
+          ? Math.max(0,data.courier_quote_idr-data.delivery_fee_idr) : 0,
         delivery_fee_idr: pendingEstimate(data) ? null : data.delivery_fee_idr,
         total_idr: pendingEstimate(data) ? null : data.total_idr,
         created_at: data.created_at,

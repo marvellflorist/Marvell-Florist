@@ -116,6 +116,27 @@ begin
     perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":10000}');
     raise exception 'expired quote accepted';
   exception when raise_exception then if sqlerrm <> 'DELIVERY_REVIEW_REQUIRED' then raise; end if; end;
+  -- The order subtotal is authoritative, including for WhatsApp.
+  invoice := invoice || '{"delivery_method":"delivery","delivery_address":"Test street","courier_provider":"gosend","courier_quote_idr":16000,"gosend_offer":true,"subtotal_idr":500000}';
+  begin
+    perform public.admin_bca_order('create',gen_random_uuid(),invoice||'{"subtotal_idr":499999}',gen_random_bytes(32));
+    raise exception 'below-threshold promo';
+  exception when raise_exception then if sqlerrm <> 'INVALID_COURIER_QUOTE' then raise; end if; end;
+  begin
+    perform public.admin_bca_order('create',gen_random_uuid(),invoice||'{"half_price":true}',gen_random_bytes(32));
+    raise exception 'stacked promo';
+  exception when raise_exception then if sqlerrm <> 'INVALID_COURIER_QUOTE' then raise; end if; end;
+  update public.staff_members set role='store_admin' where user_id=actor;
+  begin
+    perform public.admin_bca_order('create',gen_random_uuid(),invoice,gen_random_bytes(32));
+    raise exception 'staff granted GoSend promo';
+  exception when raise_exception then if sqlerrm <> 'INVALID_COURIER_QUOTE' then raise; end if; end;
+  update public.staff_members set role='owner' where user_id=actor;
+  bespoke := (public.admin_bca_order('create',gen_random_uuid(),invoice,gen_random_bytes(32))->>'id')::uuid;
+  assert (select gosend_offer and total_idr=500000 and courier_quote_idr=16000 and delivery_fee_idr=0 from public.orders where id=bespoke);
+  web := (public.create_bca_checkout(customer,items,0,850000,30,gen_random_uuid(),gen_random_bytes(32))->>'order_id')::uuid;
+  perform public.admin_bca_order('confirm_fee',web,'{"delivery_fee_idr":15000,"courier_provider":"gosend","courier_quote_idr":35000,"gosend_offer":true}');
+  assert (select gosend_offer and total_idr=865000 and delivery_fee_idr=15000 from public.orders where id=web);
 end;
 $$;
 rollback;

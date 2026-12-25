@@ -829,7 +829,11 @@
       <option value="">Tarif sendiri</option><option value="maxim">Maxim</option>
       <option value="gosend">GoSend</option><option value="other">Kurir lain</option></select></label>
       <label hidden>Tarif dari aplikasi (Rp)<input name="courier_quote_idr" inputmode="numeric" pattern="[0-9]{1,8}" disabled></label>
-      ${owner ? '<label hidden><input type="checkbox" name="half_price" disabled> Subsidi 50% (maks. Rp10.000)</label>' : ""}
+      ${owner ? `<label hidden>Promo ongkir<select name="delivery_promo" disabled>
+        <option value="">Tanpa subsidi</option>
+        <option value="half">50% hingga Rp10.000</option>
+        <option value="gosend" disabled>GoSend hingga Rp20.000 · min. Rp500.000</option>
+      </select></label>` : ""}
       <output aria-live="polite" data-courier-summary></output>`;
     const receipts = orders.filter(o => o.status === "paid" && o.bca_method);
     const sum = fn => money(receipts.reduce((a,o)=>a+fn(o),0));
@@ -1332,19 +1336,25 @@
     const quoted = !!f.courier_provider.value;
     if (f.delivery_fee_idr.readOnly && !quoted && !pickup) f.delivery_fee_idr.value = "";
     const fare = f.courier_quote_idr;
-    for (const field of [fare,f.half_price].filter(Boolean)) {
+    const promo = f.delivery_promo;
+    const base = Number(form.dataset.base ?? f.subtotal_idr?.value);
+    if (promo) {
+      const eligible = f.courier_provider.value === "gosend" && base >= 500000;
+      promo.querySelector('[value="gosend"]').disabled = !eligible;
+      if (!quoted || (!eligible && promo.value === "gosend")) promo.value = "";
+    }
+    for (const field of [fare,promo].filter(Boolean)) {
       field.disabled = !quoted;
       field.closest("label").hidden = !quoted;
     }
     fare.required = quoted;
-    if (!quoted && f.half_price) f.half_price.checked = false;
     f.delivery_fee_idr.readOnly = quoted || pickup;
     const cost = Number(fare.value);
-    const discount = f.half_price?.checked ? Math.min(10000,Math.floor(cost/2)) : 0;
+    const discount = promo?.value === "gosend" ? Math.min(20000,cost) : promo?.value === "half" ? Math.min(10000,Math.floor(cost/2)) : 0;
     if (pickup) f.delivery_fee_idr.value = "0";
     if (quoted) f.delivery_fee_idr.value = cost>0 ? String(cost-discount) : "";
     form.querySelector("[data-courier-summary]").textContent = quoted && cost>0
-      ? "Pembeli " + money(cost-discount) + " · Subsidi Marvell " + money(discount) : "";
+      ? "Pembeli " + money(cost-discount) + " · Subsidi Marvell " + money(discount) + (base>0 ? " · Total " + money(base+cost-discount) : "") : "";
   }
   document.addEventListener("input", event => {
     const form = event.target.form;
@@ -1371,7 +1381,9 @@
         if (form.elements.courier_provider) {
           refreshQuote(form);
           values.delivery_fee_idr = form.elements.delivery_fee_idr.value;
-          values.half_price = !!form.elements.half_price?.checked;
+          values.half_price = form.elements.delivery_promo?.value === "half";
+          values.gosend_offer = form.elements.delivery_promo?.value === "gosend";
+          delete values.delivery_promo;
         }
         if (form.dataset.bank === "confirm_fee") {
           const fee = Number(values.delivery_fee_idr);

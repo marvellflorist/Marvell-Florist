@@ -50,3 +50,17 @@ Only the separate review database can use this path. The public Pages build has 
 5. Check the separate simulation state in Pembayaran. The worker polls the processor during invoice refreshes and every five minutes in the background. An exact matching settlement is a test result only. A capture is kept pending. The underlying invoice remains unpaid and can expire normally. If a request times out, check the sandbox dashboard before making another test invoice. No automatic second attempt is made.
 
 Before a real release, obtain merchant approval for the required methods and the settlement account. Implement production-specific order transitions, authenticated notifications with independent status checks, late payments, refunds, reversals, fee and payout reconciliation and receipt dispatch. Verify these end to end before enabling any live traffic. A sandbox settlement does not imply funds reached a bank account.
+
+## Preferred payment route · BCA direct
+
+BCA documents QRIS MPM for regular merchants at https://developer.bca.co.id/id/Dokumentasi. The direct client in netlify/functions/_lib/bca-qris-sandbox.mjs is isolated from checkout, restricted to sandbox.bca.co.id and tested with mocked responses only. It does not use a Midtrans account. The API BCA cooperation request is at https://webform.bca.co.id/api/registrasi-api.
+
+Ask BCA to confirm CV Marvell Florist's eligibility for online QRIS MPM from private website and WhatsApp invoices. Request Generate QR, Inquiry, Notification and Refund, plus the exact settlement account, merchant discount rate, API charges, expected settlement schedule and testing requirements. Request a separate quote for Virtual Account BCA Online and BCA e-Commerce Acquiring for cards. Confirm support for transfers from other banks on the proposed VA product.
+
+Use a bank-issued sandbox merchant profile. Supply the group code, nine-digit merchant ID, assigned terminal ID, expected merchant name, full inquiry merchant identifier and sandbox authentication settings from the server secret store only. Never use an old QR image as a template. Verify with BCA's test environment before wiring the client to any UI. Production onboarding must cover the callback authentication, network requirements, late and duplicate payments, reversals, bank payouts and refunds.
+
+For checkout, reserve a single attempt per finalized invoice before requesting a bank QR. Persist the partner and bank references, amount, merchant, terminal and deadline outside the browser. Never open a second method while the first could still settle. A timeout needs an inquiry before retry. Use authenticated bank notifications to trigger independent verification. Only a verified live payment should commit inventory and issue a receipt. Track gross and net settlement separately. The sandbox module does none of those production writes.
+
+## GoSend offer · staging
+
+Apply gosend_delivery_offer after qris_reconciliation. Use the current app quote for the appropriate vehicle and route. No fare API or automatic booking is connected. Select GoSend and enter the quoted fare. The default passes it through. On orders of at least Rp500,000 before delivery, an owner may select up to Rp20,000 off the quote. The earlier half-price option remains separate. Pickup is free. Check customer agreement when the final delivery charge exceeds the website estimate. Invoices show the amount covered by Marvell. Do not advertise the offer until the store confirms margins and any exclusions.
