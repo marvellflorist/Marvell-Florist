@@ -765,6 +765,7 @@
     }
     if (nextLanguage === currentLanguage) return true;
     currentLanguage = nextLanguage;
+    window.dispatchEvent(new CustomEvent("marvell-language-change"));
     document.documentElement.lang = currentLanguage;
     applyPageTranslations();
     scheduleTranslationPass();

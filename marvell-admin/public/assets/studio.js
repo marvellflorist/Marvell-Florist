@@ -40,7 +40,7 @@
     const read = ()=>demo ? localStorage.getItem(key()) : memory.get(name);
     const clear = ()=>demo ? localStorage.removeItem(key()) : memory.delete(name);
     const path = ()=>"/api/admin/content?name="+name;
-    const media = value=>safeImage(value) ? (demo?"":"https://marvellflorist.com")+value : "";
+    const media = value=>safeImage(value) ? (demo||value.startsWith("/assets/five-skies/")?"":"https://marvellflorist.com")+value : "";
     const status = el("span",null,"status");
     status.setAttribute("role","status");
     const body = el("div",null,"fields");

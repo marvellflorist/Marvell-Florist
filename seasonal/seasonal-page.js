@@ -684,7 +684,7 @@ function syncFeaturedMenuTriggers(events = []) {
   if (!triggers.length) return;
 
   const activeLanguage = getActiveUiLanguage();
-  const hasMultiple = events.length > 1;
+  const hasMultiple = events.length > 1 || Boolean(document.querySelector('.menu-main-primary a[href^="/five-skies"]'));
   const primaryEvent = resolvePrimaryFeaturedEvent(events);
   const fallbackLabel = activeLanguage === "id" ? "Koleksi" : "Collections";
 
@@ -725,6 +725,8 @@ function renderFeaturedMenuList(events = []) {
   if (!menuLists.length) return;
   menuLists.forEach((container) => {
     if (!(container instanceof HTMLElement)) return;
+    // The shared menu also includes the full collection index and Five Skies.
+    if (container.closest('[data-shared-managed="true"]') && container.querySelector("[data-seasonal-view-all]")) return;
     container.innerHTML = markup;
   });
 }
@@ -2000,15 +2002,28 @@ async function renderSeasonalPromotionStrip() {
   const activeEvents = resolveActiveCatalogEvents(featuredCatalog, new Date());
   const renderableEvents = getRenderableCatalogEvents(activeEvents);
   renderFeaturedMenuList(renderableEvents);
-  if (!renderableEvents.length) {
-    setSeasonalAvailabilityState(false);
-    markSeasonalManagedContent(false);
-    setStripVisible(false);
-    return;
+  let hero = window.__MARVELL_SITE_SECTIONS__?.homeHero;
+  if (!hero) {
+    try {
+      const response = await fetch("/content/site-sections.json");
+      if (response.ok) hero = (await response.json()).homeHero;
+    } catch { /* Fall back to the seasonal list. */ }
+  }
+  const promoteSkies = hero?.ctaTarget === "five-skies";
+  const skiesEntry = () => ({
+    id:"five-skies",
+    href:buildLocalizedPageHref("/five-skies"),
+    copy:getActiveUiLanguage()==="id" ? hero.ctaLabelId || hero.ctaLabel || "Jelajahi Five Skies"
+      : hero.ctaLabel || "Discover Five Skies"
+  });
+  const promoEntries = promoteSkies ? [skiesEntry()] : buildPromoStripEntries(renderableEvents);
+  if (promoteSkies) {
+    window.addEventListener("marvell-language-change",()=>{
+      Object.assign(promoEntries[0],skiesEntry());
+      document.querySelectorAll(".collection-promo-link").forEach(link=>applyPromoStripEntry(link,promoEntries[0]));
+    });
   }
   setSeasonalAvailabilityState(true);
-
-  const promoEntries = buildPromoStripEntries(renderableEvents);
   if (!promoEntries.length) {
     setSeasonalAvailabilityState(false);
     markSeasonalManagedContent(false);
@@ -2198,6 +2213,7 @@ async function renderSeasonalPage() {
   };
   const resolveHomeHeroHref = (targetMode, eventConfig = null) => {
     const activeFeaturedHref = String(window.__MARVELL_HOMEPAGE_FEATURED_HREF__ || "").trim();
+    if (targetMode === "five-skies") return buildLocalizedPageHref("/five-skies");
     if (targetMode === "featured-primary") {
       if (activeFeaturedHref) return activeFeaturedHref;
       if (eventConfig) return buildLocalizedFeaturedHref(String(eventConfig?.id || "").trim());

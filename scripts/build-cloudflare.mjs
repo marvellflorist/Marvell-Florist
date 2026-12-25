@@ -58,6 +58,7 @@ writeFileSync(output+"/admin/_headers",common+`  Cache-Control: private, no-stor
 import { compileCopy } from "./studio-copy.mjs";
 import { readFileSync } from "node:fs";
 const catalog = compileCopy(output+"/store/assets", JSON.parse(readFileSync("content/site-copy.json","utf8")).entries);
+publicFiles("assets/five-skies","admin/assets/five-skies",/\.webp$/i);
 const studioFiles = ["studio.js","studio.css","studio-fields.json"];
 copy("marvell-admin/public/assets/studio-fields.json","admin/assets/studio-fields.json");
 writeFileSync(output+"/admin/assets/studio-copy.json",JSON.stringify(catalog));

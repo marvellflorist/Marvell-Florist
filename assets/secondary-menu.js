@@ -1749,7 +1749,8 @@ const setQuickPane = (panelName = "") => {
       if (!eventId) return "";
       return `<a class="menu-link" data-seasonal-managed="true" data-seasonal-label="${String(eventTitle).replace(/"/g, "&quot;")}" href="${buildLocalizedFeaturedHref(eventId)}">${localizedTitle}</a>`;
     }).join("");
-    const listMarkup = viewAll + eventLinksMarkup;
+    const skies = '<a class="menu-link" href="/five-skies">Five Skies</a>';
+    const listMarkup = skies + viewAll + eventLinksMarkup;
 
     if (featuredMenuList instanceof HTMLElement) {
       featuredMenuList.innerHTML = listMarkup;
