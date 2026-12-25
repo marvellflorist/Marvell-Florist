@@ -67,7 +67,7 @@ async function preview(data,options={}) {
   Object.defineProperty(film,"paused",{get:()=>paused});
   film.play=async()=>{paused=false;film.dispatchEvent(new w.Event("play"))};
   film.pause=()=>{paused=true;film.dispatchEvent(new w.Event("pause"))};
-  for(const path of ["assets/site-language.js","assets/header-template.js","assets/secondary-menu.js","assets/five-skies.js","seasonal/seasonal-page.js"])
+  for(const path of ["assets/site-language.js","assets/header-template.js","assets/secondary-menu.js","assets/shared-footer.js","assets/five-skies.js","seasonal/seasonal-page.js"])
     w.eval(file(path));
   await tick();
   return {w,$,film};
@@ -78,12 +78,14 @@ test("Graduation and Five Skies share the collection switcher and both menu pane
     const {w,$}=await preview(read("five-skies"),{event});
     try {
       assert.equal($(".menu-main-primary").textContent.includes("Five Skies"),false);
-      for(const selector of ['[data-quick-panel="collections"]','[data-featured-menu-list]',".featured-collection-menu-options"]) {
+      for(const selector of ['[data-quick-panel="collections"]','[data-featured-menu-list]',".featured-collection-menu-options","#footer-panel-categories-shared"]) {
         const box=$(selector);
         for(const id of ["graduation","five-skies"]) assert.equal(box.querySelectorAll('a[href*="event='+id+'"]').length,1,selector+" "+id);
       }
       assert.match($("#featured-title").textContent,event==="graduation"?/Graduation Collection/:/Five Skies Collection/);
       assert.ok($("#featured-hero-image").getAttribute("src"));
+      assert.ok($("[data-featured-filters-shell] .filters-trigger"));
+      if(event==="five-skies") assert.ok($('input[data-filter-group="color"][value="blue"]'));
       assert.ok($(".featured-product-card .favorite-toggle"));
       assert.equal($(".featured-collection-option.is-active").href.includes("event="+event),true);
       w.MarvellLanguage.setLanguage("id");

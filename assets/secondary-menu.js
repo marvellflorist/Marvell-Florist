@@ -1120,7 +1120,7 @@
         fill: none;
         stroke-linecap: round;
       }
-      .menu-panel .menu-view[data-menu-view="main"] { overflow-y: auto !important; overscroll-behavior: contain; }
+      .menu-panel .menu-view[data-menu-view="main"] { overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; }
       .menu-panel .menu-intro { padding: 12px 0 26px; width: 100%; }
       .menu-panel .menu-intro h2 {
         margin: 0;

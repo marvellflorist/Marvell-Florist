@@ -439,6 +439,7 @@
           <div class="footer-accordion-panel" id="footer-panel-categories-shared">
             <div class="footer-links">
               <a class="footer-link" href="featured.html" data-featured-primary-link>Collections</a>
+              <a class="footer-link" data-seasonal-managed="true" data-seasonal-label="Five Skies Collection" href="featured.html?event=five-skies">Five Skies Collection</a>
               <a class="footer-link" data-seasonal-featured-link href="featured.html">Seasonal Editions</a>
               <a class="footer-link" data-gallery-category="parcels" href="gallery.html?category=parcels">Parcels</a>
               <a class="footer-link" data-gallery-category="bouquets" href="gallery.html?category=bouquets">Bouquets</a>

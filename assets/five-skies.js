@@ -8,6 +8,15 @@
   const draft = ["marvell-florist-stage.pages.dev","localhost","127.0.0.1"].includes(location.hostname)
     && new URL(location.href).searchParams.get("draft")==="1";
 
+  // Group by the flowers in each design, independently of the translated names.
+  const filtersBySlug = {
+    dawn: {colors:["pink"],flowerTypes:["lily","mawar","gerbera"]},
+    morning: {colors:["yellow","purple"],flowerTypes:["lily"]},
+    noon: {colors:["blue","white"],flowerTypes:["mawar"]},
+    dusk: {colors:["pink","white","red"],flowerTypes:["lily","mawar"]},
+    evening: {colors:["pink","red"],flowerTypes:["mawar"]}
+  };
+
   async function load() {
     const response=await fetch("/content/five-skies.json");
     if (!response.ok) return null;
@@ -23,6 +32,7 @@
     }
     const products=data.pieces.map(piece=>({
       name:piece.name, nameId:piece.nameId, slug:piece.slug, src:piece.image,
+      filters:filtersBySlug[piece.slug],
       price:Number.isSafeInteger(piece.price_idr) && piece.price_idr>0 ? piece.price_idr : null,
       description:piece.description, descriptionEn:piece.description, descriptionId:piece.descriptionId,
       caption:piece.caption, captionId:piece.captionId, purchaseMode:"consultation",
