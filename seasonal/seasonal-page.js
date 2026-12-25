@@ -1482,8 +1482,8 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
       </div>
       <div class="featured-product-body">
         <p class="featured-product-name">${escapeHTML(displayName)}</p>
-        ${eventKey==="five-skies" ? `<p class="featured-product-price" data-sky-caption="${productIndex}">${escapeHTML(getLocalizedEventField(productRecord,"caption"))}</p>` : ""}
-        ${priceLabel ? `<p class="featured-product-price">${escapeHTML(priceLabel)}</p>` : ""}
+        ${priceLabel ? `<p class="featured-product-price">${escapeHTML(priceLabel)}</p>`
+          : eventKey === "five-skies" ? `<p class="featured-product-price" data-price-on-request>${getLocalizedSeasonalLabel("Price on request","Harga sesuai permintaan")}</p>` : ""}
       </div>
     </article>
   `;

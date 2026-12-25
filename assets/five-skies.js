@@ -35,7 +35,7 @@
       filters:filtersBySlug[piece.slug],
       price:Number.isSafeInteger(piece.price_idr) && piece.price_idr>0 ? piece.price_idr : null,
       description:piece.description, descriptionEn:piece.description, descriptionId:piece.descriptionId,
-      caption:piece.caption, captionId:piece.captionId, purchaseMode:"consultation",
+      purchaseMode:"consultation",
       additionalImages:[piece.still,piece.detail].filter(imagePath).map(image=>({image,usage:"both"}))
     }));
     return {
@@ -96,10 +96,13 @@
   function bindCollection(event,target) {
     function translate() {
       $("#featured-lead").textContent=t(event.lead,event.leadId);
-      target.querySelectorAll("[data-sky-caption]").forEach(node=>{
-        const row=event.products[Number(node.dataset.skyCaption)];
-        node.textContent=t(row.caption,row.captionId);
-        node.parentElement.querySelector(".featured-product-name").textContent=t(row.name,row.nameId);
+      target.querySelectorAll("[data-featured-card]").forEach(card=>{
+        const row=event.products[Number(card.dataset.featuredIndex)];
+        const name=t(row.name,row.nameId) || row.name;
+        card.querySelector(".featured-product-name").textContent=name;
+        card.querySelectorAll(".featured-product-link").forEach(link=>link.setAttribute("aria-label",name));
+        const quote=card.querySelector("[data-price-on-request]");
+        if (quote) quote.textContent=t("Price on request","Harga sesuai permintaan");
       });
       const footer=target.querySelector(".featured-endcap-copy");
       if (footer) footer.textContent=t(event.footerSlogan,event.footerSloganId);

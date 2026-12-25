@@ -93,7 +93,7 @@ test("Graduation and Five Skies share the collection switcher and both menu pane
     } finally {w.close();}
   }
 });
-test("Five Skies cards open the shared product page with three ordered images, a verified price and localised captions",async()=>{
+test("Five Skies cards open the shared product page with three ordered images, a verified price and no grid captions",async()=>{
   const data=read("five-skies");
   Object.assign(data.pieces[0],{still:"/assets/scene.webp",detail:"/assets/close.jpg",price_idr:123456});
   const {w,$}=await preview(data);
@@ -107,14 +107,20 @@ test("Five Skies cards open the shared product page with three ordered images, a
       assert.equal(link.searchParams.get("category"),"Five Skies Collection");
       assert.equal(link.searchParams.get("title"),piece.name);
       assert.equal(link.searchParams.get("image"),piece.image);
-      assert.equal(cards[i].querySelector("[data-sky-caption]").textContent,piece.caption);
+      const body=cards[i].querySelector(".featured-product-body");
+      assert.deepEqual([...body.children].map(node=>node.className),["featured-product-name","featured-product-price"]);
+      assert.equal(body.firstElementChild.textContent,piece.name);
+      assert.equal(body.lastElementChild.textContent,piece.price_idr ? "Rp"+piece.price_idr.toLocaleString("id-ID") : "Price on request");
+      assert.ok(!body.textContent.includes(piece.caption));
       if(i===0) assert.match(link.searchParams.get("price"),/Rp123\.456/);
     }
     const paths=[...cards[0].querySelectorAll(".featured-product-image")].map(img=>img.getAttribute("data-src")||img.getAttribute("src"));
     assert.deepEqual(paths,[data.pieces[0].image,"/assets/scene.webp","/assets/close.jpg"]);
     w.MarvellLanguage.setLanguage("id");
     assert.equal($("#featured-lead").textContent,data.introId);
-    assert.equal($("[data-sky-caption]").textContent,data.pieces[0].captionId);
+    assert.equal($(".featured-product-name").textContent,data.pieces[0].nameId);
+    assert.equal($(".featured-product-price").textContent,"Rp123.456");
+    assert.ok(!cards[0].textContent.includes(data.pieces[0].captionId));
   } finally {w.close();}
 });
 test("empty media and prices leave a real cover, one portrait and no guessed amounts",async()=>{
@@ -127,6 +133,9 @@ test("empty media and prices leave a real cover, one portrait and no guessed amo
     assert.match($("#featured-hero-image").src,/dawn.webp$/);
     assert.equal($(".featured-product-card").querySelectorAll(".featured-product-image").length,1);
     assert.equal(new URL($(".featured-product-link").href).searchParams.has("price"),false);
+    assert.equal($("[data-price-on-request]").textContent,"Price on request");
+    w.MarvellLanguage.setLanguage("id");
+    assert.equal($("[data-price-on-request]").textContent,"Harga sesuai permintaan");
   } finally {w.close();}
 });
 
@@ -164,4 +173,59 @@ test("Five Skies rejects untrusted media URLs and invalid pricing",()=>{
   }
   const data=read("five-skies");data.film="https://external.example/test.mp4";
   assert.equal(validContent("five-skies",data),false);
+});
+
+test("Graduation and Five Skies keep bilingual copy on the product page and prices in the grid",async()=>{
+  const grad=read("featured").events.find(e=>e.id==="graduation");
+  const skies=read("five-skies");
+  for (const row of [...grad.products,...skies.pieces]) {
+    for(const key of ["description","descriptionId"]) {
+      assert.ok(row[key].trim().length>200,row.name+" "+key);
+      assert.doesNotMatch(row[key],/sneakerina|calf leather|monogram flowers|LV signature/i);
+    }
+  }
+  const archive=grad.products.find(p=>p.name==="Verdant Archive");
+  const {w,$}=await preview(skies,{event:"graduation"});
+  try {
+    const bodies=[...w.document.querySelectorAll(".featured-product-body")];
+    assert.equal(bodies.length,grad.products.length);
+    for(const [i,p] of grad.products.entries()) {
+      assert.deepEqual([...bodies[i].children].map(n=>n.textContent),[p.name,"Rp"+p.price.toLocaleString("id-ID")]);
+    }
+    assert.equal(archive.price,330000);
+    assert.ok($("#featured-title"));
+  } finally {w.close();}
+  for (const row of [archive,skies.pieces[0],skies.pieces[1]]) {
+    const url=new URL("https://marvell-florist-stage.pages.dev/product?lang=en&price=1");
+    url.searchParams.set("image",row.src||row.image);
+    url.searchParams.set("title",row.name);
+    url.searchParams.set("category",row.src?grad.title:"Five Skies Collection");
+    const {window:win}=new JSDOM(file("product.html"),{url:url.href,runScripts:"outside-only",pretendToBeVisual:true});
+    try {
+      win.fetch=async path=>Response.json(JSON.parse(file(new URL(path,url).pathname.slice(1))));
+      win.matchMedia=()=>({matches:false,addEventListener(){}});
+      for(const path of ["assets/site-language.js","assets/five-skies.js","assets/consultation-config.js"]) win.eval(file(path));
+      const get=id=>win.document.getElementById(id);
+      const script=[...win.document.scripts].find(s=>s.textContent.includes("async function initDetail()"));
+      const copy=get("product-description-copy");
+      Object.defineProperty(copy,"scrollHeight",{value:300});
+      copy.style.lineHeight="22px";
+      await win.eval(script.textContent.replace("\ninitDetail();","\nconst detailsReady = initDetail();")+"\ndetailsReady;");
+      const frame=()=>new Promise(done=>win.requestAnimationFrame(done));
+      await frame();
+      assert.equal(copy.textContent,row.description);
+      const price=row.price||row.price_idr;
+      assert.equal(get("product-price").textContent,price?"Rp"+price.toLocaleString("id-ID"):"Price on request");
+      assert.equal(get("product-description-toggle").hidden,false);
+      get("product-description-toggle").click();
+      await frame();
+      assert.equal(copy.style.maxHeight,"300px");
+      win.MarvellLanguage.setLanguage("id");
+      await frame();
+      assert.equal(copy.textContent,row.descriptionId);
+      assert.equal(get("product-title").textContent,row.nameId||row.name);
+      assert.equal(get("product-description-toggle").textContent,"Tampilkan lebih sedikit");
+      if(!price) assert.equal(get("product-price").textContent,"Harga sesuai permintaan");
+    } finally {win.close();}
+  }
 });

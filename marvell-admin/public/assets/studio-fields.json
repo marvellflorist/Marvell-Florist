@@ -837,6 +837,13 @@
               "hint": "Teks deskripsi produk yang tampil di halaman product, di bawah tombol konsultasi."
             },
             {
+              "label": "3c) Deskripsi Produk · Indonesia",
+              "name": "descriptionId",
+              "widget": "text",
+              "required": false,
+              "hint": "Tampil di halaman produk saat Bahasa Indonesia dipilih."
+            },
+            {
               "label": "4) Filter Produk Unggulan",
               "name": "filters",
               "widget": "object",

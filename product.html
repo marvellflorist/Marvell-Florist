@@ -2632,6 +2632,7 @@ async function loadFeaturedItems() {
         if (!image || !title) return;
         flattened.push({
           eventId: String(event?.id || "").trim(),
+          titleId: String(product?.nameId || "").trim(),
           category: eventTitle || "Seasonal Collection",
           title,
           image,
@@ -3901,10 +3902,28 @@ async function initDetail() {
     title,
     image
   };
-  if (matchedFeaturedItem?.eventId==="five-skies") {
-    window.addEventListener("marvell-language-change",()=>{
-      if (descriptionCopy) descriptionCopy.textContent = window.MarvellLanguage.localizeProductDescription(productDescriptionSource);
-    });
+  if (matchedFeaturedItem && ["graduation","five-skies"].includes(matchedFeaturedItem.eventId)) {
+    const syncCollectionDetail = () => {
+      const id = window.MarvellLanguage?.getLanguage?.() === "id";
+      const heading = id && matchedFeaturedItem.titleId ? matchedFeaturedItem.titleId : title;
+      if (titleEl) titleEl.textContent = heading;
+      document.title = heading + " | Marvell Florist";
+      if (matchedFeaturedItem.eventId === "five-skies" && !matchedFeaturedItem.price && priceEl) {
+        priceEl.textContent = id ? "Harga sesuai permintaan" : "Price on request";
+        priceEl.hidden = false;
+      }
+      if (descriptionCopy && window.MarvellLanguage) {
+        descriptionCopy.textContent = window.MarvellLanguage.localizeProductDescription(productDescriptionSource);
+      }
+      if (descriptionToggle) {
+        const expanded = descriptionSection?.classList.contains("is-expanded");
+        descriptionToggle.textContent = expanded ? (id ? "Tampilkan lebih sedikit" : "Show less")
+          : (id ? "Baca selengkapnya" : "Read more");
+      }
+      window.requestAnimationFrame(syncDescriptionToggle);
+    };
+    window.addEventListener("marvell-language-change", syncCollectionDetail);
+    window.requestAnimationFrame(syncCollectionDetail);
   }
   const baseDescription = String(
     window.MarvellLanguage?.localizeProductDescription?.(productDescriptionSource)

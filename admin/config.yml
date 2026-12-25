@@ -293,6 +293,7 @@ collections:
                   - { label: "2) Nama / Judul Produk", name: "name", widget: "string", required: true }
                   - { label: "3) Harga (Angka Saja)", name: "price", widget: "number", value_type: "int", min: 0, step: 1000, required: false, hint: "Gunakan kelipatan Rp1.000. Contoh: 15000 tampil sebagai Rp15.000." }
                   - { label: "3b) Deskripsi Produk", name: "description", widget: "text", required: false, hint: "Teks deskripsi produk yang tampil di halaman product, di bawah tombol konsultasi." }
+                  - { label: "3c) Deskripsi Produk · Indonesia", name: "descriptionId", widget: "text", required: false, hint: "Tampil di halaman produk saat Bahasa Indonesia dipilih." }
                   - label: "4) Filter Produk Unggulan"
                     name: "filters"
                     widget: "object"
