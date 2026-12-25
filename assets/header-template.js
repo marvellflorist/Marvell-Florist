@@ -1024,22 +1024,24 @@
          puts its own launcher next to the contact control, so the two would
          otherwise take turns rearranging each other. */
       @media (max-width: 768px) {
-        header {
-          padding: 0 12px !important;
+        body header:has(.header-bar) {
+          padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right)) !important;
         }
-        /* 10px, which is the gap the same four icons sit at in a panel's
-           utility row (.mv-panel-utility-actions in assets/marvell-shop.js).
-           They were 13px here, which on a 390px masthead reads as a row of
-           separate controls rather than one cluster — and the two places
-           showing the same icons disagreed about their spacing.
-
-           Note for anyone hunting this: the 16px gap on
-           .mobile-header-actions higher up in this file does nothing, because
-           the rule below makes that box display:contents, and a box that
-           generates no box has no gap. The icons are direct flex children of
-           .header-bar on a phone, so this is the gap that decides them. */
-        .header-bar {
-          gap: 10px !important;
+        /* Keep the wordmark on the centreline. Reserve the same width on both
+           sides for the larger group of three buttons, plus breathing room. */
+        body header .header-bar {
+          --mv-slot: clamp(28px, 9vw, 42px);
+          gap: 0px !important;
+          padding-inline: 0 !important;
+        }
+        body header .header-bar :is(.menu-toggle,.search-toggle,.favorites-launcher,.favorites-launcher-btn,.header-account,.bag-launcher,.bag-launcher-btn) {
+          width: var(--mv-slot) !important;
+          min-width: var(--mv-slot) !important;
+          max-width: var(--mv-slot) !important;
+          height: 44px !important;
+          padding-inline: 0 !important;
+          justify-content: center !important;
+          align-items: center !important;
         }
         .header-bar .mobile-header-actions {
           display: contents !important;
@@ -1063,12 +1065,12 @@
           position: absolute !important;
           left: 50% !important;
           transform: translateX(-50%) !important;
-          max-width: calc(100% - 206px) !important;
+          max-width: calc(100% - 6 * var(--mv-slot) - 16px) !important;
           flex: 0 0 auto !important;
           order: 2 !important;
         }
         .header-bar .header-logo-text {
-          font-size: clamp(19px, 5.4vw, 28px) !important;
+          font-size: clamp(16px, 5.3vw, 28px) !important;
         }
         .header-bar .favorites-launcher,
         .header-bar .header-account,

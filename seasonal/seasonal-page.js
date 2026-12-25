@@ -462,6 +462,7 @@ async function loadFeaturedCatalog(forceRefresh = false) {
         const response = await fetch(endpoint, { cache: "no-store" });
         if (!response.ok) continue;
         const payload = await response.json();
+        if (window.MarvellSkies && isDedicatedFeaturedPage()) return window.MarvellSkies.extend(payload);
         return payload && typeof payload === "object" ? payload : null;
       } catch (_error) {
         // Try next endpoint variant.
@@ -636,6 +637,7 @@ function localizeSeasonalCollectionTitle(title = "", language = getActiveUiLangu
   const map = {
     "Ramadan & Eid Collection": "Koleksi Ramadan & Idul Fitri",
     "Valentine's Collection": "Koleksi Valentine",
+    "Five Skies Collection": "Koleksi Five Skies",
     "Graduation Collection": "Koleksi Wisuda",
     "Mother's Day Collection": "Koleksi Hari Ibu",
     "Chinese New Year Collection": "Koleksi Tahun Baru Imlek",
@@ -684,12 +686,13 @@ function syncFeaturedMenuTriggers(events = []) {
   if (!triggers.length) return;
 
   const activeLanguage = getActiveUiLanguage();
-  const hasMultiple = events.length > 1 || Boolean(document.querySelector('.menu-main-primary a[href^="/five-skies"]'));
+  const hasMultiple = events.length > 1;
   const primaryEvent = resolvePrimaryFeaturedEvent(events);
   const fallbackLabel = activeLanguage === "id" ? "Koleksi" : "Collections";
 
   triggers.forEach((trigger) => {
     if (!(trigger instanceof HTMLElement)) return;
+    if (trigger.closest('[data-shared-managed="true"]')) return;
     const rawLabel = !hasMultiple && primaryEvent
       ? String(primaryEvent.title || "").trim() || "Collections"
       : "Collections";
@@ -726,7 +729,7 @@ function renderFeaturedMenuList(events = []) {
   menuLists.forEach((container) => {
     if (!(container instanceof HTMLElement)) return;
     // The shared menu also includes the full collection index and Five Skies.
-    if (container.closest('[data-shared-managed="true"]') && container.querySelector("[data-seasonal-view-all]")) return;
+    if (container.closest('[data-shared-managed="true"]')) return;
     container.innerHTML = markup;
   });
 }
@@ -1427,7 +1430,8 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
     category: eventTitle || "Featured Collection",
     title: displayName,
     image: primaryImage || "",
-    price: priceLabel || ""
+    price: priceLabel || "",
+    ...(eventKey==="five-skies" && window.MarvellSkies?.draft ? {draft:"1"} : {})
   });
   const { slides: carouselMedia, hoverIndex } = buildFeaturedCardSlides(productRecord);
   const safeSlides = carouselMedia.length ? carouselMedia : [{ image: normalizeAssetPath(imagePath || ""), scrollPosition: "center center" }];
@@ -1478,6 +1482,7 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
       </div>
       <div class="featured-product-body">
         <p class="featured-product-name">${escapeHTML(displayName)}</p>
+        ${eventKey==="five-skies" ? `<p class="featured-product-price" data-sky-caption="${productIndex}">${escapeHTML(getLocalizedEventField(productRecord,"caption"))}</p>` : ""}
         ${priceLabel ? `<p class="featured-product-price">${escapeHTML(priceLabel)}</p>` : ""}
       </div>
     </article>
@@ -2522,6 +2527,10 @@ async function renderSeasonalPage() {
   const rawCollectionTitle = String(primaryEvent.title || "").trim() || "Collections";
   const localizedCollectionTitle = localizeSeasonalCollectionTitle(rawCollectionTitle);
   syncFeaturedCollectionSwitcher(renderableEvents, primaryEvent);
+  if (isDedicatedFeaturedPage()) window.addEventListener("marvell-language-change", () => {
+    syncFeaturedCollectionSwitcher(renderableEvents,primaryEvent);
+    if (featuredLead) featuredLead.textContent=getLocalizedEventField(primaryEvent,"lead",buildCuratedLead());
+  });
   if (featuredTitle instanceof HTMLElement) {
     featuredTitle.textContent = localizedCollectionTitle;
     featuredTitle.dataset.seasonalLabel = rawCollectionTitle;
@@ -2551,6 +2560,9 @@ async function renderSeasonalPage() {
     if (featuredHeroImage.getAttribute("src")) applySeasonalFeaturedHeroPosition(featuredHeroImage, primaryEvent);
   }
 
+  if (primaryEvent.id==="five-skies" && isDedicatedFeaturedPage()) {
+    window.MarvellSkies.mountFilm(primaryEvent);
+  }
   const requestedEventId = getRequestedFeaturedEventId();
   const shouldShowFeaturedSection = isDedicatedFeaturedPage()
     || Boolean(requestedEventId)
@@ -2605,6 +2617,9 @@ async function renderSeasonalPage() {
   scheduleFeaturedHashNavigation(target);
   initializeFeaturedFadeIn(target);
   if (isDedicatedFeaturedPage()) initializeDedicatedFeaturedFilters(target, primaryEvent, renderedProducts);
+  if (primaryEvent.id==="five-skies" && isDedicatedFeaturedPage()) {
+    window.MarvellSkies.bindCollection(primaryEvent,target);
+  }
   initializeFeaturedCardCarousels(target);
   if (target.dataset.featuredHeroJumpBound !== "1") {
     target.dataset.featuredHeroJumpBound = "1";

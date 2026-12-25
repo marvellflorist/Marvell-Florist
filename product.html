@@ -2245,6 +2245,7 @@ body.product-date-panel-open .product-date-panel {
 <script src="/assets/bag.js?v=20260921c"></script>
 <script src="/assets/account.js?v=20260923a"></script>
 
+<script src="/assets/five-skies.js"></script>
 <script src="assets/consultation-config.js?v=20260501a"></script>
 <script type="module" src="/seasonal/seasonal-page.js?v=20260921a"></script>
 <script>
@@ -2612,10 +2613,11 @@ async function loadFeaturedItems() {
       }
       return null;
     };
-    const payload = await fetchFirstAvailableJson([
+    const rawCatalog = await fetchFirstAvailableJson([
       "/content/featured.json",
       "content/featured.json"
     ]);
+    const payload = await window.MarvellSkies.extend(rawCatalog);
     const events = Array.isArray(payload?.events) ? payload.events : [];
     const flattened = [];
     events.forEach((event) => {
@@ -3618,6 +3620,7 @@ async function initDetail() {
   updateQuickConfigCopy();
   if (priceEl instanceof HTMLElement) {
     const priceText =
+      matchedFeaturedItem?.eventId === "five-skies" ? formatRupiah(matchedFeaturedItem.price) :
       formatRupiah(matchedGalleryItem?.price)
       || formatRupiah(matchedFeaturedItem?.price)
       || formatRupiah(priceParam)
@@ -3898,6 +3901,11 @@ async function initDetail() {
     title,
     image
   };
+  if (matchedFeaturedItem?.eventId==="five-skies") {
+    window.addEventListener("marvell-language-change",()=>{
+      if (descriptionCopy) descriptionCopy.textContent = window.MarvellLanguage.localizeProductDescription(productDescriptionSource);
+    });
+  }
   const baseDescription = String(
     window.MarvellLanguage?.localizeProductDescription?.(productDescriptionSource)
       || matchedGalleryItem?.description

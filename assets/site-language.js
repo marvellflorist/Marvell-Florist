@@ -987,6 +987,7 @@
       const reverseMap = {
         "Koleksi Ramadan & Idul Fitri": "Ramadan & Eid Collection",
         "Koleksi Valentine": "Valentine's Collection",
+        "Koleksi Five Skies": "Five Skies Collection",
         "Koleksi Wisuda": "Graduation Collection",
         "Koleksi Hari Ibu": "Mother's Day Collection",
         "Koleksi Tahun Baru Imlek": "Chinese New Year Collection",
@@ -1000,6 +1001,7 @@
     const directMap = {
       "Ramadan & Eid Collection": "Koleksi Ramadan & Idul Fitri",
       "Valentine's Collection": "Koleksi Valentine",
+      "Five Skies Collection": "Koleksi Five Skies",
       "Graduation Collection": "Koleksi Wisuda",
       "Mother's Day Collection": "Koleksi Hari Ibu",
       "Chinese New Year Collection": "Koleksi Tahun Baru Imlek",
@@ -2476,13 +2478,13 @@
       }
     } else {
       const localizedLabel = localizeSeasonalCollectionLabel(seasonalCollectionCurrent.dataset.seasonalLabel || seasonalCollectionCurrent.textContent || "");
-      if (seasonalCollectionLabel instanceof HTMLElement) seasonalCollectionLabel.textContent = localizedLabel;
+      if (seasonalCollectionLabel instanceof HTMLElement) setText(seasonalCollectionLabel,localizedLabel);
       else seasonalCollectionCurrent.textContent = localizedLabel;
     }
     if (!(seasonalTitle instanceof HTMLElement) || seasonalTitle.dataset.seasonalManaged !== "true") {
       setSelectorText("#featured-title", t("Collections", "Koleksi"));
     } else {
-      seasonalTitle.textContent = localizeSeasonalCollectionLabel(seasonalTitle.dataset.seasonalLabel || seasonalTitle.textContent || "");
+      setText(seasonalTitle, localizeSeasonalCollectionLabel(seasonalTitle.dataset.seasonalLabel || seasonalTitle.textContent || ""));
     }
     if (!(seasonalLead instanceof HTMLElement) || seasonalLead.dataset.seasonalManaged !== "true") {
       setSelectorText("#featured-lead", t("The active campaign collection is shown below.", "Koleksi kampanye aktif ditampilkan di bawah ini."));

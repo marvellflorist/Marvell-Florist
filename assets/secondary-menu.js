@@ -1295,10 +1295,26 @@
       }
       .menu-panel .menu-quick-panel,
       .menu-panel .menu-quick-panel[data-quick-panel="collections"] { gap: 0 !important; }
+      /* A grid cell or mobile tap row can be wider than its text. */
+      .menu-panel [data-featured-menu-list] .menu-link::before,
+      .menu-panel .menu-quick-panel .menu-quick-link::before {
+        right: auto !important;
+        width: var(--mv-underline-w, 100%) !important;
+      }
+      .menu-panel [data-featured-menu-list] .menu-link {
+        justify-self: start !important;
+        inline-size: max-content !important;
+        max-inline-size: 100% !important;
+      }
       .menu-panel .menu-quick-link {
         display: flex !important;
         align-items: center !important;
-        width: fit-content;
+        justify-self: start !important;
+        align-self: start !important;
+        inline-size: max-content !important;
+        max-inline-size: 100% !important;
+        min-inline-size: 0 !important;
+        padding-inline: 0 !important;
         min-height: 44px;
         font: 400 16px/1.4 "Inter Tight", sans-serif !important;
         color: rgba(29, 26, 24, .82) !important;
@@ -1321,7 +1337,6 @@
                    the seasonal editions — so the menu names it once, at the
                    top, and every edition hangs off it. -->
               <button class="menu-link menu-link-button" type="button" data-menu-open="featured" data-menu-quick="collections" data-seasonal-featured-link>Collections</button>
-              <a class="menu-link" href="/five-skies">Five Skies</a>
               <a class="menu-link" href="gallery.html?category=standing-flowers">Standing Flowers</a>
               <a class="menu-link" href="gallery.html?category=artificial-flowers">Table Arrangements</a>
               <a class="menu-link" href="gallery.html?category=bouquets">Bouquets</a>
@@ -1623,6 +1638,7 @@ const setQuickPane = (panelName = "") => {
   const setMenuView = (viewName) => {
     const isDesktop = isDesktopQuickPane();
     panel.setAttribute("data-menu-current", viewName);
+    if (viewName==="featured") window.requestAnimationFrame(measureQuickUnderlines);
     menuViews.forEach((view) => {
       const isMatch = view.getAttribute("data-menu-view") === viewName;
       const isMainView = view.getAttribute("data-menu-view") === "main";
@@ -1673,6 +1689,7 @@ const setQuickPane = (panelName = "") => {
     const map = {
       "Ramadan & Eid Collection": "Koleksi Ramadan & Idul Fitri",
       "Valentine's Collection": "Koleksi Valentine",
+      "Five Skies Collection": "Koleksi Five Skies",
       "Graduation Collection": "Koleksi Wisuda",
       "Mother's Day Collection": "Koleksi Hari Ibu",
       "Chinese New Year Collection": "Koleksi Tahun Baru Imlek",
@@ -1749,8 +1766,8 @@ const setQuickPane = (panelName = "") => {
       if (!eventId) return "";
       return `<a class="menu-link" data-seasonal-managed="true" data-seasonal-label="${String(eventTitle).replace(/"/g, "&quot;")}" href="${buildLocalizedFeaturedHref(eventId)}">${localizedTitle}</a>`;
     }).join("");
-    const skies = '<a class="menu-link" href="/five-skies">Five Skies</a>';
-    const listMarkup = skies + viewAll + eventLinksMarkup;
+    const skies = `<a class="menu-link" data-seasonal-managed="true" data-seasonal-label="Five Skies Collection" href="${buildLocalizedFeaturedHref("five-skies")}">${localizeSeasonalCollectionTitle("Five Skies Collection")}</a>`;
+    const listMarkup = viewAll + skies + eventLinksMarkup;
 
     if (featuredMenuList instanceof HTMLElement) {
       featuredMenuList.innerHTML = listMarkup;
@@ -1767,7 +1784,13 @@ const setQuickPane = (panelName = "") => {
   fetch("content/featured.json", { cache: "no-store" })
     .then((response) => (response.ok ? response.json() : null))
     .then((catalog) => {
-      if (catalog) syncSharedCollectionsEntry(catalog);
+      if (!catalog) return;
+      const sync = () => {
+        syncSharedCollectionsEntry(catalog);
+        if (panel.classList.contains("is-open")) window.requestAnimationFrame(measureQuickUnderlines);
+      };
+      sync();
+      window.addEventListener("marvell-language-change",sync);
     })
     .catch(() => {
       // Keep the static fallback when the featured catalog cannot be loaded.
@@ -1791,7 +1814,7 @@ const setQuickPane = (panelName = "") => {
     // Queried fresh rather than read from the list captured at init: the
     // seasonal code rewrites the Collections trigger, and a row that was
     // replaced after boot would otherwise never be measured.
-    panel.querySelectorAll("[data-menu-quick]").forEach((trigger) => {
+    panel.querySelectorAll("[data-menu-quick], .menu-quick-link, [data-featured-menu-list] .menu-link").forEach((trigger) => {
       if (!(trigger instanceof HTMLElement)) return;
       try {
         const range = document.createRange();
@@ -1821,6 +1844,7 @@ const setQuickPane = (panelName = "") => {
     // The labels are only measurable once the panel is laid out, and they
     // change with the language, so this is read on the way in every time.
     measureQuickUnderlines();
+    document.fonts?.ready?.then(measureQuickUnderlines);
     // Closes the wishlist and account panels, and takes the scroll lock. The
     // menu used to set body overflow itself, which meant whichever surface
     // closed last decided whether the page could scroll again.

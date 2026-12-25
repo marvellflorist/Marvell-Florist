@@ -1871,6 +1871,8 @@
       }
     }
 </style>
+<link rel="stylesheet" href="/assets/five-skies.css">
+<script src="/assets/five-skies.js"></script>
 </head>
 <body>
   <header>
@@ -1909,6 +1911,17 @@
       <div class="featured-campaign-hero">
         <button class="hero-priority-hit" id="featured-hero-click" type="button" aria-label="Explore featured products"></button>
         <img id="featured-hero-image" alt="Collections campaign cover" loading="eager" decoding="async" hidden>
+        <div id="cinema" aria-label="Five Skies" hidden>
+  <video id="film" muted loop playsinline preload="metadata" aria-label="Five Skies"></video>
+  <div id="controls" hidden>
+    <button id="play" type="button" aria-label="Play film">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="m8 5 10 7-10 7z"/><path class="pause" d="M9 5v14M15 5v14"/></svg>
+    </button>
+    <button id="sound" type="button" aria-label="Unmute film">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="mute" d="m15 9 6 6m0-6-6 6"/><path class="audible" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+    </button>
+  </div>
+</div>
         <div class="featured-title-block">
           <p class="featured-kicker" id="featured-kicker" hidden></p>
           <h1 id="featured-title">Collections</h1>
