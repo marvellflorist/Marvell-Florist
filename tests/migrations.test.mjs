@@ -27,7 +27,8 @@ for (const name of files) sources.set(name, await readFile(new URL(name, DIR), "
 const VERIFY = (await Promise.all([
   readFile(new URL("supabase/verify/0001_function_privileges.sql", ROOT), "utf8"),
   readFile(new URL("supabase/verify/0003_admin_privileges.sql", ROOT), "utf8"),
-  readFile(new URL("supabase/verify/0005_bca.sql", ROOT), "utf8")
+  readFile(new URL("supabase/verify/0005_bca.sql", ROOT), "utf8"),
+  readFile(new URL("supabase/verify/0006_shop_checkout.sql", ROOT), "utf8")
 ])).join("\n");
 
 /** The file with its comment lines removed, so prose can never satisfy a test. */
@@ -70,7 +71,8 @@ test("the migrations are numbered in the order they must run", () => {
       "0015_bca_orders.sql",
       "20261224135830_delivery_estimates.sql",
       "20261224155137_qris_reconciliation.sql",
-      "20261225000100_gosend_delivery_offer.sql"
+      "20261225000100_gosend_delivery_offer.sql",
+      "20261226090000_shop_checkout.sql"
     ],
     "a new migration needs a number and a place in this list"
   );
