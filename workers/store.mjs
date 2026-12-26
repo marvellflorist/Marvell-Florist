@@ -1,6 +1,7 @@
 import { snapReady, pollSandbox } from "../netlify/functions/_lib/snap-sandbox.mjs";
 import { getServiceClient } from "../netlify/functions/_lib/supabase.mjs";
 import { router } from "./router.mjs";
+import { serveMedia } from "./media.mjs";
 import * as endpoint0 from "../netlify/functions/account-confirm.mjs";
 import * as endpoint1 from "../netlify/functions/account-google.mjs";
 import * as endpoint2 from "../netlify/functions/account-orders.mjs";
@@ -19,8 +20,10 @@ import * as endpoint14 from "../netlify/functions/receipt-request.mjs";
 import cleanup from "../netlify/functions/reservations-cleanup.mjs";
 import notifications from "../netlify/functions/notification-reconcile.mjs";
 import analytics from "../netlify/functions/analytics-reconcile.mjs";
+const api = router([endpoint0, endpoint1, endpoint2, endpoint3, endpoint4, endpoint5, endpoint6, endpoint7, endpoint8, endpoint9, endpoint10, endpoint11, endpoint12, endpoint13, endpoint14], false);
 export default {
-  fetch: router([endpoint0, endpoint1, endpoint2, endpoint3, endpoint4, endpoint5, endpoint6, endpoint7, endpoint8, endpoint9, endpoint10, endpoint11, endpoint12, endpoint13, endpoint14], false),
+  fetch: (request, env, ctx) => new URL(request.url).pathname.startsWith("/assets/")
+    ? serveMedia(request, env.ASSETS) : api(request, env, ctx),
   async scheduled(event, env) {
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
     if (event.cron === "*/10 * * * *") {

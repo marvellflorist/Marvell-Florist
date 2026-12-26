@@ -462,7 +462,7 @@ async function loadFeaturedCatalog(forceRefresh = false) {
         const response = await fetch(endpoint, { cache: "no-cache" });
         if (!response.ok) continue;
         const payload = await response.json();
-        if (window.MarvellSkies && isDedicatedFeaturedPage()) return window.MarvellSkies.extend(payload);
+        if (window.MarvellSkies && (isDedicatedFeaturedPage() || document.getElementById("home"))) return window.MarvellSkies.extend(payload);
         return payload && typeof payload === "object" ? payload : null;
       } catch (_error) {
         // Try next endpoint variant.
@@ -584,6 +584,8 @@ function resolvePrimaryFeaturedEvent(events = []) {
 
 function getHomepageFeaturedEvents(events = []) {
   if (!Array.isArray(events) || !events.length) return [];
+  const skies = events.find((event) => event?.id === "five-skies");
+  if (skies) return [{ ...skies, heroImage: skies.coverImage || skies.heroImage }];
   const secondPriorityEvent = events[1] || null;
   if (secondPriorityEvent) return [secondPriorityEvent];
   return events[0] ? [events[0]] : [];
@@ -1606,7 +1608,7 @@ function renderFeaturedEventSection(eventConfig, index, defaultKicker, options =
     : `<p class="featured-warning">${escapeHTML(warningText)}</p>`;
   const eventProducts = Array.isArray(eventConfig?.products) ? eventConfig.products : [];
   const validImages = eventProducts.filter((item) => String(item?.src || "").trim().length > 0);
-  const homepageLimit = isDedicatedFeaturedPage() ? null : 4;
+  const homepageLimit = isDedicatedFeaturedPage() || eventConfig?.id === "five-skies" ? Math.max(4, validImages.length) : 4;
   if (!validImages.length) return "";
 
   const showHeader = forceHeader || index > 0;
@@ -2015,8 +2017,8 @@ async function renderSeasonalPromotionStrip() {
   const skiesEntry = () => ({
     id:"five-skies",
     href:buildLocalizedPageHref("/five-skies"),
-    copy:getActiveUiLanguage()==="id" ? hero.ctaLabelId || hero.ctaLabel || "Jelajahi Five Skies"
-      : hero.ctaLabel || "Discover Five Skies"
+    copy:(getActiveUiLanguage()==="id" ? [hero.headingId || hero.heading, hero.ctaLabelId || hero.ctaLabel]
+      : [hero.heading, hero.ctaLabel]).filter(Boolean).join(" · ") || "Five Skies"
   });
   const promoEntries = promoteSkies ? [skiesEntry()] : buildPromoStripEntries(renderableEvents);
   if (promoteSkies) {
@@ -2617,6 +2619,7 @@ async function renderSeasonalPage() {
     const updatePrices = initializeDedicatedFeaturedFilters(target, primaryEvent, renderedProducts);
     if (primaryEvent.id==="five-skies") window.MarvellSkies.bindCollection(primaryEvent,target,updatePrices);
   }
+  else if (primaryEvent.id==="five-skies") window.MarvellSkies?.bindHome?.(primaryEvent,target);
   initializeFeaturedCardCarousels(target);
   if (target.dataset.featuredHeroJumpBound !== "1") {
     target.dataset.featuredHeroJumpBound = "1";

@@ -2505,8 +2505,11 @@ const applySiteSectionsCopy = (payload = {}) => {
     const heroImagePath = String(homeHeroResolved.image || "").trim();
     const fallbackHeroImage = "assets/home-current-2200.webp";
     const resolvedHeroImage = heroImagePath || fallbackHeroImage;
-    const usesCanonicalHero = /img_4371|home-current-/.test(resolvedHeroImage);
+    const usesCanonicalHero = !heroImagePath;
     if (!usesCanonicalHero) {
+      // The phone crop belongs to the film cover only.
+      if (resolvedHeroImage !== "/assets/five-skies/poster.webp")
+        homeHeroBackgroundElement.parentElement?.querySelectorAll("source").forEach((source) => source.remove());
       homeHeroBackgroundElement.removeAttribute("srcset");
       homeHeroBackgroundElement.removeAttribute("sizes");
       homeHeroBackgroundElement.src = resolvedHeroImage;

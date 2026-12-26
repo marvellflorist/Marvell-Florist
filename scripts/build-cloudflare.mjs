@@ -26,6 +26,9 @@ for (const name of ["five-skies","gallery","featured","stories","site-sections",
 const media = /\.(?:css|js|png|webp|jpe?g|avif|woff2?|ttf|otf|svg|gif|mp4|ico)$/i;
 for (const folder of ["assets","seasonal","email"]) publicFiles(folder,"store/" + folder,media);
 publicFiles("marvell-admin/public","admin",/\.(?:css|js|webp|woff2|png|html)$/i);
+// On the Pages preview, only videos go through functions/assets.
+const videos = readdirSync(output+"/store/assets",{recursive:true}).filter(f=>f.endsWith(".mp4")).map(f=>"/assets/"+f.replaceAll("\\","/"));
+writeFileSync(output+"/store/_routes.json",JSON.stringify({version:1,include:videos,exclude:[]}));
 writeFileSync(output+"/store/_redirects", `/order/* /order 200
 /product/* /shop-product 200
 /shop /featured 301

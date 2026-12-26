@@ -1,15 +1,31 @@
-/* Film overlays the shared cover only once loaded. It uses the same crop and
-   keeps the collection's title, gradient, header and jump target intact. */
-.featured-campaign-hero #cinema[hidden],#cinema #controls[hidden]{display:none!important}
-.featured-campaign-hero #cinema{position:absolute;inset:0;pointer-events:none}
+/* The film overlays the shared cover once loaded, with the same crop. */
+#cinema[hidden],#controls[hidden],#youtube[hidden]{display:none!important}
+.featured-campaign-hero #cinema,#home #cinema{position:absolute;inset:0;pointer-events:none}
+#home #cinema{z-index:2}
+#home #cinema::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#0e0b08b8 0%,#0e0b0866 20%,#0e0b0800 48%)}
 #cinema video{display:block;width:100%;height:100%;object-fit:cover}
-#cinema #controls{position:absolute;right:clamp(12px,3vw,50px);bottom:clamp(10px,2vw,30px);z-index:5;display:flex;gap:10px;color:white;pointer-events:auto}
-#cinema button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff90;border-radius:50%;background:#0006;color:inherit;cursor:pointer;padding:0}
-#cinema button:hover{background:#000a}
-#cinema svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#play[aria-pressed=true] .play,#play[aria-pressed=false] .pause,#sound[aria-pressed=true] .mute,#sound[aria-pressed=false] .audible{display:none}
+/* Pause on the left, YouTube on the right. */
+#controls{position:absolute;inset:auto 0 0;z-index:26;display:flex;justify-content:space-between;align-items:center;padding:0 clamp(8px,2.4vw,40px) clamp(10px,2vw,26px);color:#fff;pointer-events:none}
+#controls button,#controls a{display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;pointer-events:auto;filter:drop-shadow(0 1px 6px #0009)}
+#home #controls{padding-bottom:calc(clamp(26px,7vh,56px) - 13px)}
+#controls #youtube{margin-left:auto}
+#controls svg{display:block}
+#play svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#youtube svg{width:26px;fill:currentColor}
+#controls :focus-visible{outline:1px solid currentColor;outline-offset:-4px}
+#play[aria-pressed=true] .play,#play[aria-pressed=false] .pause{display:none}
+@media(min-width:769px){
+  /* The WhatsApp button sits in the same corner. */
+  #controls{padding-right:92px}
+  .featured-campaign-hero:has(#cinema:not([hidden])) .featured-title-block{left:50%;right:auto;transform:translateX(-50%);width:min(86vw,620px);max-width:none;margin:0;text-align:center;align-items:center;justify-items:center}
+  .featured-campaign-hero:has(#cinema:not([hidden])) .featured-title-block>*{margin-inline:auto;text-align:center}
+}
 @media(max-width:768px){
   .featured-campaign-hero #cinema{bottom:auto;aspect-ratio:2/3}
+  .featured-campaign-hero #controls{padding-right:80px}
+}
+@media(min-width:1100px){
+  .sky-flowers + [data-featured-grid],[data-featured-event-id="five-skies"] [data-featured-grid]{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 }
 
 .sky-flowers {

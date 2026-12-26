@@ -38,10 +38,13 @@
       purchaseMode:"consultation",
       additionalImages:[piece.still,piece.detail].filter(imagePath).map(image=>({image,usage:"both"}))
     }));
+    const poster=byViewport(imagePath(data.posterPhone)&&data.posterPhone,imagePath(data.poster)&&data.poster)||"";
     return {
-      id:"five-skies",title:data.title+" Collection",forceActive:true,priority:5,
-      heroImage:imagePath(data.poster)?data.poster:products[0].src,
-      film:data.film, lead:data.intro, leadId:data.introId, products,
+      id:"five-skies",title:data.title+" Collection",kicker:"New Collection",kickerId:"Koleksi Baru",forceActive:true,priority:5,
+      heroImage:poster||products[0].src,
+      poster,posterWide:data.poster,
+      coverImage:byViewport(imagePath(data.coverPhone)&&data.coverPhone,imagePath(data.cover)&&data.cover)||poster||products[0].src,
+      film:data.film, filmPhone:data.filmPhone, youtube:data.youtube, lead:data.intro, leadId:data.introId, products,
       footerImage:products.at(-1).src,footerSlogan:data.pieces.at(-1).caption,footerSloganId:data.pieces.at(-1).captionId
     };
   }
@@ -54,43 +57,69 @@
     return {...catalog,events:[skies,...rest]};
   }
 
+  const filmPath = path => typeof path==="string" && /^\/assets\/(?!.*\.\.)[\w./()+, -]+\.mp4$/i.test(path);
+  const onPhone = () => !!window.matchMedia?.("(max-width: 768px)")?.matches;
+  const byViewport = (phone,wide) => onPhone() && phone ? phone : wide;
+
+  const youtubeLink = value => {
+    try {
+      const url=new URL(value);
+      return url.protocol==="https:" && /^(?:(?:www\.|m\.)?youtube\.com|youtu\.be)$/.test(url.hostname) ? url.href : "";
+    } catch {return "";}
+  };
+
+  // The film is the header: silent, looping, with a pause button on the left.
+  // The YouTube mark on the right appears once Studio holds a link.
   function mountFilm(event) {
-    const film=$("#film"), cinema=$("#cinema"), play=$("#play"), sound=$("#sound");
-    if (!film || typeof event.film!=="string" || !/^\/assets\/(?!.*\.\.)[\w./()+, -]+\.mp4$/i.test(event.film)) return;
+    const film=$("#film"), cinema=$("#cinema"), controls=$("#controls"), play=$("#play"), youtube=$("#youtube");
+    if (!film) return;
+    const source=byViewport(filmPath(event.filmPhone)&&event.filmPhone,filmPath(event.film)&&event.film);
+    if (!source) return;
+    const link=youtubeLink(event.youtube);
+    youtube.hidden=!link;
+    if (link) youtube.href=link;
+    const calm=!!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || !!navigator.connection?.saveData;
+    let stopped=calm;
     function sync() {
-      const audible=!film.muted && film.volume>0;
       film.setAttribute("aria-label",event.title+" · "+t("Collection film","Film koleksi"));
       play.setAttribute("aria-label",film.paused?t("Play film","Putar film"):t("Pause film","Jeda film"));
-      sound.setAttribute("aria-label",audible?t("Mute film","Matikan suara"):t("Unmute film","Aktifkan suara"));
       play.setAttribute("aria-pressed",String(!film.paused));
-      sound.setAttribute("aria-pressed",String(audible));
+      youtube.setAttribute("aria-label",t("Watch the film on YouTube","Tonton filmnya di YouTube"));
     }
-    function start() {film.play().catch(()=>{film.muted=true;sync()});}
-    film.poster=event.heroImage;
+    film.poster=event.poster||event.heroImage;
     film.muted=true;
-    for(const type of ["play","pause","volumechange"]) film.addEventListener(type,sync);
+    for(const type of ["play","pause"]) film.addEventListener(type,sync);
     window.addEventListener("marvell-language-change",sync);
     film.addEventListener("loadedmetadata",()=>{
       cinema.hidden=false;
-      $("#controls").hidden=false;
+      controls.hidden=false;
       sync();
     });
-    film.addEventListener("error",()=>{cinema.hidden=true;$("#controls").hidden=true;});
-    play.onclick=e=>{e.stopPropagation();film.paused?start():film.pause()};
-    sound.onclick=e=>{
+    film.addEventListener("error",()=>{cinema.hidden=true;controls.hidden=true;});
+    play.onclick=e=>{
       e.stopPropagation();
-      if (!film.volume) film.volume=1;
-      film.muted=!film.muted;
-      if (!film.muted && film.paused) start();
-      sync();
+      stopped=!film.paused;
+      if (stopped) film.pause(); else film.play().catch(()=>{});
     };
+    youtube.onclick=e=>e.stopPropagation();
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(entries=>{
-        if (!entries[0].isIntersecting && !film.paused) film.pause();
-      }).observe(cinema);
+        if (!entries[0].isIntersecting) {if (!film.paused) film.pause();}
+        else if (!stopped && film.paused) film.play().catch(()=>{});
+      }).observe(cinema.parentElement);
     }
-    film.autoplay=!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    film.src=event.film;
+    sync();
+    film.autoplay=!calm;
+    film.src=source;
+  }
+
+  // Home plays the same film while its hero picture is still the film's cover.
+  async function mountHome() {
+    if (!$("#home #cinema")) return;
+    pending ||= load().catch(()=>null);
+    const event=await pending;
+    const hero=window.__MARVELL_SITE_SECTIONS__?.homeHero?.image;
+    if (event && (!hero || hero===event.posterWide)) mountFilm(event);
   }
 
   // One fresh price per bouquet. Never use a price supplied in a link.
@@ -152,22 +181,30 @@
     sync();
   }
 
+  function labelCards(event,target,kind="fresh") {
+    target.querySelectorAll("[data-featured-card]").forEach(card=>{
+      const row=event.products[Number(card.dataset.featuredIndex)];
+      const name=t(row.name,row.nameId) || row.name;
+      const amount=rupiah(priceFor(row.price,kind));
+      (card.querySelector(".featured-product-name a") || card.querySelector(".featured-product-name")).textContent=name;
+      card.querySelector(".featured-product-price").textContent=amount || t("Price on request","Harga sesuai permintaan");
+      card.querySelectorAll(".featured-product-link, .featured-product-name a").forEach(link=>{
+        if (link.classList.contains("featured-product-link")) link.setAttribute("aria-label",name);
+        link.href=withChoice(link.href,kind,row.price);
+      });
+      const save=card.querySelector("[data-favorite-toggle]");
+      syncFavorite(save,row.name,event.title,row.src,row.price,kind);
+    });
+  }
+  function bindHome(event,target) {
+    const sync=()=>{labelCards(event,target);window.MarvellFavorites?.syncButtons?.(target)};
+    window.addEventListener("marvell-language-change",sync);
+    sync();
+  }
   function bindCollection(event,target,updatePrices) {
     mountChoice(target.querySelector("[data-featured-grid]"),undefined,kind => {
       $("#featured-lead").textContent=t(event.lead,event.leadId);
-      target.querySelectorAll("[data-featured-card]").forEach(card=>{
-        const row=event.products[Number(card.dataset.featuredIndex)];
-        const name=t(row.name,row.nameId) || row.name;
-        const amount=rupiah(priceFor(row.price,kind));
-        (card.querySelector(".featured-product-name a") || card.querySelector(".featured-product-name")).textContent=name;
-        card.querySelector(".featured-product-price").textContent=amount || t("Price on request","Harga sesuai permintaan");
-        card.querySelectorAll(".featured-product-link, .featured-product-name a").forEach(link=>{
-          if (link.classList.contains("featured-product-link")) link.setAttribute("aria-label",name);
-          link.href=withChoice(link.href,kind,row.price);
-        });
-        const save=card.querySelector("[data-favorite-toggle]");
-        syncFavorite(save,row.name,event.title,row.src,row.price,kind);
-      });
+      labelCards(event,target,kind);
       updatePrices?.(kind);
       window.MarvellFavorites?.syncButtons?.(target);
       const footer=target.querySelector(".featured-endcap-copy");
@@ -179,5 +216,6 @@
       requestAnimationFrame(()=>card?.scrollIntoView?.({block:"center"}));
     }
   }
-  window.MarvellSkies={extend,bindCollection,mountFilm,draft,priceFor,choice,label,withChoice,mountChoice,syncFavorite};
+  window.MarvellSkies={extend,bindCollection,bindHome,mountFilm,draft,priceFor,choice,label,withChoice,mountChoice,syncFavorite};
+  mountHome();
 })();

@@ -132,7 +132,8 @@ test("Five Skies cards open the shared product page with three ordered images, a
 });
 test("empty media and prices leave a real cover, one portrait and no guessed amounts",async()=>{
   const data=read("five-skies");
-  data.film="";data.poster="";Object.assign(data.pieces[0],{still:"",detail:"",price_idr:null});
+  for(const key of ["film","filmPhone","poster","posterPhone"]) data[key]="";
+  Object.assign(data.pieces[0],{still:"",detail:"",price_idr:null});
   const {w,$,film}=await preview(data);
   try {
     assert.equal(film.hasAttribute("src"),false);
@@ -146,32 +147,59 @@ test("empty media and prices leave a real cover, one portrait and no guessed amo
   } finally {await settle(w);}
 });
 
-test("the film starts muted, supports sound, pause, Indonesian controls and reduced motion",async()=>{
-  const data=read("five-skies");
-  data.film="/assets/five-skies/film.mp4";
-  data.poster=data.pieces[0].image;
-  assert.equal(validContent("five-skies",data),true);
+test("the header is the silent film with one pause button and an optional YouTube mark",async()=>{
   for(const reduce of [false,true]) {
+    const data=read("five-skies");
+    data.youtube=reduce ? "https://youtu.be/abc123" : "";
+    assert.equal(validContent("five-skies",data),true);
     const {w,$,film}=await preview(data,{reduce});
     try {
+      assert.match(film.src,/header(-phone)?\.mp4$/);
       assert.equal(film.muted,true);
       assert.equal(film.autoplay,!reduce);
       assert.ok(film.loop&&film.playsInline);
       film.dispatchEvent(new w.Event("loadedmetadata"));
       assert.equal($("#cinema").hidden,false);
-      $("#sound").click();
-      assert.equal(film.muted,false);
+      assert.equal($("#controls").hidden,false);
+      assert.equal(w.document.querySelectorAll("#controls button").length,1);
+      assert.equal($("#youtube").hidden,!reduce);
+      if(reduce) assert.equal($("#youtube").href,data.youtube);
+      if(film.paused) $("#play").click();
       assert.equal(film.paused,false);
       $("#play").click();
       assert.equal(film.paused,true);
       w.MarvellLanguage.setLanguage("id");
-      assert.equal($("#sound").getAttribute("aria-label"),"Matikan suara");
-      $("#sound").click();
-      assert.equal(film.muted,true);
+      assert.equal($("#play").getAttribute("aria-label"),"Putar film");
       film.dispatchEvent(new w.Event("error"));
       assert.equal($("#cinema").hidden,true);
     } finally {await settle(w);}
   }
+});
+test("a link that is not YouTube never becomes the YouTube mark",async()=>{
+  for(const link of ["http://youtube.com/watch?v=a","https://youtube.com.evil.example/x","not a link"]) {
+    const data=read("five-skies");data.youtube=link;
+    const {w,$}=await preview(data);
+    try {
+      assert.equal($("#youtube").hidden,true);
+      assert.equal($("#youtube").hasAttribute("href"),false);
+    } finally {await settle(w);}
+  }
+});
+test("Safari video requests get exact byte ranges",async()=>{
+  const {serveMedia}=await import("../workers/media.mjs");
+  const bytes=Uint8Array.from({length:1000},(_,i)=>i%251);
+  const assets={fetch:async()=>new Response(bytes,{headers:{"content-type":"video/mp4","content-length":"1000"}})};
+  const ask=range=>serveMedia(new Request("https://x.test/assets/a.mp4",{headers:range?{range}:{}}),assets);
+  for(const [range,from,to] of [["bytes=0-1",0,2],["bytes=500-",500,1000],["bytes=-10",990,1000],["bytes=990-5000",990,1000]]){
+    const r=await ask(range);
+    assert.equal(r.status,206);
+    assert.equal(r.headers.get("content-range"),`bytes ${from}-${to-1}/1000`);
+    assert.deepEqual(new Uint8Array(await r.arrayBuffer()),bytes.slice(from,to));
+  }
+  assert.equal((await ask("bytes=1000-")).status,416);
+  const whole=await ask();
+  assert.equal(whole.status,200);
+  assert.equal(whole.headers.get("accept-ranges"),"bytes");
 });
 test("Five Skies rejects untrusted media URLs and invalid pricing",()=>{
   for(const [key,value] of [["price_idr",0],["price_idr",-1],["price_idr",1.2],["price_idr","1000"],["still","https://external.example/image.jpg"],["detail","/assets/../other.jpg"]]){

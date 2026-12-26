@@ -1,12 +1,13 @@
 {
   "homeHero": {
-    "image": "/assets/home-current-2200.webp",
-    "eyebrow": "marvell florist",
-    "heading": "For Moments That Matter",
-    "ctaLabel": "Discover Five Skies",
-    "ctaTarget": "five-skies",
-    "headingId": "Untuk Momen yang Bermakna",
-    "ctaLabelId": "Jelajahi Five Skies"
+    "image": "/assets/five-skies/poster.webp",
+    "eyebrow": "new collection",
+    "eyebrowId": "koleksi baru",
+    "heading": "The Five Skies",
+    "headingId": "The Five Skies",
+    "ctaLabel": "Discover the Collection",
+    "ctaLabelId": "Jelajahi Koleksi",
+    "ctaTarget": "five-skies"
   },
   "homePortfolio": {
     "kicker": "OUR WORK",

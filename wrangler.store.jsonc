@@ -12,8 +12,10 @@
   },
   "assets": {
     "directory": "./dist/marvell/store",
+    "binding": "ASSETS",
     "run_worker_first": [
-      "/api/*"
+      "/api/*",
+      "/assets/*.mp4"
     ],
     "html_handling": "drop-trailing-slash"
   },

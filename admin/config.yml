@@ -538,8 +538,13 @@ collections:
           - {name: title, label: Title, widget: string}
           - {name: intro, label: Introduction, widget: text}
           - {name: introId, label: Introduction · ID, widget: text}
-          - {name: film, label: Collection film, widget: file, required: false, hint: "MP4 with audio · /assets/five-skies/film.mp4"}
+          - {name: film, label: Header film, widget: file, required: false, hint: "Wide MP4, silent, under 25 MB"}
+          - {name: filmPhone, label: Header film · phone, widget: file, required: false, hint: "2:3 portrait MP4, silent, under 25 MB"}
+          - {name: youtube, label: YouTube link, widget: string, required: false, hint: "Shows the white YouTube mark on the film. Leave empty to hide it."}
           - {name: poster, label: Film cover, widget: image, required: false}
+          - {name: posterPhone, label: Film cover · phone, widget: image, required: false}
+          - {name: cover, label: Home page collection banner, widget: image, required: false}
+          - {name: coverPhone, label: Home page collection banner · phone, widget: image, required: false}
           - {name: enquiry, label: WhatsApp button, widget: string}
           - {name: enquiryId, label: WhatsApp button · ID, widget: string}
           - {name: note, label: Enquiry note, widget: text}
