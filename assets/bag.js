@@ -118,6 +118,11 @@
       .bag-launcher-btn.has-items .bag-launcher-count {
         display: block;
       }
+      /* A phone gives every icon a wider slot, so the number is placed from
+         the middle of the slot, where the bag is, and not from its corner. */
+      @media (max-width: 768px) {
+        .header-bar .bag-launcher-count { top: 9px; right: auto; left: calc(50% + 8px); }
+      }
       .bag-launcher-count::after {
         content: attr(data-count);
       }

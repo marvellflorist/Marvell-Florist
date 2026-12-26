@@ -60,6 +60,19 @@ writeFileSync(output+"/store/_redirects", `/order/* /order 200
 /admin/* ${process.env.ADMIN_SITE_ORIGIN} 302
 ` : ""));
 writeFileSync(output+"/admin/_redirects", "/pesanan / 200\n/pesanan/* / 200\n");
+// Files that a page asks for by release (see the stamp below) or that never
+// change can stay on the phone. Everything else is checked on each visit.
+const kept = live ? `/assets/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/assets/*.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/assets/*.css
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/seasonal/*.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+` : "";
 const common = referrer => `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: ${referrer}
@@ -72,7 +85,7 @@ writeFileSync(output+"/store/_headers",common("strict-origin-when-cross-origin")
   X-Robots-Tag: noindex, nofollow
   ! Referrer-Policy
   Referrer-Policy: no-referrer
-`+(live ? `https://:project.pages.dev/*
+`+kept+(live ? `https://:project.pages.dev/*
   X-Robots-Tag: noindex, nofollow
 https://:version.:project.pages.dev/*
   X-Robots-Tag: noindex, nofollow
@@ -102,6 +115,23 @@ async function publishedTexts() {
 }
 const catalog = compileCopy(output+"/store/assets",
   await publishedTexts() ?? JSON.parse(readFileSync("content/site-copy.json","utf8")).entries);
+// One stamp per release on every script and style, so a returning visitor never
+// pairs a new page with an old script. Nobody has to raise a number by hand.
+if (live) {
+  const files = readdirSync(output+"/store",{recursive:true}).map(f=>f.replaceAll("\\","/")).filter(f=>/\.(?:html|js|css)$/.test(f)).sort();
+  const digest = createHash("sha256");
+  for (const file of files) digest.update(readFileSync(output+"/store/"+file));
+  const stamp = digest.digest("hex").slice(0,10), asset = /(["'(])((?:\/|\.\/)?(?:[\w-]+\/)*[\w.-]+\.(?:js|css))(\?v=[\w.-]+)?(["')])/g;
+  for (const file of files) {
+    const path = output+"/store/"+file, source = readFileSync(path,"utf8");
+    const folder = dirname(file)==="." ? "" : dirname(file)+"/";
+    const result = source.replace(asset,(match,open,name,version,close)=>{
+      const target = name.startsWith("/") ? name.slice(1) : name.startsWith("./") ? folder+name.slice(2) : name;
+      return (version || name.includes("/") || file.endsWith(".html")) && files.includes(target) ? open+name+"?v="+stamp+close : match;
+    });
+    if (result!==source) writeFileSync(path,result);
+  }
+}
 publicFiles("assets/five-skies","admin/assets/five-skies",/\.webp$/i);
 const studioFiles = ["studio.js","studio.css","studio-fields.json"];
 copy("marvell-admin/public/assets/studio-fields.json","admin/assets/studio-fields.json");

@@ -4,7 +4,8 @@ import { ok, fail, methodNotAllowed, readJsonBody, serverError } from "../../net
 import { cleanText, cleanEmail, cleanPhone, cleanIsoDate, cleanOrderNumber, ValidationError } from "../../netlify/functions/_lib/validate.mjs";
 import { getServiceClient } from "../../netlify/functions/_lib/supabase.mjs";
 import { newReceiptToken, receiptTokenHash } from "../../netlify/functions/_lib/receipt-tokens.mjs";
-import { config as settings } from "../../netlify/functions/_lib/env.mjs";
+import { config as settings, isBrevoConfigured } from "../../netlify/functions/_lib/env.mjs";
+import { dispatchPendingNotifications, emailFinalTotal } from "../../netlify/functions/_lib/admin-notifications.mjs";
 import { snapStage } from "../../netlify/functions/_lib/snap-sandbox.mjs";
 import { publicPaymentConfig } from "../../netlify/functions/_lib/bca.mjs";
 import { midtransReady } from "../../netlify/functions/_lib/midtrans.mjs";
@@ -52,7 +53,7 @@ export function invoiceData(body) {
   };
 }
 
-export default async function adminBca(request) {
+export default async function adminBca(request, context) {
   if (!["GET", "POST"].includes(request.method)) return methodNotAllowed(["GET", "POST"]);
   try {
     const gate = await authorize(request, { mutation: request.method === "POST" });
@@ -125,6 +126,14 @@ export default async function adminBca(request) {
     if (error) return reply(fail("review", error.code === "23505"
       ? "Referensi atau permintaan sudah digunakan. Periksa daftar pesanan."
       : "Periksa nominal, referensi, data dan status pesanan.", 409));
+    // The customer is waiting for this one, so it does not wait for the schedule.
+    const news = !isBrevoConfigured() ? null : action === "verify" ? dispatchPendingNotifications({ orderId: id, limit: 25 })
+      : action === "confirm_fee" ? emailFinalTotal(id) : null;
+    if (news) {
+      const sent = news.catch((failure) => console.error("[admin-bca] email", failure?.code || "error"));
+      if (typeof context?.waitUntil === "function") context.waitUntil(sent);
+      else await sent;
+    }
     const link = token ? new URL("/order/" + encodeURIComponent(result.order_number) + "#receipt=" + token, settings.siteOrigin).href : null;
     return reply(ok({ ...result, link }));
   } catch (error) {

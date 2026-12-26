@@ -104,10 +104,10 @@ header, header::before, header::after {
 [data-transfer] strong {font-size:24px;letter-spacing:.09em;font-weight:500}
 .pay-title {margin:0;font-size:16px;font-weight:600}
 .pay-list {display:grid;margin:0}
-.pay-line {display:grid;grid-template-columns:minmax(96px,34%) minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;padding:6px 0;border-top:1px solid #e6e1d6}
+.pay-line {display:grid;grid-template-columns:minmax(84px,30%) minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;padding:6px 0;border-top:1px solid #e6e1d6}
 .pay-line dt {color:#726d64;font-size:13px}
 .pay-line dd {margin:0;font-size:16px;overflow-wrap:anywhere}
-.pay-line dd.is-main {font-size:20px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.pay-line dd.is-main {font-size:clamp(16px,4.8vw,20px);letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pay-copy {min-height:36px;padding:0 12px;border:1px solid #cfc8ba;background:#fff;font:500 12px/1 inherit;font-family:inherit;color:#2f2923;cursor:pointer}
 .pay-qr {display:block;width:min(300px,100%);height:auto;margin:6px auto;background:#fff}
 .pay-note {margin:0;color:#726d64;font-size:13px}
@@ -124,7 +124,7 @@ header, header::before, header::after {
 }
 </style>
 </head>
-<body class="shop-page">
+<body class="shop-page" data-own-contact>
 <header>
   <div class="header-bar">
     <a class="header-contact" href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">Contact Us</a>
@@ -149,12 +149,12 @@ header, header::before, header::after {
   <div class="shop-loading" data-order-loading>Looking up your order…</div>
 
   <article data-order-article hidden>
-    <header class="shop-header">
+    <div class="shop-header">
       <p class="shop-kicker" data-order-kicker>Order</p>
       <h1 class="shop-title" data-order-title></h1>
       <div><span class="order-status-chip" data-order-status></span></div>
       <p class="shop-lede" data-order-message></p>
-    </header>
+    </div>
 
     <section data-transfer hidden aria-live="polite"></section>
     <div class="checkout-layout">
@@ -335,7 +335,7 @@ header, header::before, header::after {
     if (order.sandbox) return renderSandbox(order.sandbox, box);
     if (!order.bank_transfer) return;
     const msg = el("[data-order-message]");
-    const time = value => new Date(value).toLocaleString("id-ID", { timeZone:"Asia/Jakarta",
+    const time = value => new Date(value).toLocaleString(t("en-GB","id-ID"), { timeZone:"Asia/Jakarta",
       day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit" }) + " WIB";
     const paid = order.status === "paid";
     const pending = order.status === "pending_payment";
@@ -568,7 +568,7 @@ header, header::before, header::after {
           : t("Pickup in Batam", "Ambil di Batam")
       ]);
     }
-    if (order.delivery_date) details.push([t("Date", "Tanggal"), order.delivery_date]);
+    if (order.delivery_date) details.push([t("Date", "Tanggal"), window.MarvellShop.formatDay(order.delivery_date)]);
     if (order.delivery_time_window) {
       details.push([
         t("Time", "Waktu"),

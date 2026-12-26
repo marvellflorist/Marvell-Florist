@@ -112,10 +112,10 @@ header, header::before, header::after {
 
 
 <main class="shop-main shop-narrow" id="checkout-main">
-  <header class="shop-header">
+  <div class="shop-header">
     <p class="shop-kicker">Checkout</p>
     <h1 class="shop-title" data-checkout-title>Your Order</h1>
-  </header>
+  </div>
 
   <div class="shop-loading" data-checkout-loading>Checking availability…</div>
 
@@ -679,6 +679,9 @@ header, header::before, header::after {
       const match = [...window_.options].find((option) => option.value === plan.timeWindow);
       if (match) window_.value = plan.timeWindow;
     }
+
+    const notes = form.querySelector('[name="order_notes"]');
+    if (notes instanceof HTMLTextAreaElement && plan.notes && !notes.value) notes.value = plan.notes;
 
     const method = form.querySelector(`[name="delivery_method"][value="${plan.fulfilment}"]`);
     if (method instanceof HTMLInputElement && !method.checked) {

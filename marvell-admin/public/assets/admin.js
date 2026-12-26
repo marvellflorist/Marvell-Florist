@@ -886,7 +886,7 @@
       const late = o.status === "expired" || (pending && Date.parse(until) <= Date.now());
       return `<section class="panel bca-row">
         <h2>${esc(o.public_order_number)} · ${review ? "Subtotal " + money(o.subtotal_idr) : money(o.total_idr)}</h2>
-        <p>${esc(o.customer_name)} · +${esc(o.phone)} · ${esc(o.sales_channel)} · ${esc(o.delivery_date)}</p>
+        <p>${esc(o.customer_name)} · +${esc(o.phone)} · ${esc({ website: "Website", whatsapp: "WhatsApp", instagram: "Instagram", store: "Toko" }[o.sales_channel] || o.sales_channel)} · ${esc(date(o.delivery_date))}</p>
         <p>${esc(o.order_items.map(i=>i.product_name_snapshot).join(", "))}</p>
         <p class="muted">${late ? "Kedaluwarsa. Cek ketersediaan kembali." : pending ? (review ? "Konfirmasi ongkir" : o.payment_reported_at
           ? `<span class="tag attention">Cek transfer</span> Pelanggan melapor sudah membayar, ${esc(new Date(o.payment_reported_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"}))} WIB`
@@ -954,7 +954,8 @@
       state.bankLink = result.link ? result : null;
       state.bankRef = result.order_number;
       toast(action === "verify" ? "Pembayaran dicatat." : action === "confirm_fee"
-        ? "Ongkir dikunci. Minta pembeli memuat ulang tautan yang sama." : "Tagihan diperbarui.", "ok");
+        ? "Ongkir dikunci. Totalnya dikirim ke email pembeli." : "Tagihan diperbarui.", "ok");
+      await loadNoticeCount();
       await loadPage();
     } finally { state.savingBank = false; }
   }
@@ -1222,11 +1223,17 @@
     }
   }
 
+  /** An order that was placed and then reported as paid is one thing to do, not two. */
+  function openNotices(rows) {
+    const reported = new Set(rows.filter((row) => row.event_type === "payment_reported").map((row) => row.order_id));
+    return rows.filter((row) => row.event_type !== "order_placed" || !reported.has(row.order_id));
+  }
+
   async function loadNoticeCount() {
     if (!["owner", "store_admin"].includes(state.staff?.role)) return;
     try {
       const data = await api("/api/admin/notifications");
-      state.notices = data.notifications || [];
+      state.notices = openNotices(data.notifications || []);
       state.noticeCount = state.notices.length;
     } catch (_error) {
       // A badge is not worth surfacing an error for.
@@ -1266,7 +1273,7 @@
         }
         if (state.page === "sales") state.sales = await api(`/api/admin/sales?period=${state.salesPeriod}`);
         if (state.page === "notices") {
-          state.notices = (await api("/api/admin/notifications")).notifications || [];
+          state.notices = openNotices((await api("/api/admin/notifications")).notifications || []);
           state.noticeCount = state.notices.length;
         }
         state.loading = false;

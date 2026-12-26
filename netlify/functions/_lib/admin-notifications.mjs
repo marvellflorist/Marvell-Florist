@@ -2,7 +2,7 @@ import { getServiceClient } from "./supabase.mjs";
 import { sendTransactionalEmail, senders } from "./brevo.mjs";
 import { newReceiptToken, saveReceiptToken } from "./receipt-tokens.mjs";
 import { config } from "./env.mjs";
-import { placedEmail, paidEmail, unpaidAlert } from "./order-email.mjs";
+import { placedEmail, paidEmail, totalEmail, unpaidAlert } from "./order-email.mjs";
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -40,6 +40,24 @@ function nextAttempt(attempts) {
 }
 
 const UNPAID = ["order_placed", "payment_reported"];
+const ORDER = "public_order_number, status, customer_name, email, delivery_method, delivery_date, delivery_time_window, stock_exception, subtotal_idr, delivery_fee_idr, total_idr, transfer_due_at, delivery_review_until, delivery_confirmed_at, order_items(product_name_snapshot, quantity, line_total_idr)";
+
+async function customerLink(db, orderId, reference) {
+  const token = newReceiptToken();
+  await saveReceiptToken(db, orderId, token);
+  return `${new URL(config.siteOrigin).origin}/order/${encodeURIComponent(reference)}#receipt=${token}`;
+}
+
+/** The delivery fee is set, so the customer can pay now. They have half an hour. */
+export async function emailFinalTotal(orderId) {
+  const db = getServiceClient();
+  const { data: order, error } = await db.from("orders").select(ORDER).eq("id", orderId).single();
+  if (error) throw error;
+  if (order.status !== "pending_payment" || !order.email) return;
+  const mail = totalEmail(order, await customerLink(db, orderId, order.public_order_number));
+  await sendTransactionalEmail({ to: order.email, sender: senders.order, replyTo: senders.inquiry, ...mail,
+    signal: AbortSignal.timeout(8000) });
+}
 
 /** Called immediately after an order changes, and by a scheduled recovery job. */
 export async function dispatchPendingNotifications({ orderId = null, limit = 10 } = {}) {
@@ -57,8 +75,7 @@ export async function dispatchPendingNotifications({ orderId = null, limit = 10 
         .select("id, order_id, event_type").eq("id", claim.notification_id).single();
       if (noticeError) throw noticeError;
       const { data: order, error: orderError } = await db.from("orders")
-        .select("public_order_number, status, customer_name, email, delivery_method, delivery_date, delivery_time_window, stock_exception, subtotal_idr, delivery_fee_idr, total_idr, transfer_due_at, delivery_review_until, delivery_confirmed_at, order_items(product_name_snapshot, quantity, line_total_idr)")
-        .eq("id", notice.order_id).single();
+        .select(ORDER).eq("id", notice.order_id).single();
       if (orderError) throw orderError;
       // "Please pay" must never arrive after the order was paid or closed.
       const stale = UNPAID.includes(notice.event_type) && order.status !== "pending_payment";
@@ -83,9 +100,7 @@ export async function dispatchPendingNotifications({ orderId = null, limit = 10 
       }
       let mail;
       if (claim.recipient_kind === "customer") {
-        const token = newReceiptToken();
-        await saveReceiptToken(db, notice.order_id, token);
-        const link = `${new URL(config.siteOrigin).origin}/order/${encodeURIComponent(order.public_order_number)}#receipt=${token}`;
+        const link = await customerLink(db, notice.order_id, order.public_order_number);
         mail = notice.event_type === "order_placed" ? placedEmail(order, link) : paidEmail(order, link);
         mail.replyTo = senders.inquiry;
       } else if (UNPAID.includes(notice.event_type)) {

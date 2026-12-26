@@ -96,6 +96,29 @@
     return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
   }
 
+  /** "2026-12-27" as a day somebody can recognise: Sunday, 27 December 2026. */
+  function formatDay(value) {
+    const day = /^\d{4}-\d{2}-\d{2}/.exec(String(value || ""))?.[0];
+    if (!day) return String(value || "");
+    return new Intl.DateTimeFormat(t("en-GB", "id-ID"), {
+      weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC"
+    }).format(new Date(`${day}T00:00:00Z`));
+  }
+
+  /** What delivery in Batam costs, in one line. Null when the shop has not said. */
+  function deliveryNote(terms) {
+    if (Number.isSafeInteger(terms?.fee)) {
+      return terms.fee === 0 ? t("Batam only. Free.", "Khusus area Batam. Gratis.")
+        : t(`Batam only. ${formatIdr(terms.fee)}.`, `Khusus area Batam. ${formatIdr(terms.fee)}.`);
+    }
+    if (terms?.estimate) {
+      const range = `${formatIdr(terms.estimate.low)}–${formatIdr(terms.estimate.high)}`;
+      return t(`Batam only. Usually ${range}, confirmed before you pay.`,
+        `Khusus area Batam. Biasanya ${range}, dikonfirmasi sebelum Anda membayar.`);
+    }
+    return null;
+  }
+
   // -- catalogue -----------------------------------------------------------
 
   /**
@@ -121,6 +144,7 @@
           collections: Array.isArray(data.collections) ? data.collections : [],
           products: Array.isArray(data.products) ? data.products : [],
           payments: data.payments || { enabled: false },
+          delivery: data.delivery || null,
           commerceAvailable: data.commerce_available === true,
           placeholder: data.placeholder === true
         };
@@ -1621,6 +1645,8 @@
     formatIdr,
     getCatalog,
     getShopProducts,
+    formatDay,
+    deliveryNote,
     findProductBySlug,
     findProductBySku,
     validateBag,

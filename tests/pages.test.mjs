@@ -399,7 +399,7 @@ test("each cart product shows the saved plan as quiet text with an edit link", a
   for (const line of lines) {
     const details = line.querySelector(".bag-card-plan");
     assert.ok(details, "the plan belongs below this product");
-    assert.match(details.textContent, /2030-09-24 · Afternoon, 13:00-18:00/);
+    assert.match(details.textContent, /Tuesday,? 24 September 2030 · Afternoon, 13:00-18:00/);
     assert.match(details.textContent, /Delivered in Batam/);
   }
   assert.equal(document.querySelector(".bag-selections > [data-bag-plan]"), null);
@@ -885,4 +885,15 @@ test("Batam delivery gives a range in the bag and checkout, pickup removes the e
   assert.match(field("data-checkout-submit").textContent,/Continue to payment/);
   const wa = await renderPage("checkout.html",{...opts,catalog:catalogWith([product()])});
   assert.match(wa.document.querySelector("[data-checkout-blocked]").textContent,/Online payment is not available/);
+});
+
+test("a page has one masthead: nothing inside a page may be a second <header>", async () => {
+  // The masthead styles every <header> as a fixed bar, so a second one hid the
+  // order number and the payment status behind the menu.
+  const { readdir } = await import("node:fs/promises");
+  for (const name of (await readdir(new URL("../", import.meta.url))).filter((file) => file.endsWith(".html"))) {
+    const html = await readFile(new URL(`../${name}`, import.meta.url), "utf8");
+    const main = /<main[\s\S]*?<\/main>/i.exec(html)?.[0] || "";
+    assert.ok(!/<header[\s>]/i.test(main), `${name} has a <header> inside <main>`);
+  }
 });

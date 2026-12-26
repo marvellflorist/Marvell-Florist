@@ -303,6 +303,12 @@
         display: block;
         fill: #fff;
       }
+      /* Not over the Apply button of the order panel, and not on a page that
+         has its own "message us" next to "I have paid". */
+      body.product-order-popup-open .floating-whatsapp-btn,
+      body[data-own-contact] .floating-whatsapp-btn {
+        display: none;
+      }
       /* A phone has a home bar under it and a bottom sheet that comes up over
          it, so the button sits higher and smaller there. The home page had
          this and nobody else did, which is also why the newsletter card's

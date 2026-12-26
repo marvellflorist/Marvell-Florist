@@ -2702,6 +2702,12 @@ function pmText(en, id) {
   return window.MarvellShop?.t ? window.MarvellShop.t(en, id) : en;
 }
 
+function showDeliveryNote() {
+  const note = document.getElementById("product-shipping-delivery-note");
+  if (note) note.textContent = window.MarvellShop?.deliveryNote?.(deliveryTerms)
+    || pmText("Batam only. Any fee is discussed separately.", "Khusus area Batam. Biaya dibicarakan terpisah.");
+}
+
 /** Copy for what the catalogue says about a piece right now. */
 function purchaseAvailabilityCopy(product) {
   if (!product || product.availability === "unavailable") {
@@ -2732,6 +2738,8 @@ function purchaseAvailabilityCopy(product) {
  * a price shown here is never taken from the CMS when a SKU exists.
  */
 let purchaseTurn = 0;
+// Set once this piece can be bought here, so the panel quotes the real fee.
+let deliveryTerms = null;
 async function applyPurchaseMode(record, { priceEl, waBtn }) {
   // Switching between versions can ask twice in a row. Only the last answer counts.
   const turn = ++purchaseTurn;
@@ -2793,6 +2801,8 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
   const catalog = await window.MarvellShop.getCatalog();
   if (turn !== purchaseTurn) return null;
   if (catalog.payments?.enabled !== true) return showConsultation();
+  deliveryTerms = catalog.delivery;
+  showDeliveryNote();
 
   const availability = purchaseAvailabilityCopy(product);
   if (unavailableEl) unavailableEl.hidden = true;
@@ -2838,6 +2848,8 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
     // confirmed the SKU is really purchasable.
     if (availability.canBuy) bagBtn.dataset.bagAdd = retail.sku;
     else delete bagBtn.dataset.bagAdd;
+    bagBtn.dataset.bagName = product.name || "";
+    bagBtn.dataset.bagImage = product.images?.[0]?.image || "";
   }
 
   const saveBtn = document.getElementById("product-save");
@@ -3392,7 +3404,7 @@ async function initDetail() {
     if (productDateOtherLabel instanceof HTMLElement) productDateOtherLabel.textContent = t("Others", "Lainnya");
     if (productShippingLabel instanceof HTMLElement) productShippingLabel.textContent = t("Delivery or pickup", "Pengantaran atau ambil sendiri");
     if (productShippingDeliveryLabel instanceof HTMLElement) productShippingDeliveryLabel.textContent = t("Delivery", "Pengantaran");
-    if (productShippingDeliveryNote instanceof HTMLElement) productShippingDeliveryNote.textContent = t("Batam only. Any fee is discussed separately.", "Khusus area Batam. Biaya dibicarakan terpisah.");
+    showDeliveryNote();
     if (productShippingPickupLabel instanceof HTMLElement) productShippingPickupLabel.textContent = t("Pickup", "Ambil sendiri");
     if (productShippingPickupNote instanceof HTMLElement) productShippingPickupNote.textContent = t(pickupAddressShort, pickupAddressShort);
     if (productTimeLabel instanceof HTMLElement) productTimeLabel.textContent = t("Choose time", "Pilih waktu");

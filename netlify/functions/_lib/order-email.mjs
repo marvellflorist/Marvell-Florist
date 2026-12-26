@@ -51,6 +51,16 @@ function message({ subject, id, en, link, label, order, after = [] }) {
   return { subject, html, text };
 }
 
+/** To the customer, once the shop has set the delivery fee. */
+export function totalEmail(order, link) {
+  const name = clean(order.customer_name).split(" ")[0], due = order.transfer_due_at;
+  return message({
+    subject: `Total akhir ${rupiah(order.total_idr)} · ${order.public_order_number}`, order, link, label: "Bayar sekarang / Pay now",
+    id: [`Halo ${name},`, `Ongkir ke alamat Anda ${rupiah(order.delivery_fee_idr)}. Mohon selesaikan pembayaran sebelum ${wib(due, "id-ID")} agar rangkaiannya tetap kami simpan untuk Anda.`],
+    en: [`Delivery to your address is ${rupiah(order.delivery_fee_idr)}. Please pay before ${wib(due, "en-GB")} so we can keep the pieces for you.`]
+  });
+}
+
 /** To the customer, as soon as the order exists. */
 export function placedEmail(order, link) {
   const name = clean(order.customer_name).split(" ")[0];

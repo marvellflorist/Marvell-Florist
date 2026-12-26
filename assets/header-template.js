@@ -1134,6 +1134,11 @@
           -webkit-text-fill-color: currentColor !important;
         }
       }
+      /* The journals are black from edge to edge, icons included. */
+      body[data-journal-theme="mono"] .header-bar :is(.favorites-launcher, .favorites-launcher-btn, .header-account,
+        .bag-launcher-btn, .contact-quick-trigger, .menu-toggle, .search-toggle) {
+        color: #fff !important;
+      }
     `;
     document.head.appendChild(style);
   }

@@ -131,7 +131,8 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
   background: rgba(0, 0, 0, 0.84); color: #fff;
   text-decoration: none; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
 }
-.bag-empty-link { background: rgba(255, 255, 255, 0.08); }
+/* The shared ghost button is dark ink, and this one stands on a photograph. */
+.bag-page .bag-empty-link { background: rgba(255, 255, 255, 0.08) !important; color: #fff !important; }
 .bag-side-panel {
   align-self: start; width: min(100%, 320px);
   background: rgba(255, 255, 255, 0.96); border: 1px solid rgba(0, 0, 0, 0.14);
@@ -949,7 +950,7 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
     };
     const when = plan.dateUnsure
       ? t("Date to be confirmed", "Tanggal menyusul")
-      : `${plan.date}${plan.timeWindow ? ` · ${windows[plan.timeWindow] || ""}` : ""}`;
+      : `${window.MarvellShop.formatDay(plan.date)}${plan.timeWindow ? ` · ${windows[plan.timeWindow] || ""}` : ""}`;
     const whenText = plan.dateUnsure && plan.timeWindow
       ? `${when} · ${windows[plan.timeWindow] || ""}`
       : when;

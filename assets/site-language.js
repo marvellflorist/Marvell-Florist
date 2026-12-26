@@ -1558,8 +1558,8 @@
         "Jawaban singkat untuk hal-hal yang paling sering ditanyakan sebelum memesan, mengatur pengiriman, atau meminta sesuatu yang lebih personal."
       ),
       summary: t(
-        "Every Marvell order begins with a conversation. These notes are here to make the process easier to understand before you message us.",
-        "Setiap pesanan di Marvell dimulai dari percakapan. Catatan ini dibuat agar prosesnya terasa lebih jelas sebelum Anda menghubungi kami."
+        "Most Marvell orders begin with a conversation. These notes are here to make the process easier to understand before you message us.",
+        "Sebagian besar pesanan di Marvell dimulai dari percakapan. Catatan ini dibuat agar prosesnya terasa lebih jelas sebelum Anda menghubungi kami."
       ),
       summaryAria: t("FAQ summary", "Ringkasan FAQ"),
       tocAria: t("FAQ contents", "Daftar isi FAQ"),
@@ -1571,7 +1571,7 @@
               title: "Bagaimana pesanan dimulai?",
               tocTitle: "Bagaimana pesanan dimulai",
               paragraphs: [
-                "Pesanan dimulai melalui konsultasi, biasanya lewat WhatsApp. Kami akan mengonfirmasi momen, jenis rangkaian, referensi, waktu, perkiraan harga, dan detail pengiriman sebelum apa pun disiapkan."
+                "Buket dengan tombol Tambah ke Tas bisa langsung dipesan di sini: pilih tanggal, diantar atau diambil, lalu bayar sesuai petunjuk saat checkout. Rangkaian lainnya dimulai dengan pesan, biasanya lewat WhatsApp. Kami akan mengonfirmasi momen, jenis rangkaian, referensi, waktu, perkiraan harga, dan detail pengiriman sebelum apa pun disiapkan."
               ]
             },
             {
@@ -1645,7 +1645,7 @@
               title: "How do orders begin?",
               tocTitle: "How orders begin",
               paragraphs: [
-                "Orders begin through consultation, usually on WhatsApp. We confirm the occasion, arrangement type, reference, timing, approximate pricing, and delivery details before anything is prepared."
+                "Bouquets with an Add to Bag button can be ordered here: choose the date, delivery or pickup, then pay as shown at checkout. Everything else begins with a message, usually on WhatsApp. We confirm the occasion, arrangement type, reference, timing, approximate pricing, and delivery details before anything is prepared."
               ]
             },
             {
@@ -2143,7 +2143,7 @@
               title: "Pesanan dan konfirmasi",
               tocTitle: "Pesanan dan konfirmasi",
               paragraphs: [
-                "Semua pesanan dimulai dari konsultasi. Desain, waktu, ketersediaan, kisaran harga, dan detail pengiriman dibahas terlebih dahulu sebelum rangkaian disiapkan.",
+                "Rangkaian dengan tombol Tambah ke Tas dijual di situs ini sesuai harga yang tertera. Pesanan lainnya dimulai dari konsultasi: desain, waktu, ketersediaan, kisaran harga, dan detail pengiriman dibahas terlebih dahulu sebelum rangkaian disiapkan.",
                 "Pesanan hanya dianggap terkonfirmasi setelah pembayaran diterima."
               ]
             },
@@ -2222,7 +2222,7 @@
               title: "Orders and confirmation",
               tocTitle: "Orders and confirmation",
               paragraphs: [
-                "All orders begin as a consultation. Design, timing, availability, approximate pricing, and delivery details are discussed before any arrangement is prepared.",
+                "Pieces with an Add to Bag button are sold on this website at the price shown. All other orders begin as a consultation: design, timing, availability, approximate pricing, and delivery details are discussed before any arrangement is prepared.",
                 "An order is only considered confirmed once payment has been received."
               ]
             },
@@ -2302,7 +2302,7 @@
       ? `<h1>Syarat &amp; Ketentuan</h1>
       <p>Di Marvell Florist, setiap rangkaian disiapkan dengan perhatian dan ketelitian. Ketentuan berikut menjelaskan bagaimana pesanan kami tangani agar kedua belah pihak memiliki kejelasan.</p>
       <div class="divider"></div>
-      <section class="section"><h2>Pesanan &amp; Konfirmasi</h2><p>Semua pesanan dimulai dari konsultasi. Detail seperti desain, ketersediaan, dan pengiriman dibahas sebelum rangkaian disiapkan.</p><p>Pesanan hanya dianggap terkonfirmasi setelah pembayaran diterima. Kami tidak memulai produksi tanpa konfirmasi.</p></section>
+      <section class="section"><h2>Pesanan &amp; Konfirmasi</h2><p>Rangkaian dengan tombol Tambah ke Tas dijual di situs ini sesuai harga yang tertera. Pesanan lainnya dimulai dari konsultasi. Detail seperti desain, ketersediaan, dan pengiriman dibahas sebelum rangkaian disiapkan.</p><p>Pesanan hanya dianggap terkonfirmasi setelah pembayaran diterima. Kami tidak memulai produksi tanpa konfirmasi.</p></section>
       <div class="divider"></div>
       <section class="section"><h2>Pembayaran</h2><p>Pembayaran penuh diperlukan untuk mengonfirmasi pesanan.</p><p>Gunakan metode pembayaran yang disepakati bersama tim kami. Jika Anda menerima tagihan pribadi, pilih salah satu metode yang tertera dan periksa nama penerima serta totalnya sebelum membayar. Kami mulai menyiapkan pesanan setelah pembayaran diterima.</p></section>
       <div class="divider"></div>
@@ -2320,7 +2320,7 @@
       : `<h1>Terms &amp; Conditions</h1>
       <p>At Marvell Florist, every arrangement is prepared with care and attention. The following terms outline how orders are handled to ensure clarity for both sides.</p>
       <div class="divider"></div>
-      <section class="section"><h2>Orders &amp; Confirmation</h2><p>All orders begin as a consultation. Details such as design, availability, and delivery are discussed before any arrangement is prepared.</p><p>An order is only considered confirmed once payment has been received. We do not proceed with production without confirmation.</p></section>
+      <section class="section"><h2>Orders &amp; Confirmation</h2><p>Pieces with an Add to Bag button are sold on this website at the price shown. All other orders begin as a consultation. Details such as design, availability, and delivery are discussed before any arrangement is prepared.</p><p>An order is only considered confirmed once payment has been received. We do not proceed with production without confirmation.</p></section>
       <div class="divider"></div>
       <section class="section"><h2>Payment</h2><p>Full payment is required to confirm an order.</p><p>Use the payment method agreed with our team. If we send you a private invoice, choose one of the options shown there and check the recipient and total before paying. We start preparing your order once we receive payment.</p></section>
       <div class="divider"></div>
