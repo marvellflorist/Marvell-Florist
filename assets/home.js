@@ -1849,7 +1849,7 @@ const SEARCH_FAQ_ENTRIES = {
     { question: "Can I request a custom design?", answer: "Yes. We accept custom requests tailored to your needs, theme, and occasion." },
     { question: "Do you offer delivery?", answer: "We provide delivery across Batam, with fees adjusted based on destination." },
     { question: "Is same-day ordering possible?", answer: "Same-day ordering may be possible depending on availability and complexity." },
-    { question: "What payment methods are available?", answer: "We accept bank transfer, cash, and other available payment methods." },
+    { question: "What payment methods are available?", answer: "Your private invoice lists the available payment methods. Use QRIS only if it appears there. For other arrangements, please contact us on WhatsApp." },
     { question: "When is my order considered confirmed?", answer: "Orders are confirmed after design details are agreed upon and payment has been received." },
     { question: "Can an order be changed or cancelled?", answer: "Changes or cancellations may be possible before production begins." }
   ],
@@ -1861,7 +1861,7 @@ const SEARCH_FAQ_ENTRIES = {
     { question: "Apakah saya dapat memesan desain khusus?", answer: "Tentu. Kami menerima pesanan khusus sesuai kebutuhan, tema, dan momen Anda." },
     { question: "Apakah tersedia layanan pengiriman?", answer: "Kami menyediakan layanan pengiriman untuk area Batam dengan biaya menyesuaikan lokasi tujuan." },
     { question: "Apakah memungkinkan untuk pemesanan di hari yang sama?", answer: "Pemesanan di hari yang sama mungkin dilakukan tergantung ketersediaan dan tingkat kompleksitasnya." },
-    { question: "Metode pembayaran apa yang tersedia?", answer: "Kami menerima pembayaran melalui transfer bank, tunai, serta metode lain yang tersedia." },
+    { question: "Metode pembayaran apa yang tersedia?", answer: "Metode pembayaran tersedia di tagihan pribadi Anda. Gunakan QRIS hanya jika tercantum di sana. Untuk pilihan lain, hubungi kami melalui WhatsApp." },
     { question: "Kapan pesanan saya dianggap selesai dikonfirmasi?", answer: "Pesanan diproses setelah detail desain disepakati dan pembayaran diterima." },
     { question: "Apakah pesanan dapat diubah atau dibatalkan?", answer: "Perubahan atau pembatalan bisa dilakukan selama pesanan belum masuk tahap produksi." }
   ]
@@ -2478,7 +2478,7 @@ const applySiteSectionsCopy = (payload = {}) => {
     ctaTarget: String(homeHero.ctaTarget || "").trim() || "gallery-entry"
   };
   const activeFeaturedHref = String(window.__MARVELL_HOMEPAGE_FEATURED_HREF__ || "").trim();
-  const homeHeroHref = homeHeroResolved.ctaTarget === "featured-primary"
+  const homeHeroHref = homeHeroResolved.ctaTarget === "five-skies" ? "/five-skies" : homeHeroResolved.ctaTarget === "featured-primary"
     ? (activeFeaturedHref || "featured.html")
     : "gallery.html?entry=home-hero";
 
@@ -2505,8 +2505,11 @@ const applySiteSectionsCopy = (payload = {}) => {
     const heroImagePath = String(homeHeroResolved.image || "").trim();
     const fallbackHeroImage = "assets/home-current-2200.webp";
     const resolvedHeroImage = heroImagePath || fallbackHeroImage;
-    const usesCanonicalHero = /img_4371|home-current-/.test(resolvedHeroImage);
+    const usesCanonicalHero = !heroImagePath;
     if (!usesCanonicalHero) {
+      // The phone crop belongs to the film cover only.
+      if (resolvedHeroImage !== "/assets/five-skies/poster.webp")
+        homeHeroBackgroundElement.parentElement?.querySelectorAll("source").forEach((source) => source.remove());
       homeHeroBackgroundElement.removeAttribute("srcset");
       homeHeroBackgroundElement.removeAttribute("sizes");
       homeHeroBackgroundElement.src = resolvedHeroImage;
@@ -3930,7 +3933,6 @@ const reviewsSection = document.getElementById("reviews");
 const reviewsProgress = document.getElementById("reviews-progress");
 let galleryCategories = [];
 let pendingGalleryCategoryFromNav = "";
-const REVIEW_PAGE_SIZE = 3;
 const reviews = [
   {
     name: "Kendrick Yap",
@@ -4078,8 +4080,7 @@ const reviews = [
     text: "layanannya sangat bagus"
   }
 ];
-let reviewsPageIndex = 0;
-let reviewsPageCount = 0;
+let reviewsManualIndex = 0;
 let reviewsAutoShuffleTimer = 0;
 let reviewsAutoShuffleSlots = [];
 let reviewsAutoShuffleSource = [];
@@ -4819,6 +4820,7 @@ function syncReviewsAutoShuffleLayout() {
 
 function scheduleNextReviewsAutoShuffle(delayMs = 3600) {
   stopReviewsAutoShuffle();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   reviewsAutoShuffleTimer = window.setTimeout(runReviewsAutoShuffleStep, delayMs);
 }
 
@@ -4828,7 +4830,7 @@ function runReviewsAutoShuffleStep() {
   if (!(slot instanceof HTMLElement)) return;
 
   slot.classList.add("is-shuffling");
-  window.setTimeout(() => {
+  reviewsAutoShuffleTimer = window.setTimeout(() => {
     const nextEntry = reviewsAutoShuffleSource[reviewsAutoShuffleCursor % reviewsAutoShuffleSource.length];
     reviewsAutoShuffleCursor += 1;
     slot.innerHTML = buildReviewCardMarkup(nextEntry);
@@ -4908,7 +4910,7 @@ function runReviewsMobileLoopStep() {
   scrollReviewsMobileLoopTo(reviewsMobileLoopIndex, "smooth");
 
   if (reviewsMobileLoopIndex >= reviewsMobileLoopUniqueCount) {
-    window.setTimeout(() => {
+    reviewsMobileLoopTimer = window.setTimeout(() => {
       reviewsMobileLoopIndex = 0;
       updateReviewsMobileProgress();
       scrollReviewsMobileLoopTo(0, "auto");
@@ -4969,12 +4971,28 @@ function startReviewsMobileLoop() {
   scheduleNextReviewsMobileLoop(2600);
 }
 
-function updateReviewsCarouselState() {
-  if (!reviewsTrack) return;
-  reviewsTrack.style.transform = `translate3d(${-reviewsPageIndex * 100}%, 0, 0)`;
-  if (reviewsPrevButton) reviewsPrevButton.disabled = reviewsPageIndex <= 0;
-  if (reviewsNextButton) reviewsNextButton.disabled = reviewsPageIndex >= Math.max(reviewsPageCount - 1, 0);
+function stepReviews(direction) {
+  const count = reviewsAutoShuffleSource.length;
+  if (count < 2) return;
+  if (shouldUseMobileReviewsLoop()) {
+    stopReviewsMobileLoop();
+    reviewsMobileLoopIndex = (reviewsMobileLoopIndex + direction + count) % count;
+    updateReviewsMobileProgress();
+    scrollReviewsMobileLoopTo(reviewsMobileLoopIndex, "auto");
+    return;
+  }
+
+  stopReviewsAutoShuffle();
+  reviewsManualIndex = (reviewsManualIndex + direction + count) % count;
+  reviewsAutoShuffleSlots.forEach((slot, index) => {
+    slot.classList.remove("is-shuffling");
+    slot.innerHTML = buildReviewCardMarkup(reviewsAutoShuffleSource[(reviewsManualIndex + index) % count]);
+  });
+  requestReviewsAutoShuffleLayoutSync();
 }
+
+reviewsPrevButton?.addEventListener("click", () => stepReviews(-1));
+reviewsNextButton?.addEventListener("click", () => stepReviews(1));
 
 function initializeReviewsCarousel() {
   if (!reviewsTrack) return;
@@ -5003,13 +5021,18 @@ function initializeReviewsCarousel() {
     rotationSeed = 0;
   }
 
+  reviewsManualIndex = source.length ? rotationSeed % source.length : 0;
+  const canNavigate = source.length > getReviewsColumns();
+  if (reviewsPrevButton) reviewsPrevButton.disabled = !canNavigate;
+  if (reviewsNextButton) reviewsNextButton.disabled = !canNavigate;
   if (shouldUseMobileReviewsLoop()) {
     const rotatedSource = source.map((_, index) => source[(rotationSeed + index) % source.length]);
     reviewsTrack.innerHTML = `
       <div class="review-slide">
-        ${rotatedSource.concat(rotatedSource).map((entry) => {
+        ${rotatedSource.concat(rotatedSource).map((entry, index) => {
+          const cloneAttributes = index >= rotatedSource.length ? ' aria-hidden="true" inert' : "";
           return `
-            <article class="review-card">
+            <article class="review-card"${cloneAttributes}>
               ${buildReviewCardMarkup(entry)}
             </article>
           `;

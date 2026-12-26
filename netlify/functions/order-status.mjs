@@ -17,11 +17,14 @@
  * Even once both match, the response withholds the email and the full address
  * it has on file: enough to confirm an order, not enough to harvest a customer
  * record. Payment state is read from our database, which only the verified
- * webhook can write, so this can never be talked into reporting an unpaid
+ * payment process can write, so this can never be talked into reporting an unpaid
  * order as paid.
  */
 
-import { ok, fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
+import { snapInvoice } from "./_lib/snap-sandbox.mjs";
+import { config as settings } from "./_lib/env.mjs";
+import { pendingEstimate, transferDetails, qrisDetails } from "./_lib/bca.mjs";
+import { readJsonBody, ok, fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
 import { cleanOrderNumber, ValidationError } from "./_lib/validate.mjs";
 import { getServiceClient } from "./_lib/supabase.mjs";
 import { isSupabaseConfigured } from "./_lib/env.mjs";
@@ -49,7 +52,7 @@ export default async (request) => {
     }
 
     const url = new URL(request.url);
-    const body = await request.json().catch(() => ({}));
+    const body = await readJsonBody(request, 2048).catch(() => ({}));
     const requested = url.pathname.split("/").filter(Boolean).pop() || body?.order_number;
     const orderNumber = cleanOrderNumber(requested);
     const tokenHash = receiptTokenHash(body?.receipt_token);
@@ -64,13 +67,14 @@ export default async (request) => {
         status,
         payment_status,
         needs_attention,
-        customer_name,
+        fulfillment_state, bca_method, payment_provider, transfer_due_at,
+        delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at,
         delivery_method,
         delivery_date,
         delivery_time_window,
-        recipient_name,
+
         subtotal_idr,
-        delivery_fee_idr,
+        delivery_fee_idr, courier_quote_idr,
         total_idr,
         created_at,
         paid_at,
@@ -100,21 +104,32 @@ export default async (request) => {
       return fail("order_not_found", NOT_FOUND_MESSAGE, 404);
     }
 
+    if (body?.start_snap === true && request.headers.get("origin") !== settings.siteOrigin)
+      return fail("invalid_origin","Open your private invoice to continue.",403);
+    const sandbox = await snapInvoice(supabase, data, body?.start_snap === true);
     return ok({
       order: {
+        ...(sandbox ? {sandbox} : {}),
         order_number: data.public_order_number,
         status: data.status,
         payment_status: data.payment_status,
         needs_attention: data.needs_attention,
-        // First name only — enough to recognise, not enough to harvest.
-        customer_first_name: String(data.customer_name || "").split(" ")[0] || "",
+        fulfillment_state: data.fulfillment_state,
+        bank_transfer: data.payment_provider === "bca_transfer",
+        transfer_due_at: data.transfer_due_at,
+        beneficiary: transferDetails(data),
+        qris: qrisDetails(data),
+        paid_via: data.status === "paid" ? data.bca_method : null,
         delivery_method: data.delivery_method,
         delivery_date: data.delivery_date,
         delivery_time_window: data.delivery_time_window,
-        recipient_name: data.recipient_name,
+
         subtotal_idr: data.subtotal_idr,
-        delivery_fee_idr: data.delivery_fee_idr,
-        total_idr: data.total_idr,
+        delivery_estimate: pendingEstimate(data),
+        delivery_discount_idr: !pendingEstimate(data) && data.courier_quote_idr
+          ? Math.max(0,data.courier_quote_idr-data.delivery_fee_idr) : 0,
+        delivery_fee_idr: pendingEstimate(data) ? null : data.delivery_fee_idr,
+        total_idr: pendingEstimate(data) ? null : data.total_idr,
         created_at: data.created_at,
         paid_at: data.paid_at,
         items: (data.order_items || []).map((item) => ({

@@ -56,8 +56,7 @@ export function describeError(error) {
  * goes to the Netlify function log; the browser gets a generic apology.
  */
 export function serverError(logLabel, error) {
-  console.error(`[${logLabel}]`, describeError(error));
-  if (error?.stack) console.error(error.stack);
+  console.error(`[${logLabel}]`, /^[A-Z0-9_]{1,32}$/.test(error?.code || "") ? error.code : "internal");
   return json(
     {
       ok: false,

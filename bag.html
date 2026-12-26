@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Shopping Bag | Marvell Florist">
 <meta name="twitter:description" content="Review the arrangements in your Marvell Florist bag before checkout.">
-<script src="assets/site-language.js?v=20261004a"></script>
+<script src="assets/site-language.js?v=20261213a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
@@ -397,14 +397,14 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
 .bag-contact-method span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(0,0,0,.52); }
 .bag-contact-method a { width: fit-content; color: var(--ink); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .bag-payment-section { border: 0; background: transparent; padding: 4px 0; }
+.bag-payment-section[hidden] { display: none; }
+
 .bag-payment-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: center; }
 .bag-payment-logo {
   display: inline-flex; width: 100%; height: 42px; align-items: center; justify-content: center;
   background: transparent;
 }
 .bag-payment-logo img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-.bag-payment-logo--ovo img { filter: brightness(0) saturate(100%) invert(16%) sepia(53%) saturate(2036%) hue-rotate(248deg) brightness(88%) contrast(95%); }
-.bag-payment-logo--gopay img { width: 100%; max-width: 118px; max-height: none; height: auto; }
 .bag-payment-note { font-size: 11px; line-height: 1.55; color: rgba(0,0,0,.58); }
 .bag-reassurance-strip { margin-top: 4px; padding-top: 16px; border-top: 1px solid rgba(0, 0, 0, 0.12); }
 .bag-reassurance-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -609,19 +609,16 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
                 </div>
                 <p class="bag-service-note" data-cart-note></p>
                 <div class="bag-bottom-cta">
-                  <a class="bag-checkout-button" href="/checkout.html" data-cart-checkout>Continue to checkout</a>
+                  <a class="bag-checkout-button" href="https://wa.me/6281275017456" data-cart-checkout>Consult via WhatsApp</a>
                 </div>
               </section>
 
-              <section class="bag-info-box bag-payment-section" aria-label="Available payment options">
-                <p class="bag-service-label" data-bag-payment-label>Available payment options</p>
+              <section class="bag-info-box bag-payment-section" data-bag-payment-section hidden aria-labelledby="bag-payment-title">
+                <p class="bag-service-label" id="bag-payment-title" data-bag-payment-label>Payment options</p>
                 <div class="bag-payment-options" aria-label="Possible payment methods at checkout">
-                  <span class="bag-payment-logo"><img src="/assets/payment-logos/qris.png" alt="QRIS" loading="lazy" decoding="async"></span>
-                  <span class="bag-payment-logo bag-payment-logo--ovo"><img src="/assets/payment-logos/ovo.png" alt="OVO" loading="lazy" decoding="async"></span>
                   <span class="bag-payment-logo"><img src="/assets/payment-logos/bca.png" alt="BCA" loading="lazy" decoding="async"></span>
-                  <span class="bag-payment-logo bag-payment-logo--gopay"><img src="/assets/payment-logos/gopay.png" alt="GoPay" loading="lazy" decoding="async"></span>
                 </div>
-                <p class="bag-payment-note" data-bag-payment-note>Available options are confirmed in iPaymu sandbox checkout.</p>
+                <p class="bag-payment-note" data-bag-payment-note>Use QRIS only if it appears on your private invoice. Check the recipient and total before paying. If checkout is unavailable, contact us on WhatsApp.</p>
               </section>
 
               <details class="bag-help">
@@ -710,7 +707,7 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
       "Setiap rangkaian disiapkan untuk perjalanannya. Tambahkan pesan kartu personal dan kami akan menyertakannya bersama pesanan Anda."
     );
     el("[data-cart-gift-note]").textContent = t("You can review this message at checkout.", "Anda dapat meninjau pesan ini saat checkout.");
-    el("[data-cart-checkout]").textContent = t("Continue to checkout", "Lanjut ke checkout");
+    el("[data-cart-checkout]").textContent = t("Consult via WhatsApp", "Konsultasi via WhatsApp");
     el("[data-cart-summary-title]").textContent = t("Order Summary", "Ringkasan Pesanan");
     el("[data-cart-subtotal-label]").textContent = t("Subtotal", "Subtotal");
     el("[data-cart-delivery-label]").textContent = t("Delivery", "Pengantaran");
@@ -738,10 +735,10 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
     );
     el("[data-bag-call-label]").textContent = t("Call us", "Telepon kami");
     el("[data-bag-whatsapp-label]").textContent = t("Message Marvell", "Hubungi Marvell");
-    el("[data-bag-payment-label]").textContent = t("Available payment options", "Pilihan pembayaran yang tersedia");
+    el("[data-bag-payment-label]").textContent = t("Payment options", "Pilihan pembayaran");
     el("[data-bag-payment-note]").textContent = t(
-      "Available options are confirmed in iPaymu sandbox checkout.",
-      "Pilihan yang tersedia dikonfirmasi saat checkout sandbox iPaymu."
+      "Use QRIS only if it appears on your private invoice. Check the recipient and total before paying. If checkout is unavailable, contact us on WhatsApp.",
+      "Gunakan QRIS hanya jika tercantum di tagihan pribadi Anda. Periksa nama penerima dan total sebelum membayar. Hubungi kami melalui WhatsApp jika checkout belum tersedia."
     );
   }
 
@@ -834,13 +831,15 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
 
     loading.hidden = false;
     const featuredLinksPending = loadFeaturedLinks();
-    let cart = await Shop.validateBag();
+    const catalogPending = Shop.getCatalog();
+    const deliveryMethod = window.MarvellBag?.readOrderPlan?.()?.fulfilment || "pickup";
+    let cart = await Shop.validateBag({deliveryMethod});
 
     // Bring local storage in line with what the server will actually honour,
     // then re-price against the corrected bag.
     if (cart?.ok && Shop.applyCorrections(cart.corrections)) {
       const corrections = cart.corrections;
-      cart = await Shop.validateBag();
+      cart = await Shop.validateBag({deliveryMethod});
       if (cart?.ok) cart.corrections = corrections;
     }
 
@@ -862,6 +861,16 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
 
     if (!cart.lines.length) return renderEmpty();
 
+    const catalog = await catalogPending;
+    const sandboxEnabled = catalog.payments?.enabled === true;
+    const action = el("[data-cart-checkout]");
+    action.textContent = sandboxEnabled
+      ? t("Continue to sandbox checkout", "Lanjut ke checkout sandbox")
+      : t("Consult via WhatsApp", "Konsultasi via WhatsApp");
+    const pieces = cart.lines.map(({ name, sku, quantity }) => `${name} (${sku}) ×${quantity}`).join(", ");
+    const message = t(`Hello, I would like to order: ${pieces}`, `Halo, saya ingin memesan: ${pieces}`);
+    action.href = sandboxEnabled ? "/checkout.html" : `https://wa.me/6281275017456?text=${encodeURIComponent(message)}`;
+    el("[data-bag-payment-section]").hidden = !sandboxEnabled;
     setMode("filled");
 
     const notice = el("[data-cart-notice]");
@@ -875,15 +884,21 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
       notice.innerHTML = "";
     }
 
-    const orderPlanMarkup = renderOrderPlan();
+    const orderPlanMarkup = sandboxEnabled ? renderOrderPlan() : "";
     el("[data-cart-lines]").innerHTML = cart.lines.map((line) => lineMarkup(line, featuredLinks, orderPlanMarkup)).join("");
     el("[data-cart-item-count]").textContent = t(
       `${cart.lines.length} ${cart.lines.length === 1 ? "saved arrangement" : "saved arrangements"}`,
       `${cart.lines.length} rangkaian`
     );
     el("[data-cart-subtotal]").textContent = formatIdr(cart.subtotal_idr);
-    el("[data-cart-delivery]").textContent = t("Confirmed at checkout", "Dikonfirmasi saat checkout");
-    el("[data-cart-total]").textContent = formatIdr(cart.total_idr);
+    const estimate = cart.delivery_estimate;
+    const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
+    el("[data-cart-delivery-label]").textContent = estimate ? t("Est. delivery", "Estimasi ongkir") : t("Delivery", "Pengantaran");
+    el("[data-cart-delivery]").textContent = estimate ? range(0) : (sandboxEnabled
+      ? t("Confirmed at checkout", "Dikonfirmasi saat checkout")
+      : t("Confirmed in consultation", "Dikonfirmasi saat konsultasi"));
+    el("[data-cart-total-label]").textContent = estimate ? t("Est. total", "Estimasi total") : t("Total", "Total");
+    el("[data-cart-total]").textContent = estimate ? range(cart.subtotal_idr) : formatIdr(cart.total_idr);
   }
 
   /**
@@ -1050,7 +1065,7 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
 })();
 </script>
 
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
 <script src="assets/shared-contact.js?v=20260921f"></script>
 <script src="assets/purchase-mode.js?v=20260921a"></script>
 <script src="assets/favorites.js?v=20260923a"></script>

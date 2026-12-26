@@ -23,6 +23,7 @@
  * that does not open. See COMMERCE-SETUP.md for the exact console steps.
  */
 
+import { googleButton, googleClientId } from "./_lib/google-button.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
 import { config as settings, isAccountsConfigured, accountsConfigProblems } from "./_lib/env.mjs";
@@ -44,6 +45,7 @@ const base64url = (buffer) =>
 function safeNext(value) {
   const raw = String(value || "").trim();
   if (!raw.startsWith("/") || raw.startsWith("//")) return "/";
+  if (/[\\\x00-\x1f\x7f]/.test(raw)) return "/";
   return raw.slice(0, 200);
 }
 
@@ -58,7 +60,12 @@ function redirect(to, cookies = []) {
 }
 
 export default async (request) => {
-  if (request.method !== "GET") return methodNotAllowed(["GET"]);
+  const direct = request.method === "POST";
+  if (direct && (!googleClientId() || new URL(request.url).pathname !== "/api/account/google/callback" ||
+      request.headers.get("origin") !== settings.siteOrigin || new URL(request.url).origin !== settings.siteOrigin ||
+      request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded"))
+    return fail("denied", "Sign-in request rejected.", 403);
+  if (!direct && request.method !== "GET") return methodNotAllowed(["GET", "POST"]);
 
   const limit = checkRateLimit(`account-google:${clientIp(request)}`, { limit: 20, windowSeconds: 600 });
   if (!limit.allowed) return fail("rate_limited", "Please wait a few minutes.", 429);
@@ -85,6 +92,7 @@ export default async (request) => {
       }
 
       const verifier = base64url(randomBytes(32));
+      if (googleClientId()) return googleButton(verifier, next);
       const challenge = base64url(createHash("sha256").update(verifier).digest());
 
       const authorize = new URL(`${settings.supabaseUrl}/auth/v1/authorize`);
@@ -102,11 +110,14 @@ export default async (request) => {
     // ------------------------------------------------------------- callback
     const failure = url.searchParams.get("error_description") || url.searchParams.get("error");
     if (failure) {
-      console.error("[accounts] google returned an error", failure);
+      console.error("[accounts] google returned an error");
       return redirect(`${next}${next.includes("?") ? "&" : "?"}account=google-failed`, clearedCookies());
     }
 
-    const code = String(url.searchParams.get("code") || "").trim();
+    if (direct && (!Number(request.headers.get("content-length")) || Number(request.headers.get("content-length")) > 16384))
+      return fail("invalid", "Invalid sign-in request.", 400);
+    const code = direct ? new URLSearchParams(await request.text()).get("credential")
+      : String(url.searchParams.get("code") || "").trim();
     const verifier = readVerifier(request);
     if (!code || !verifier) {
       // No verifier means this redirect did not start here. Refusing it is the
@@ -114,15 +125,15 @@ export default async (request) => {
       return redirect(`${next}${next.includes("?") ? "&" : "?"}account=google-failed`, clearedCookies());
     }
 
-    const response = await fetch(`${settings.supabaseUrl}/auth/v1/token?grant_type=pkce`, {
+    const response = await fetch(`${settings.supabaseUrl}/auth/v1/token?${direct ? "grant_type=id_token" : "grant_type=pkce"}`, {
       method: "POST",
       headers: { "content-type": "application/json", apikey: settings.supabaseAnonKey },
-      body: JSON.stringify({ auth_code: code, code_verifier: verifier })
+      body: JSON.stringify(direct ? { provider: "google", id_token: code, nonce: verifier } : { auth_code: code, code_verifier: verifier })
     });
 
     const session = await response.json().catch(() => null);
     if (!response.ok || !session?.access_token || !session?.refresh_token || !session?.user) {
-      console.error("[accounts] pkce exchange failed", response.status);
+      console.error("[accounts] Google exchange failed", response.status);
       return redirect(`${next}${next.includes("?") ? "&" : "?"}account=google-failed`, clearedCookies());
     }
 

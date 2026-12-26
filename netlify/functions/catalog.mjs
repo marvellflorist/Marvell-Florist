@@ -17,7 +17,7 @@ import { ok, serverError, methodNotAllowed } from "./_lib/http.mjs";
 import { loadRetailProducts, loadRetailCollections } from "./_lib/catalog.mjs";
 import { fetchCommerce, isPlaceholderMode } from "./_lib/commerce.mjs";
 import { isSupabaseConfigured, isCommerceTestMode } from "./_lib/env.mjs";
-import { publicPaymentConfig } from "./_lib/ipaymu.mjs";
+import { publicPaymentConfig } from "./_lib/bca.mjs";
 
 const AVAILABILITY_DISPLAY_CAP = 10;
 

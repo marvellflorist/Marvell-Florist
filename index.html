@@ -3,33 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" as="image" href="assets/home-current-2200.webp" fetchpriority="high">
+<link rel="preload" as="image" href="/assets/five-skies/poster.webp" media="(min-width: 769px)" fetchpriority="high">
+<link rel="preload" as="image" href="/assets/five-skies/poster-phone.webp" media="(max-width: 768px)" fetchpriority="high">
 <script defer src="assets/marvell-icons.js?v=20260920e"></script>
-<script defer src="assets/site-language.js?v=20261004a"></script>
-<script>
-/* Netlify Identity invite, recovery and confirmation links land on the site
-   root carrying their token in the fragment — marvellflorist.com/#invite_token=…
-   — and something has to be here to receive one. With nothing listening, the
-   emailed invite cannot be accepted, no Identity user is ever created, and
-   /admin/ then has no account to sign in with.
-
-   The widget is fetched only when one of those tokens is actually in the URL,
-   so an ordinary visit to the home page loads nothing extra. */
-(function () {
-  var hash = window.location.hash || "";
-  if (!/(invite_token|recovery_token|confirmation_token|email_change_token)=/.test(hash)) return;
-  var script = document.createElement("script");
-  script.src = "https://identity.netlify.com/v1/netlify-identity-widget.js";
-  script.onload = function () {
-    if (!window.netlifyIdentity) return;
-    window.netlifyIdentity.on("login", function () {
-      window.location.href = "/admin/";
-    });
-    window.netlifyIdentity.open();
-  };
-  document.head.appendChild(script);
-})();
-</script>
+<script defer src="assets/site-language.js?v=20261213a"></script>
 <script defer src="assets/header-template.js?v=20260923a"></script>
 <script id="embedded-gallery-json" type="application/json">{
   "categories": [
@@ -1887,7 +1864,7 @@
     }
   ]
 }</script>
-<script id="embedded-site-sections-json" type="application/json">{"homeHero":{"image":"/assets/home-current-2200.webp","eyebrow":"marvell florist","heading":"For Moments That Matter","ctaLabel":"Discover the Collection","ctaTarget":"gallery-entry"},"homePortfolio":{"kicker":"OUR WORK","heading":"The Portfolio","lead":"A study of form, texture, and composition","requestNote":"Looking for something else?","requestButtonLabel":"Request a custom arrangement"},"galleryPage":{"note":"Most pieces are custom made, so availability and flower selection must be confirmed first.","byRequestHook":"Didn't find what you were looking for?","consultButtonLabel":"Start a Custom Request"}}</script>
+<script id="embedded-site-sections-json" type="application/json">{"homeHero":{"image":"/assets/five-skies/poster.webp","eyebrow":"new collection","eyebrowId":"koleksi baru","heading":"The Five Skies","headingId":"The Five Skies","ctaLabel":"Discover the Collection","ctaLabelId":"Jelajahi Koleksi","ctaTarget":"five-skies"},"homePortfolio":{"kicker":"OUR WORK","heading":"The Portfolio","lead":"A study of form, texture, and composition","requestNote":"Looking for something else?","requestButtonLabel":"Request a custom arrangement","kickerId":"KARYA KAMI","headingId":"Portofolio","leadId":"Eksplorasi bentuk, tekstur, dan komposisi","requestNoteId":"Mencari sesuatu yang lain?","requestButtonLabelId":"Pesan rangkaian khusus"},"galleryPage":{"note":"Most pieces are custom made, so availability and flower selection must be confirmed first.","byRequestHook":"Didn't find what you were looking for?","consultButtonLabel":"Start a Custom Request","noteId":"Sebagian besar rangkaian dibuat sesuai pesanan. Silakan konfirmasi ketersediaan dan pilihan bunga terlebih dahulu.","byRequestHookId":"Belum menemukan yang Anda cari?","consultButtonLabelId":"Konsultasikan pesanan Anda"}}</script>
 <title>Marvell Florist | Toko Bunga Batam</title>
 <meta name="description" content="Marvell Florist adalah toko bunga di Batam yang menghadirkan bouquet, standing flower, papan bunga, parcel, dan rangkaian bunga kustom untuk berbagai momen istimewa.">
 <link rel="canonical" href="https://marvellflorist.com/">
@@ -5093,7 +5070,6 @@ body.intro-scroll-lock {
   width: 100%;
   height: 100%;
   transition: transform 0.42s cubic-bezier(0.12, 0.85, 0.22, 1);
-  will-change: transform;
 }
 .featured-slide {
   position: relative;
@@ -5371,15 +5347,21 @@ body.intro-scroll-lock {
   width: 0;
   background: rgba(33, 25, 18, 0.72);
 }
-.featured-product-link {
-  display: block;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  text-decoration: none;
+.featured-carousel > .featured-product-link {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.featured-carousel > .featured-product-link:focus-visible {
+  outline-offset: -4px;
+}
+.featured-product-name a {
   color: inherit;
-  touch-action: auto;
-  -webkit-tap-highlight-color: transparent;
+  text-decoration: none;
+}
+.featured-product-name a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .featured-product-body {
   margin-top: 10px;
@@ -6635,32 +6617,37 @@ body.seasonal-popup-open {
   text-shadow: none;
   text-align: center;
 }
+.reviews-nav {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
 .reviews-nav-btn {
-  display: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  border: 1px solid rgba(120, 101, 78, 0.34);
-  background: rgba(244, 236, 225, 0.72) !important;
-  color: #2a2118;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  color: #000;
   font-family: "Inter Tight", sans-serif;
-  font-size: 18px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 10px 20px rgba(8, 14, 24, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  backdrop-filter: blur(14px) saturate(1.02);
-  -webkit-backdrop-filter: blur(14px) saturate(1.02);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  transition: opacity 0.2s ease;
 }
-.reviews-nav-btn:hover,
+.reviews-nav-btn:hover:not(:disabled) {
+  opacity: 0.65;
+}
 .reviews-nav-btn:focus-visible {
-  transform: translateY(-1px);
-  box-shadow: 0 13px 22px rgba(8, 14, 24, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  outline: 1px solid currentColor;
+  outline-offset: -4px;
 }
 .reviews-nav-btn[disabled] {
   opacity: 0.35;
   cursor: default;
-  transform: none;
 }
 .reviews-progress {
   display: none;
@@ -8015,9 +8002,6 @@ body.seasonal-popup-open {
     margin-top: 12px;
     transform: none;
   }
-  .reviews-nav-btn {
-    display: none;
-  }
   .reviews-viewport {
     overflow-x: auto;
     overflow-y: hidden;
@@ -8027,7 +8011,7 @@ body.seasonal-popup-open {
     scroll-padding-inline: var(--reviews-mobile-side-gutter);
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    touch-action: pan-x;
+    touch-action: auto;
   }
   .reviews-viewport::-webkit-scrollbar {
     display: none;
@@ -8039,6 +8023,7 @@ body.seasonal-popup-open {
   .review-slide {
     display: grid;
     grid-auto-flow: column;
+    grid-template-columns: none;
     grid-auto-columns: minmax(0, var(--reviews-mobile-card-width));
     gap: 14px;
     width: max-content;
@@ -9055,6 +9040,7 @@ body.seasonal-popup-open {
   }
 }
 </style>
+<link rel="stylesheet" href="/assets/five-skies.css?v=20261226e">
 </head>
 <body class="edition-i has-promo-strip desktop-header-hero-mode desktop-promo-deferred">
 <div class="mobile-safe-area-fill mobile-safe-area-fill--top" aria-hidden="true"></div>
@@ -9172,20 +9158,37 @@ body.seasonal-popup-open {
   </div>
 </aside>
 <section id="home" data-parallax>
-  <button class="hero-priority-hit" id="home-hero-click" type="button" aria-label="Explore the portfolio landing page"></button>
+  <button class="hero-priority-hit" id="home-hero-click" type="button" data-seasonal-direct-href="/five-skies" aria-label="Five Skies"></button>
   <div class="scene-3d-root">
     <div class="scene-3d-tilt">
       <div class="layer-depth-bg">
-        <img class="layer-bg" src="assets/home-current-2200.webp" width="2200" height="1467" alt="A Marvell Florist arrangement presented in a warm interior" fetchpriority="high" decoding="async">
+        <picture>
+          <source media="(max-width: 768px)" srcset="/assets/five-skies/poster-phone.webp">
+          <img class="layer-bg" src="/assets/five-skies/poster.webp" width="1600" height="670" alt="Dawn, a bouquet of yellow lilies in peach paper, from The Five Skies" fetchpriority="high" decoding="async">
+        </picture>
       </div>
       <div class="ambient-particles" aria-hidden="true"></div>
     </div>
   </div>
+  <div id="cinema" aria-label="Five Skies" hidden>
+    <video id="film" muted loop playsinline preload="metadata" aria-label="Five Skies"></video>
+  </div>
+  <div id="controls" hidden>
+    <button id="play" type="button" aria-label="Pause film">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="m9 7 8 5-8 5z"/><path class="pause" d="M9 6v12M15 6v12"/></svg>
+      </button>
+      <button id="sound" type="button" aria-label="Turn sound on" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="audible" d="M15.5 9.5a4.5 4.5 0 0 1 0 5"/><path class="silent" d="m15 9 5 6m0-6-5 6"/></svg>
+      </button>
+      <a id="youtube" target="_blank" rel="noopener noreferrer" aria-label="Watch the film on YouTube" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+      </a>
+  </div>
   <div class="section-content home-hero-content">
     <div class="home-hero-stack">
-      <p class="home-hero-subtitle" id="home-hero-subtitle">Marvell Florist</p>
-      <h1 id="home-hero-title">For Moments That Matter</h1>
-      <a class="home-hero-link" id="home-hero-link" href="gallery.html?entry=home-hero">Discover the Collection</a>
+      <p class="home-hero-subtitle" id="home-hero-subtitle">new collection</p>
+      <h1 id="home-hero-title">The Five Skies</h1>
+      <a class="home-hero-link" id="home-hero-link" href="/five-skies">Discover the Collection</a>
     </div>
   </div>
 </section>
@@ -9277,11 +9280,13 @@ body.seasonal-popup-open {
     </div>
     <div class="reviews-divider" id="reviews-progress" aria-hidden="true"></div>
     <div class="reviews-carousel" id="reviews-carousel" aria-label="Customer review carousel">
-      <button class="reviews-nav-btn" id="reviews-prev" type="button" aria-label="Previous reviews">&#8249;</button>
       <div class="reviews-viewport" id="reviews-viewport">
         <div class="reviews-track" id="reviews-track"></div>
       </div>
-      <button class="reviews-nav-btn" id="reviews-next" type="button" aria-label="Next reviews">&#8250;</button>
+      <div class="reviews-nav">
+        <button class="reviews-nav-btn" id="reviews-prev" type="button" aria-label="Previous reviews" aria-controls="reviews-track">&#8249;</button>
+        <button class="reviews-nav-btn" id="reviews-next" type="button" aria-label="Next reviews" aria-controls="reviews-track">&#8250;</button>
+      </div>
     </div>
     <p class="reviews-footer">
       <a class="reviews-cta mv-underline" href="https://g.page/r/CU8fvsdfmv6uEBM/review" target="_blank" rel="noopener noreferrer">Tulis Ulasan di Google</a>
@@ -9291,7 +9296,8 @@ body.seasonal-popup-open {
 
 <footer id="site-footer"></footer>
 
-<script defer src="assets/home.js?v=20260923a"></script>
+<script defer src="assets/home.js?v=20261226a"></script>
+<script defer src="/assets/five-skies.js?v=20261226e"></script>
 <script>
 window.addEventListener("load", () => {
   if (typeof initializeReviewsCarousel !== "function") return;
@@ -9314,11 +9320,11 @@ window.addEventListener("load", () => {
 <script defer src="assets/shared-contact.js?v=20260921f"></script>
 <script defer src="assets/shared-footer.js?v=20260923c"></script>
 <script defer src="/assets/marvell-shop.js?v=20260922b"></script>
-<script defer src="/assets/newsletter.js?v=20261007a"></script>
+<script defer src="/assets/newsletter.js?v=20261213a"></script>
 <script defer src="assets/favorites.js?v=20260923a"></script>
 <script defer src="/assets/bag.js?v=20260921c"></script>
 <script defer src="/assets/account.js?v=20260923a"></script>
 <script defer src="assets/secondary-menu.js?v=20260923a"></script>
-<script type="module" src="/seasonal/seasonal-page.js?v=20260921a"></script>
+<script type="module" src="/seasonal/seasonal-page.js?v=20261213a"></script>
 </body>
 </html>

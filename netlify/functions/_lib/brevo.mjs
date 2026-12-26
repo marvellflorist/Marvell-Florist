@@ -2,7 +2,7 @@
  * Brevo contact service.
  *
  * The API key is read here and nowhere else, and never crosses to the browser.
- * Brevo's own error bodies can echo submitted data, so they are logged and
+ * Brevo's own error bodies can echo submitted data, so they are discarded and
  * replaced with a plain apology before anything is returned.
  *
  * Consent model: an email address and a phone number are contact details, not
@@ -159,7 +159,7 @@ export async function subscribeContact({
     return { created: false };
   }
 
-  console.error("[brevo] contact sync failed", response.status, JSON.stringify(detail));
+  console.error("[brevo] contact sync failed", response.status);
 
   if (response.status === 400) {
     throw new BrevoError("invalid_contact", "We could not accept those details.");
@@ -213,7 +213,7 @@ export async function unsubscribeContact(email) {
   // who is not on the list. Not on the list is the state that was asked for.
   if (response.status === 400 || response.status === 404) return { removed: false };
 
-  console.error("[brevo] unsubscribe failed", response.status, JSON.stringify(detail));
+  console.error("[brevo] unsubscribe failed", response.status);
   if (response.status === 401 || response.status === 403) {
     throw new BrevoError("not_configured", "Newsletter is not configured correctly.");
   }
@@ -229,7 +229,7 @@ export async function unsubscribeContact(email) {
  * records consent. Sending somebody a sign-in code is not permission to market
  * to them, and a transactional send must never become a back door to a list.
  *
- * Brevo's error bodies can echo the recipient address, so they are logged and
+ * Brevo's error bodies can echo the recipient address, so they are discarded and
  * replaced before anything is returned.
  */
 export async function sendTransactionalEmail({ to, subject, html, text, sender, replyTo, signal } = {}) {
@@ -267,7 +267,7 @@ export async function sendTransactionalEmail({ to, subject, html, text, sender, 
   if (response.status === 201 || response.status === 202 || response.ok) return { sent: true };
 
   const detail = await response.json().catch(() => ({}));
-  console.error("[brevo] transactional send failed", response.status, JSON.stringify(detail));
+  console.error("[brevo] transactional send failed", response.status);
 
   if (response.status === 401 || response.status === 403) {
     throw new BrevoError("not_configured", "Email delivery is not configured correctly.");

@@ -28,3 +28,8 @@ CatchAStar_*.md
 /Parcels
 /footer-col-title*
 /TODO.md
+
+.wrangler/
+.dev.vars*
+/dist/
+/supabase/.temp/

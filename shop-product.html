@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Product | Marvell Florist">
 <meta name="twitter:description" content="An artificial floral arrangement from a Marvell Florist collection.">
-<script src="/assets/site-language.js?v=20261004a"></script>
+<script src="/assets/site-language.js?v=20261213a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
 <script src="/assets/marvell-icons.js?v=20260920e"></script>
 <script src="/assets/header-template.js?v=20260923a"></script>
@@ -177,6 +177,8 @@ header, header::before, header::after {
       </div>
 
       <div data-product-unavailable hidden></div>
+      <a class="product-fresh-btn" data-product-consult href="https://wa.me/6281275017456"
+        target="_blank" rel="noopener noreferrer" hidden>Consult via WhatsApp</a>
 
       <!-- Pathway B: a fresh-flower interpretation, by consultation only. -->
       <div class="product-fresh" data-product-fresh hidden>
@@ -365,13 +367,13 @@ header, header::before, header::after {
    * conversation. The caller uses it to decide which of the two actions the
    * page draws, because it is never both.
    */
-  function renderAvailability(product) {
+  function renderAvailability(product, checkoutEnabled) {
     const node = el("[data-product-availability]");
     const buy = el("[data-product-buy]");
     const unavailable = el("[data-product-unavailable]");
 
     if (product.availability === "in_stock") {
-      buy.hidden = false;
+      buy.hidden = !checkoutEnabled;
       node.className = product.available_quantity <= 3
         ? "product-availability is-low"
         : "product-availability";
@@ -381,7 +383,7 @@ header, header::before, header::after {
             : t(`Only ${product.available_quantity} available`, `Hanya ${product.available_quantity} tersedia`))
         : t("In stock", "Tersedia");
 
-      return true;
+      return checkoutEnabled;
     }
 
     node.className = "product-availability is-out";
@@ -559,15 +561,27 @@ header, header::before, header::after {
     }
 
     renderGallery(product);
-    const canBuyHere = renderAvailability(product);
-    renderFreshPathway(product, canBuyHere);
+    const checkoutEnabled = catalog.payments?.enabled === true;
+    const canBuyHere = renderAvailability(product, checkoutEnabled);
+    if (checkoutEnabled) {
+      renderFreshPathway(product, canBuyHere);
+    } else {
+      const consult = el("[data-product-consult]");
+      consult.textContent = t("Consult via WhatsApp", "Konsultasi via WhatsApp");
+      const message = t(
+        `Hello, I would like to ask about ${product.name} (${product.sku}).`,
+        `Halo, saya ingin menanyakan ${product.name} (${product.sku}).`
+      );
+      consult.href = `https://wa.me/6281275017456?text=${encodeURIComponent(message)}`;
+      consult.hidden = false;
+    }
     renderDetails(product);
     renderRelated(product);
   })();
 })();
 </script>
 
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
 <script src="/assets/shared-contact.js?v=20260921f"></script>
 <script src="/assets/favorites.js?v=20260923a"></script>
 <script src="/assets/accordion-motion.js?v=20260922a"></script>

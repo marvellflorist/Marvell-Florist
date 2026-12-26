@@ -414,7 +414,8 @@
           <button class="footer-col-title footer-accordion-toggle" type="button" aria-expanded="false" aria-controls="footer-panel-contact-shared">Hubungi <span class="footer-accordion-icon" aria-hidden="true">+</span></button>
           <div class="footer-accordion-panel" id="footer-panel-contact-shared">
             <div class="footer-links">
-              <a class="footer-link" href="services.html#consultation">Hubungi Kami</a>
+              <a class="footer-link" href="/contact">Hubungi Kami</a>
+              <a class="footer-link" href="/order">Lacak Pesanan</a>
               <a class="footer-link" href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp</a>
               <a class="footer-link" href="https://www.instagram.com/marvellflorist" target="_blank" rel="noopener noreferrer">Instagram</a>
               <a class="footer-link" href="https://www.facebook.com/share/184hfdi9TD/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer">Facebook</a>
@@ -438,6 +439,7 @@
           <div class="footer-accordion-panel" id="footer-panel-categories-shared">
             <div class="footer-links">
               <a class="footer-link" href="featured.html" data-featured-primary-link>Collections</a>
+              <a class="footer-link" data-seasonal-managed="true" data-seasonal-label="Five Skies Collection" href="featured.html?event=five-skies">Five Skies Collection</a>
               <a class="footer-link" data-seasonal-featured-link href="featured.html">Seasonal Editions</a>
               <a class="footer-link" data-gallery-category="parcels" href="gallery.html?category=parcels">Parcels</a>
               <a class="footer-link" data-gallery-category="bouquets" href="gallery.html?category=bouquets">Bouquets</a>

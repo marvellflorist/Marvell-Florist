@@ -290,5 +290,6 @@ export async function sendSignInCode(serviceClient, email, next = "/", { name = 
 export function safeNext(value) {
   const raw = String(value || "").trim();
   if (!raw.startsWith("/") || raw.startsWith("//")) return "/";
+  if (/[\\\x00-\x1f\x7f]/.test(raw)) return "/";
   return raw.slice(0, 200);
 }

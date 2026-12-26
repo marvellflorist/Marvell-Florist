@@ -28,7 +28,7 @@
 <meta name="image" content="https://marvellflorist.com/assets/preview.png?v=2">
 <link rel="image_src" href="https://marvellflorist.com/assets/preview.png?v=2">
 <script defer src="assets/site-loader.js?v=20260424d"></script>
-<script src="assets/site-language.js?v=20261004a"></script>
+<script src="assets/site-language.js?v=20261213a"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
 <script src="gallery-fallback-data.js"></script>
@@ -5093,6 +5093,7 @@ function renderCategoryPage(activeCategory, items) {
 }
 
 function applyGalleryPageCopy(payload = {}) {
+  window.__MARVELL_SITE_SECTIONS__ = payload;
   const noteElement = document.getElementById("gallery-portfolio-note");
   const collectionHookCopy = document.getElementById("collection-hook-copy");
   const customArrangementsLink = document.getElementById("custom-arrangements-link");
@@ -5111,6 +5112,7 @@ function applyGalleryPageCopy(payload = {}) {
   if (collectionHookCopy instanceof HTMLElement) collectionHookCopy.textContent = resolved.byRequestHook;
   if (customArrangementsLink instanceof HTMLAnchorElement) customArrangementsLink.textContent = resolved.byRequestLinkLabel;
   if (consultButton instanceof HTMLAnchorElement) consultButton.textContent = resolved.consultButtonLabel;
+  window.dispatchEvent(new CustomEvent("sitesectionsupdated"));
 }
 
 function activateProductFromHash() {
@@ -5770,11 +5772,11 @@ window.addEventListener("resize", requestPortfolioGatewayRevealUpdate);
 window.addEventListener("resize", syncFooterAccordion);
 </script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
 <script src="assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>
 <script src="/assets/account.js?v=20260923a"></script>
 
-<script type="module" src="seasonal/seasonal-page.js?v=20260921a"></script>
+<script type="module" src="seasonal/seasonal-page.js?v=20261213a"></script>
 </body>
 </html>

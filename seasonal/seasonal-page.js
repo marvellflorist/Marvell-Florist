@@ -459,9 +459,10 @@ async function loadFeaturedCatalog(forceRefresh = false) {
     const endpoints = ["/content/featured.json", "content/featured.json"];
     for (const endpoint of endpoints) {
       try {
-        const response = await fetch(endpoint, { cache: "no-store" });
+        const response = await fetch(endpoint, { cache: "no-cache" });
         if (!response.ok) continue;
         const payload = await response.json();
+        if (window.MarvellSkies && (isDedicatedFeaturedPage() || document.getElementById("home"))) return window.MarvellSkies.extend(payload);
         return payload && typeof payload === "object" ? payload : null;
       } catch (_error) {
         // Try next endpoint variant.
@@ -583,6 +584,8 @@ function resolvePrimaryFeaturedEvent(events = []) {
 
 function getHomepageFeaturedEvents(events = []) {
   if (!Array.isArray(events) || !events.length) return [];
+  const skies = events.find((event) => event?.id === "five-skies");
+  if (skies) return [{ ...skies, heroImage: skies.coverImage || skies.heroImage }];
   const secondPriorityEvent = events[1] || null;
   if (secondPriorityEvent) return [secondPriorityEvent];
   return events[0] ? [events[0]] : [];
@@ -636,6 +639,7 @@ function localizeSeasonalCollectionTitle(title = "", language = getActiveUiLangu
   const map = {
     "Ramadan & Eid Collection": "Koleksi Ramadan & Idul Fitri",
     "Valentine's Collection": "Koleksi Valentine",
+    "Five Skies Collection": "Koleksi Five Skies",
     "Graduation Collection": "Koleksi Wisuda",
     "Mother's Day Collection": "Koleksi Hari Ibu",
     "Chinese New Year Collection": "Koleksi Tahun Baru Imlek",
@@ -690,6 +694,7 @@ function syncFeaturedMenuTriggers(events = []) {
 
   triggers.forEach((trigger) => {
     if (!(trigger instanceof HTMLElement)) return;
+    if (trigger.closest('[data-shared-managed="true"]')) return;
     const rawLabel = !hasMultiple && primaryEvent
       ? String(primaryEvent.title || "").trim() || "Collections"
       : "Collections";
@@ -725,6 +730,8 @@ function renderFeaturedMenuList(events = []) {
   if (!menuLists.length) return;
   menuLists.forEach((container) => {
     if (!(container instanceof HTMLElement)) return;
+    // The shared menu also includes the full collection index and Five Skies.
+    if (container.closest('[data-shared-managed="true"]')) return;
     container.innerHTML = markup;
   });
 }
@@ -903,7 +910,9 @@ function getFeaturedPriceFilterStep(min, max) {
 function buildFeaturedPriceFilterConfig(eventConfig, items) {
   if (eventConfig?.enablePriceFilter === false) return null;
   const prices = items
-    .map((item) => parseFeaturedNumericPrice(item?.price))
+    .flatMap(item => eventConfig?.id === "five-skies"
+      ? [item.price, window.MarvellSkies.priceFor(item.price,"artificial")] : [item?.price])
+    .map(parseFeaturedNumericPrice)
     .filter((value) => Number.isFinite(value));
   const explicitMin = Number.isFinite(Number(eventConfig?.priceMin)) && Number(eventConfig.priceMin) > 0
     ? Number(eventConfig.priceMin)
@@ -1408,6 +1417,10 @@ function initializeDedicatedFeaturedFilters(scopeRoot, eventConfig, eventProduct
       if (event.key === "Escape") setFiltersOpen(false);
     });
   }
+  if (eventConfig?.id === "five-skies") return kind => {
+    records.forEach(record => { record.price = window.MarvellSkies.priceFor(record.item.price,kind); });
+    applyFilters();
+  };
 }
 
 function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, productIndex, productPrice = "") {
@@ -1421,11 +1434,12 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
     ? imagePath
     : { src: imagePath, name: productName, price: productPrice };
   const primaryImage = normalizeAssetPath(productRecord?.src || imagePath || "");
-  const detailHref = buildLocalizedPageHref("product.html", {
+  const detailHref = buildLocalizedPageHref("/product", {
     category: eventTitle || "Featured Collection",
     title: displayName,
     image: primaryImage || "",
-    price: priceLabel || ""
+    price: priceLabel || "",
+    ...(eventKey==="five-skies" && window.MarvellSkies?.draft ? {draft:"1"} : {})
   });
   const { slides: carouselMedia, hoverIndex } = buildFeaturedCardSlides(productRecord);
   const safeSlides = carouselMedia.length ? carouselMedia : [{ image: normalizeAssetPath(imagePath || ""), scrollPosition: "center center" }];
@@ -1442,13 +1456,11 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
   ` : "";
   const slidesMarkup = safeSlides.map((entry, index) => {
     if (!entry.image) {
-      return `<div class="featured-slide" data-featured-slide="${index}"><a class="featured-product-link" href="${escapeHTML(detailHref)}" aria-label="${escapeHTML(displayName)}"><div class="featured-product-placeholder" aria-hidden="true"></div></a></div>`;
+      return `<div class="featured-slide" data-featured-slide="${index}"><div class="featured-product-placeholder" aria-hidden="true"></div></div>`;
     }
     return `
       <div class="featured-slide" data-featured-slide="${index}">
-        <a class="featured-product-link" href="${escapeHTML(detailHref)}" aria-label="${escapeHTML(displayName)}">
-          <img class="featured-product-image" data-src="${escapeHTML(entry.image)}" alt="${index === 0 ? escapeHTML(displayName) : ""}" ${index === 0 ? "" : 'aria-hidden="true"'} loading="lazy" decoding="async" style="object-position:${escapeHTML(entry.scrollPosition || "center center")};">
-        </a>
+        <img class="featured-product-image" data-src="${escapeHTML(entry.image)}" alt="" loading="lazy" decoding="async" style="object-position:${escapeHTML(entry.scrollPosition || "center center")};">
       </div>
     `;
   }).join("");
@@ -1457,12 +1469,13 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
     <article class="featured-product-card" data-featured-card data-featured-index="${productIndex}" id="${escapeHTML(productAnchorId)}">
       <div class="featured-media">
         <div class="featured-carousel ${safeSlides.length <= 1 ? "is-single" : ""}" data-featured-card-carousel data-featured-card-hover-index="${hoverIndex}" ${hasSingleFullPreview ? 'data-featured-card-single-full-preview="1"' : ""}>
-          <div class="featured-viewport" data-featured-card-viewport>
+          <div class="featured-viewport" data-featured-card-viewport aria-hidden="true">
             <div class="featured-track">
               ${slidesMarkup}
             </div>
           </div>
           ${hoverPreviewMarkup}
+          <a class="featured-product-link" href="${escapeHTML(detailHref)}" aria-label="${escapeHTML(displayName)}"></a>
           <button class="featured-nav-btn featured-nav-btn--prev" type="button" aria-label="${escapeHTML(previousImageLabel)}" data-featured-card-prev>&#8249;</button>
           <button class="featured-nav-btn featured-nav-btn--next" type="button" aria-label="${escapeHTML(nextImageLabel)}" data-featured-card-next>&#8250;</button>
           <div class="featured-carousel-meta" aria-hidden="true">
@@ -1475,8 +1488,9 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
         </button>
       </div>
       <div class="featured-product-body">
-        <p class="featured-product-name">${escapeHTML(displayName)}</p>
-        ${priceLabel ? `<p class="featured-product-price">${escapeHTML(priceLabel)}</p>` : ""}
+        <p class="featured-product-name"><a href="${escapeHTML(detailHref)}">${escapeHTML(displayName)}</a></p>
+        ${priceLabel ? `<p class="featured-product-price">${escapeHTML(priceLabel)}</p>`
+          : eventKey === "five-skies" ? `<p class="featured-product-price" data-price-on-request>${getLocalizedSeasonalLabel("Price on request","Harga sesuai permintaan")}</p>` : ""}
       </div>
     </article>
   `;
@@ -1594,7 +1608,7 @@ function renderFeaturedEventSection(eventConfig, index, defaultKicker, options =
     : `<p class="featured-warning">${escapeHTML(warningText)}</p>`;
   const eventProducts = Array.isArray(eventConfig?.products) ? eventConfig.products : [];
   const validImages = eventProducts.filter((item) => String(item?.src || "").trim().length > 0);
-  const homepageLimit = isDedicatedFeaturedPage() ? null : 4;
+  const homepageLimit = isDedicatedFeaturedPage() || eventConfig?.id === "five-skies" ? Math.max(4, validImages.length) : 4;
   if (!validImages.length) return "";
 
   const showHeader = forceHeader || index > 0;
@@ -1726,10 +1740,8 @@ function initializeFeaturedCardCarousels(scope = document) {
       }
     };
     const syncTrackPosition = (behavior = "smooth") => {
-      const viewportWidth = viewport.clientWidth || viewport.getBoundingClientRect().width || 0;
-      const offset = Math.max(0, viewportWidth * currentIndex);
       track.style.transition = behavior === "auto" ? "none" : "transform 0.42s cubic-bezier(0.12, 0.85, 0.22, 1)";
-      track.style.transform = `translate3d(-${offset}px, 0, 0)`;
+      track.style.transform = `translate3d(${-100 * currentIndex}%, 0, 0)`;
     };
     const clearHoverPreview = ({ instant = false } = {}) => {
       hoverPreviewActive = false;
@@ -1741,7 +1753,8 @@ function initializeFeaturedCardCarousels(scope = document) {
         card.classList.toggle("is-carousel-engaged", activeIndex > 0);
       }
       carousel.classList.toggle("is-carousel-engaged", activeIndex > 0);
-      if (counter instanceof HTMLElement) counter.textContent = `${activeIndex + 1} / ${slideCount}`;
+      const countLabel = `${activeIndex + 1} / ${slideCount}`;
+      if (counter instanceof HTMLElement && counter.textContent !== countLabel) counter.textContent = countLabel;
       if (progressFill instanceof HTMLElement) progressFill.style.width = `${((activeIndex + 1) / slideCount) * 100}%`;
       if (prev instanceof HTMLButtonElement) prev.disabled = activeIndex <= 0;
       if (next instanceof HTMLButtonElement) next.disabled = activeIndex >= slideCount - 1;
@@ -1873,13 +1886,6 @@ function initializeFeaturedCardCarousels(scope = document) {
       });
     }
 
-    if (carousel.dataset.featuredResizeBound !== "1") {
-      carousel.dataset.featuredResizeBound = "1";
-      window.addEventListener("resize", () => {
-        syncTrackPosition("auto");
-      });
-    }
-
     syncTrackPosition("auto");
     updateUi();
   });
@@ -2000,15 +2006,28 @@ async function renderSeasonalPromotionStrip() {
   const activeEvents = resolveActiveCatalogEvents(featuredCatalog, new Date());
   const renderableEvents = getRenderableCatalogEvents(activeEvents);
   renderFeaturedMenuList(renderableEvents);
-  if (!renderableEvents.length) {
-    setSeasonalAvailabilityState(false);
-    markSeasonalManagedContent(false);
-    setStripVisible(false);
-    return;
+  let hero = window.__MARVELL_SITE_SECTIONS__?.homeHero;
+  if (!hero) {
+    try {
+      const response = await fetch("/content/site-sections.json");
+      if (response.ok) hero = (await response.json()).homeHero;
+    } catch { /* Fall back to the seasonal list. */ }
+  }
+  const promoteSkies = hero?.ctaTarget === "five-skies";
+  const skiesEntry = () => ({
+    id:"five-skies",
+    href:buildLocalizedPageHref("/five-skies"),
+    copy:(getActiveUiLanguage()==="id" ? [hero.headingId || hero.heading, hero.ctaLabelId || hero.ctaLabel]
+      : [hero.heading, hero.ctaLabel]).filter(Boolean).join(" · ") || "Five Skies"
+  });
+  const promoEntries = promoteSkies ? [skiesEntry()] : buildPromoStripEntries(renderableEvents);
+  if (promoteSkies) {
+    window.addEventListener("marvell-language-change",()=>{
+      Object.assign(promoEntries[0],skiesEntry());
+      document.querySelectorAll(".collection-promo-link").forEach(link=>applyPromoStripEntry(link,promoEntries[0]));
+    });
   }
   setSeasonalAvailabilityState(true);
-
-  const promoEntries = buildPromoStripEntries(renderableEvents);
   if (!promoEntries.length) {
     setSeasonalAvailabilityState(false);
     markSeasonalManagedContent(false);
@@ -2198,6 +2217,7 @@ async function renderSeasonalPage() {
   };
   const resolveHomeHeroHref = (targetMode, eventConfig = null) => {
     const activeFeaturedHref = String(window.__MARVELL_HOMEPAGE_FEATURED_HREF__ || "").trim();
+    if (targetMode === "five-skies") return buildLocalizedPageHref("/five-skies");
     if (targetMode === "featured-primary") {
       if (activeFeaturedHref) return activeFeaturedHref;
       if (eventConfig) return buildLocalizedFeaturedHref(String(eventConfig?.id || "").trim());
@@ -2506,6 +2526,10 @@ async function renderSeasonalPage() {
   const rawCollectionTitle = String(primaryEvent.title || "").trim() || "Collections";
   const localizedCollectionTitle = localizeSeasonalCollectionTitle(rawCollectionTitle);
   syncFeaturedCollectionSwitcher(renderableEvents, primaryEvent);
+  if (isDedicatedFeaturedPage()) window.addEventListener("marvell-language-change", () => {
+    syncFeaturedCollectionSwitcher(renderableEvents,primaryEvent);
+    if (featuredLead) featuredLead.textContent=getLocalizedEventField(primaryEvent,"lead",buildCuratedLead());
+  });
   if (featuredTitle instanceof HTMLElement) {
     featuredTitle.textContent = localizedCollectionTitle;
     featuredTitle.dataset.seasonalLabel = rawCollectionTitle;
@@ -2535,6 +2559,9 @@ async function renderSeasonalPage() {
     if (featuredHeroImage.getAttribute("src")) applySeasonalFeaturedHeroPosition(featuredHeroImage, primaryEvent);
   }
 
+  if (primaryEvent.id==="five-skies" && isDedicatedFeaturedPage()) {
+    window.MarvellSkies.mountFilm(primaryEvent);
+  }
   const requestedEventId = getRequestedFeaturedEventId();
   const shouldShowFeaturedSection = isDedicatedFeaturedPage()
     || Boolean(requestedEventId)
@@ -2588,7 +2615,11 @@ async function renderSeasonalPage() {
   window.featuredHashNavigate = () => scheduleFeaturedHashNavigation(target);
   scheduleFeaturedHashNavigation(target);
   initializeFeaturedFadeIn(target);
-  if (isDedicatedFeaturedPage()) initializeDedicatedFeaturedFilters(target, primaryEvent, renderedProducts);
+  if (isDedicatedFeaturedPage()) {
+    const updatePrices = initializeDedicatedFeaturedFilters(target, primaryEvent, renderedProducts);
+    if (primaryEvent.id==="five-skies") window.MarvellSkies.bindCollection(primaryEvent,target,updatePrices);
+  }
+  else if (primaryEvent.id==="five-skies") window.MarvellSkies?.bindHome?.(primaryEvent,target);
   initializeFeaturedCardCarousels(target);
   if (target.dataset.featuredHeroJumpBound !== "1") {
     target.dataset.featuredHeroJumpBound = "1";

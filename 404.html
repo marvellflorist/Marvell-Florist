@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Page Not Found | Marvell Florist</title>
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#ffffff">
+<script src="/assets/site-language.js?v=20261213a"></script>
+<script src="/assets/marvell-shop.js?v=20260922b"></script>
+<script src="/assets/marvell-icons.js?v=20260920e"></script>
+<script src="/assets/header-template.js?v=20260923a"></script>
+<link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/logo.webp?v=4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/shop-pages.css?v=20260920f">
+<link rel="stylesheet" href="/assets/type.css?v=20260920f">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Inter Tight", sans-serif; color: #2f2923; background: #fff; -webkit-font-smoothing: antialiased; }
+img { max-width: 100%; }
+:root { --header-height: 72px; }
+body > header { position: fixed; top: 0; left: 0; width: 100%; z-index: 80; height: var(--header-height); padding: 0 18px; display: flex; align-items: center; pointer-events: none; }
+body > header::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--header-height); background: #fff; z-index: 1; }
+body > header, body > header::before { border: 0 !important; box-shadow: none !important; }
+.header-bar { position: relative; width: 100%; height: var(--header-height); display: flex; align-items: center; gap: 14px; z-index: 2; pointer-events: auto; }
+.lost { min-height: 68vh; padding: calc(var(--header-height) + 48px) 20px 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.lost p { max-width: 34ch; margin: 14px 0 28px; line-height: 1.6; }
+.lost-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+</style>
+</head>
+<body class="shop-page">
+<header>
+  <div class="header-bar">
+    <a class="header-contact" href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">Contact Us</a>
+    <a class="header-logo" href="/" aria-label="Marvell Florist home">
+      <span class="header-logo-text">MARVELL FLORIST</span>
+    </a>
+    <a class="search-toggle" href="/gallery?entry=home-hero" aria-label="Browse arrangements">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <span class="search-label">Search</span>
+    </a>
+    <button class="menu-toggle" id="menu-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-panel">
+      <span class="menu-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path></svg>
+      </span>
+      <span class="menu-label">Menu</span>
+    </button>
+  </div>
+</header>
+<main class="lost">
+  <h1 class="shop-title" data-lost-title>This page has moved or closed</h1>
+  <p data-lost-text>The address may be old, or typed slightly differently.</p>
+  <div class="lost-links">
+    <a class="shop-btn" href="/five-skies" data-lost-collection>The Five Skies</a>
+    <a class="shop-btn is-ghost" href="/gallery" data-lost-gallery>All arrangements</a>
+  </div>
+</main>
+<script>
+(() => {
+  const set = (name, en, id) => {
+    const language = window.MarvellLanguage?.getLanguage?.() || "en";
+    document.querySelector(name).textContent = language === "id" ? id : en;
+  };
+  const draw = () => {
+    set("[data-lost-title]", "This page has moved or closed", "Halaman ini sudah pindah atau ditutup");
+    set("[data-lost-text]", "The address may be old, or typed slightly differently.", "Alamatnya mungkin sudah lama, atau ada yang salah ketik.");
+    set("[data-lost-gallery]", "All arrangements", "Semua rangkaian");
+  };
+  draw();
+  window.addEventListener("marvell-language-change", draw);
+})();
+</script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
+<script src="/assets/shared-contact.js?v=20260921f"></script>
+<script src="/assets/favorites.js?v=20260923a"></script>
+<script src="/assets/bag.js?v=20260921c"></script>
+<script src="/assets/account.js?v=20260923a"></script>
+<script src="/assets/secondary-menu.js?v=20260923a"></script>
+<script src="/assets/shared-footer.js?v=20260923c"></script>
+</body>
+</html>

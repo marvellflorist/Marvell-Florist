@@ -407,8 +407,7 @@
         </div>
       </div>
       <div class="mv-panel-foot">
-        <a class="mv-cta mv-cta--apply" href="/checkout.html">${escapeHtml(t("Checkout", "Checkout"))}</a>
-        <a class="bag-panel-link" href="${escapeHtml(BAG_PAGE)}">${escapeHtml(t("View bag", "Lihat tas"))}</a>
+        <a class="mv-cta mv-cta--apply" href="${escapeHtml(BAG_PAGE)}">${escapeHtml(t("View bag", "Lihat tas"))}</a>
       </div>
     `;
   }

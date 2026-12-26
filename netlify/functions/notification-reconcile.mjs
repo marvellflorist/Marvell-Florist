@@ -15,7 +15,7 @@ export default async () => {
   } catch (error) {
     console.error("[notification-reconcile] escalation", error?.code || "error");
   }
-  await dispatchPendingNotifications({ limit: 25 });
+  await dispatchPendingNotifications({ limit: 5 });
 };
 
 export const config = { schedule: "*/5 * * * *" };

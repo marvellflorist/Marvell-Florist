@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Checkout | Marvell Florist">
 <meta name="twitter:description" content="Complete your Marvell Florist order.">
-<script src="assets/site-language.js?v=20261004a"></script>
+<script src="assets/site-language.js?v=20261213a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
@@ -259,7 +259,7 @@ header, header::before, header::after {
         <span data-summary-total-label>Total</span>
         <span data-summary-total>—</span>
       </div>
-      <button class="shop-btn is-full" type="submit" data-checkout-submit>Pay Now</button>
+      <button class="shop-btn is-full" type="submit" data-checkout-submit>Get BCA payment options</button>
       <p class="shop-lede" style="font-size:12px;line-height:1.65;" data-payment-note></p>
     </aside>
   </form>
@@ -271,7 +271,7 @@ header, header::before, header::after {
   const Bag = window.MarvellBag;
   const { escapeHtml, formatIdr, safeImage, t } = Shop;
 
-  const CUSTOM_REQUEST_PHONE = "628116667457";
+  const CUSTOM_REQUEST_PHONE = "6281275017456";
 
   const el = (selector) => document.querySelector(selector);
   const loading = el("[data-checkout-loading]");
@@ -279,6 +279,7 @@ header, header::before, header::after {
   const blocked = el("[data-checkout-blocked]");
 
   let cart = null;
+  const requestId = crypto.randomUUID();
   let payments = { enabled: false };
   let submitting = false;
 
@@ -364,7 +365,7 @@ header, header::before, header::after {
     setText("[data-summary-subtotal-label]", t("Subtotal", "Subtotal"));
     setText("[data-summary-delivery-label]", t("Delivery", "Pengantaran"));
     setText("[data-summary-total-label]", t("Total", "Total"));
-    setText("[data-checkout-submit]", t("Pay Now", "Bayar Sekarang"));
+    setText("[data-checkout-submit]", t("Get BCA payment options", "Lihat pilihan pembayaran BCA"));
     document.querySelectorAll("[data-optional-3],[data-optional-4],[data-optional-5]")
       .forEach((node) => { node.textContent = t("optional", "opsional"); });
   }
@@ -375,6 +376,12 @@ header, header::before, header::after {
     blocked.hidden = false;
     blocked.className = className;
     blocked.innerHTML = html;
+  }
+
+  function submitLabel() {
+    if (payments.provider === "snap_sandbox") return t("Create test invoice","Buat tagihan uji coba");
+    return cart?.delivery_estimate ? t("Request delivery quote","Minta konfirmasi ongkir")
+      : t("Get BCA payment options", "Lihat pilihan pembayaran BCA");
   }
 
   function renderSummary() {
@@ -395,10 +402,23 @@ header, header::before, header::after {
     }).join("");
 
     setText("[data-summary-subtotal]", formatIdr(cart.subtotal_idr));
-    setText("[data-summary-delivery]", cart.delivery_fee_idr > 0
-      ? formatIdr(cart.delivery_fee_idr)
-      : t("Confirmed after checkout", "Dikonfirmasi setelah checkout"));
-    setText("[data-summary-total]", formatIdr(cart.total_idr));
+    const estimate = cart.delivery_estimate;
+    const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
+    setText("[data-summary-delivery-label]", estimate ? t("Est. delivery", "Estimasi ongkir") : t("Delivery","Pengantaran"));
+    setText("[data-summary-total-label]", estimate ? t("Est. total","Estimasi total") : t("Total","Total"));
+    setText("[data-summary-delivery]", estimate ? range(0) : formatIdr(cart.delivery_fee_idr || 0));
+    setText("[data-summary-total]", estimate ? range(cart.subtotal_idr) : formatIdr(cart.total_idr));
+    setText("[data-checkout-submit]", submitLabel());
+    if (payments.provider === "snap_sandbox") {
+      setText("[data-payment-note]", t("Midtrans sandbox. Use fictional details only. No funds will move.",
+        "Simulasi Midtrans. Gunakan data fiktif saja. Tidak ada uang yang ditransfer."));
+      return;
+    }
+    setText("[data-payment-note]", estimate ? t(
+      "Batam delivery is estimated. Send your address for a final quote. We’ll ask before exceeding the range. Wait for the invoice before paying.",
+      "Ongkir Batam masih berupa estimasi. Kirim alamat untuk konfirmasi biaya. Kami akan meminta persetujuan jika ongkir melebihi estimasi. Tunggu tagihan sebelum membayar."
+    ) : t("Review your total. Choose one payment method on your invoice.",
+      "Periksa total. Pilih satu metode pembayaran di tagihan Anda."));
   }
 
   function showNotice(message, isError = true, corrections = []) {
@@ -494,7 +514,7 @@ header, header::before, header::after {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || el("[data-checkout-submit]").disabled) return;
 
     clearFieldErrors();
     const values = readForm();
@@ -510,6 +530,7 @@ header, header::before, header::after {
     try {
       const result = await Shop.postJson("/api/checkout", {
         ...values,
+        request_id: requestId, quote: cart.quote,
         analytics_session_id: window.MarvellConsent?.sessionId?.() || "",
         items: Bag.read()
       });
@@ -544,23 +565,23 @@ header, header::before, header::after {
         ));
         submitting = false;
         submit.disabled = false;
-        submit.textContent = t("Pay Now", "Bayar Sekarang");
+        submit.textContent = submitLabel();
         return;
       }
 
-      // Nothing is paid yet. iPaymu collects payment on its hosted sandbox page;
-      // our order only becomes paid when the signed webhook arrives.
-      window.MarvellAnalytics?.track?.("payment_started");
+      // The invoice remains unpaid until the owner verifies the bank credit.
+      if (!result.delivery_estimate) window.MarvellAnalytics?.track?.("payment_started");
 
       // The reference is public; the random receipt token authorizes this
-      // browser to view the receipt after returning from iPaymu.
+      // browser to view the receipt on the private invoice page.
       try {
         window.sessionStorage.setItem(`marvell-receipt:${result.order_number}`, result.receipt_token);
       } catch (_error) {
         // An email receipt or a fresh link request can restore access.
       }
       try { window.sessionStorage.removeItem("marvell-cart-gift-message"); } catch (_error) {}
-      window.location.assign(result.payment.payment_url);
+      Bag.clear();
+      window.location.assign("/order/" + encodeURIComponent(result.order_number) + "#receipt=" + encodeURIComponent(result.receipt_token));
     } catch (_error) {
       showNotice(t(
         "We could not reach the payment service. Please check your connection and try again.",
@@ -568,7 +589,11 @@ header, header::before, header::after {
       ));
       submitting = false;
       submit.disabled = false;
-      submit.textContent = t("Pay Now", "Bayar Sekarang");
+      submit.textContent = submitLabel();
+    } finally {
+      submitting = false;
+      submit.disabled = false;
+      submit.textContent = submitLabel();
     }
   }
 
@@ -656,7 +681,12 @@ header, header::before, header::after {
         const field = el("[data-delivery-address-field]");
         field.hidden = !isDelivery;
         form.querySelector('[name="delivery_address"]').required = isDelivery;
-        await refresh();
+        const choices = [...form.querySelectorAll('[name="delivery_method"]')];
+        const button = el("[data-checkout-submit]");
+        choices.forEach(choice => choice.disabled = true);
+        button.disabled = true;
+        try { await refresh(); }
+        finally { choices.forEach(choice => choice.disabled = false); button.disabled = false; }
       });
     });
   }
@@ -691,22 +721,20 @@ header, header::before, header::after {
     }
     payments = catalog.payments || { enabled: false };
 
-    const ready = await refresh();
-    loading.hidden = true;
-
-    if (!ready) return;
-
-    // Keys not installed yet: show the honest state rather than a dead button.
-    if (!payments.enabled) {
+    if (payments.enabled !== true) {
+      loading.hidden = true;
       let savedGiftMessage = "";
       try { savedGiftMessage = window.sessionStorage.getItem("marvell-cart-gift-message") || ""; } catch (_error) {}
-      const waHref = `https://wa.me/${CUSTOM_REQUEST_PHONE}?text=${encodeURIComponent(
-        `Hello, I would like to order: ${cart.lines.map((line) => `${line.name} (${line.sku}) x${line.quantity}`).join(", ")}${savedGiftMessage ? `\nCard message: ${savedGiftMessage}` : ""}`
-      )}`;
+      const pieces = Bag.read().map(({ name, sku, quantity }) => `${name || sku} (${sku}) x${quantity}`).join(", ");
+      const message = pieces
+        ? t(`Hello, I would like to order: ${pieces}`, `Halo, saya ingin memesan: ${pieces}`) +
+          (savedGiftMessage ? t(`\nCard message: ${savedGiftMessage}`, `\nPesan kartu: ${savedGiftMessage}`) : "")
+        : t("Hello, I would like to consult about an arrangement.", "Halo, saya ingin berkonsultasi tentang rangkaian bunga.");
+      const waHref = `https://wa.me/${CUSTOM_REQUEST_PHONE}?text=${encodeURIComponent(message)}`;
       showBlocked("shop-notice", `
         <span>${escapeHtml(t(
-          "Online payment is not live yet. Your bag is saved — send it to us on WhatsApp and we will complete the order with you personally.",
-          "Pembayaran online belum aktif. Tas Anda tersimpan — kirimkan kepada kami lewat WhatsApp dan kami akan menyelesaikan pesanan bersama Anda."
+          "Online payment is not available. Contact us on WhatsApp to discuss your order.",
+          "Pembayaran online belum tersedia. Hubungi kami melalui WhatsApp untuk membahas pesanan Anda."
         ))}</span>
         <a class="shop-btn" style="margin-top:8px;justify-self:start;" href="${escapeHtml(waHref)}"
           target="_blank" rel="noopener noreferrer">${escapeHtml(t("Send on WhatsApp", "Kirim lewat WhatsApp"))}</a>
@@ -714,16 +742,19 @@ header, header::before, header::after {
       return;
     }
 
+    const ready = await refresh();
+    loading.hidden = true;
+    if (!ready) return;
+
     form.hidden = false;
     try {
       const giftMessage = window.sessionStorage.getItem("marvell-cart-gift-message") || "";
       const cardMessageField = form.querySelector('[name="card_message"]');
       if (cardMessageField instanceof HTMLTextAreaElement && !cardMessageField.value) cardMessageField.value = giftMessage;
     } catch (_error) {}
-    setText("[data-payment-note]", t(
-      "Sandbox payment is handled securely on iPaymu's hosted checkout. Marvell never sees or stores your card details.",
-      "Pembayaran sandbox ditangani dengan aman di halaman iPaymu. Marvell tidak pernah melihat atau menyimpan detail kartu Anda."
-    ));
+    const delivery = form.querySelector('[name="delivery_method"]:checked')?.value === "delivery";
+    el("[data-delivery-address-field]").hidden = !delivery;
+    form.querySelector('[name="delivery_address"]').required = delivery;
 
     bindDeliveryToggle();
     form.addEventListener("submit", handleSubmit);
@@ -731,7 +762,7 @@ header, header::before, header::after {
 })();
 </script>
 
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
 <script src="assets/shared-contact.js?v=20260921f"></script>
 <script src="assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>

@@ -27,8 +27,9 @@
   <meta name="twitter:image:src" content="https://marvellflorist.com/assets/preview.png?v=2">
   <meta name="image" content="https://marvellflorist.com/assets/preview.png?v=2">
   <link rel="image_src" href="https://marvellflorist.com/assets/preview.png?v=2">
+<link rel="stylesheet" href="/assets/five-skies.css?v=20261226e">
 <script defer src="assets/site-loader.js?v=20260424d"></script>
-<script src="assets/site-language.js?v=20261004a"></script>
+<script src="assets/site-language.js?v=20261213a"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
   <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32">
@@ -2240,20 +2241,21 @@ body.product-date-panel-open .product-date-panel {
 <script src="assets/secondary-menu.js?v=20260923a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
 <script src="/assets/purchase-mode.js?v=20260920a"></script>
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
 <script src="assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>
 <script src="/assets/account.js?v=20260923a"></script>
 
+<script src="/assets/five-skies.js?v=20261226e"></script>
 <script src="assets/consultation-config.js?v=20260501a"></script>
-<script type="module" src="/seasonal/seasonal-page.js?v=20260921a"></script>
+<script type="module" src="/seasonal/seasonal-page.js?v=20261213a"></script>
 <script>
 const FAQ_BY_GROUP_EN = {
   bouquets: [
     { title: "Pricing", content: "Bouquets typically begin from around Rp120.000 for artificial arrangements and approximately Rp170.000 for fresh flower bouquets. The final price may vary depending on the flower selection, arrangement size, and the style requested.\n\nFinal pricing will be confirmed during consultation." },
     { title: "Customization", content: "Each bouquet is arranged individually for the order. Color palettes, wrapping styles, and flower varieties may be adjusted depending on the occasion and flower availability. If a particular flower is not available, a similar variety may be used while maintaining the overall character of the arrangement." },
     { title: "Delivery & Preparation", content: "Delivery is available across Batam. Same-day delivery may be possible depending on the preparation time required. Most bouquets can be prepared within approximately 30 minutes, though more detailed arrangements may require additional time." },
-    { title: "Ordering Process", content: "Orders are arranged through WhatsApp consultation. After confirming the design and details of the arrangement, payment can be completed via transfer. The bouquet will then be prepared and scheduled for delivery." }
+    { title: "Ordering Process", content: "Confirm your bouquet and delivery details with us on WhatsApp. If we send you a private invoice, use one of the payment methods shown there. We prepare your bouquet once we receive payment." }
   ],
   artificialArrangement: [
     { title: "Pricing", content: "Artificial flower arrangements typically begin from around Rp200.000, depending on the container, arrangement size, and materials used.\nFinal pricing will be confirmed during consultation." },
@@ -2327,7 +2329,7 @@ const FAQ_BY_GROUP_ID = {
     { title: "Harga", content: "Buket umumnya dimulai dari sekitar Rp120.000 untuk rangkaian artifisial dan sekitar Rp170.000 untuk buket bunga segar. Harga akhir dapat berubah tergantung pilihan bunga, ukuran rangkaian, dan gaya yang diminta.\n\nHarga final akan dikonfirmasi saat konsultasi." },
     { title: "Kustomisasi", content: "Setiap buket dirangkai khusus untuk tiap pesanan. Palet warna, gaya wrapping, dan jenis bunga dapat disesuaikan tergantung momen dan ketersediaan bunga. Jika bunga tertentu tidak tersedia, kami dapat menggunakan alternatif serupa sambil tetap menjaga karakter keseluruhan rangkaian." },
     { title: "Pengiriman & Persiapan", content: "Pengiriman tersedia di seluruh Batam. Pengiriman di hari yang sama mungkin bisa dilakukan tergantung waktu persiapan yang dibutuhkan. Sebagian besar buket dapat disiapkan dalam sekitar 30 menit, meski rangkaian yang lebih detail mungkin memerlukan waktu tambahan." },
-    { title: "Proses Pemesanan", content: "Pesanan diproses melalui konsultasi WhatsApp. Setelah desain dan detail rangkaian dikonfirmasi, pembayaran dapat dilakukan via transfer. Buket kemudian akan disiapkan dan dijadwalkan untuk dikirim." }
+    { title: "Proses Pemesanan", content: "Konfirmasikan desain buket dan detail pengiriman melalui WhatsApp. Jika Anda menerima tagihan pribadi, gunakan salah satu metode pembayaran yang tertera. Kami menyiapkan buket setelah pembayaran diterima." }
   ],
   artificialArrangement: [
     { title: "Harga", content: "Rangkaian bunga artifisial umumnya dimulai dari sekitar Rp200.000, tergantung wadah, ukuran rangkaian, dan material yang digunakan.\nHarga final akan dikonfirmasi saat konsultasi." },
@@ -2612,10 +2614,11 @@ async function loadFeaturedItems() {
       }
       return null;
     };
-    const payload = await fetchFirstAvailableJson([
+    const rawCatalog = await fetchFirstAvailableJson([
       "/content/featured.json",
       "content/featured.json"
     ]);
+    const payload = await window.MarvellSkies.extend(rawCatalog);
     const events = Array.isArray(payload?.events) ? payload.events : [];
     const flattened = [];
     events.forEach((event) => {
@@ -2630,6 +2633,7 @@ async function loadFeaturedItems() {
         if (!image || !title) return;
         flattened.push({
           eventId: String(event?.id || "").trim(),
+          titleId: String(product?.nameId || "").trim(),
           category: eventTitle || "Seasonal Collection",
           title,
           image,
@@ -2774,16 +2778,18 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
   const product = await window.MarvellShop?.findProductBySku?.(retail.sku);
   if (!product) return showConsultation();
 
-  const availability = purchaseAvailabilityCopy(product);
-
-  if (unavailableEl) unavailableEl.hidden = true;
-  if (waBtn instanceof HTMLElement) waBtn.hidden = true;
-  purchaseEl.hidden = false;
-
   if (priceEl instanceof HTMLElement && product.price_idr != null) {
     priceEl.textContent = formatRupiah(product.price_idr);
     priceEl.hidden = false;
   }
+
+  const catalog = await window.MarvellShop.getCatalog();
+  if (catalog.payments?.enabled !== true) return showConsultation();
+
+  const availability = purchaseAvailabilityCopy(product);
+  if (unavailableEl) unavailableEl.hidden = true;
+  if (waBtn instanceof HTMLElement) waBtn.hidden = true;
+  purchaseEl.hidden = false;
 
   if (availabilityEl) {
     availabilityEl.textContent = availability.text;
@@ -3109,6 +3115,8 @@ async function initDetail() {
     ? baseTitle
     : (hasExplicitTitle ? baseTitle : withDisplayNumber(baseTitle, productNumber || 1));
   const isFlowerBoardProduct = normalizeCategoryKey(category) === "flower boards";
+  const skies = matchedFeaturedItem?.eventId === "five-skies" ? window.MarvellSkies : null;
+  const skyPrice = () => formatRupiah(skies.priceFor(matchedFeaturedItem.price,skies.choice()));
   const mediaCollection = buildProductMediaCollection(matchedGalleryItem || matchedFeaturedItem, image);
   const desktopMedia = document.getElementById("product-media-desktop");
   const mobileCarousel = document.getElementById("product-mobile-carousel");
@@ -3549,7 +3557,9 @@ async function initDetail() {
     updateOrderApplyState();
     if (waBtn instanceof HTMLAnchorElement) {
       waBtn.href = buildWaLink(resolvePhone(category, title, image), {
-        productName: title,
+        productName: skies
+          ? [title, skies.label(skies.choice()), skyPrice()].filter(Boolean).join(" · ")
+          : title,
         link: window.location.href,
         giftingEnabled: isFlowerBoardProduct ? false : config.giftingEnabled,
         cardChoice: isFlowerBoardProduct ? "" : (config.giftingEnabled ? config.cardChoice : ""),
@@ -3618,6 +3628,7 @@ async function initDetail() {
   updateQuickConfigCopy();
   if (priceEl instanceof HTMLElement) {
     const priceText =
+      skies ? skyPrice() :
       formatRupiah(matchedGalleryItem?.price)
       || formatRupiah(matchedFeaturedItem?.price)
       || formatRupiah(priceParam)
@@ -3898,6 +3909,29 @@ async function initDetail() {
     title,
     image
   };
+  if (matchedFeaturedItem && ["graduation","five-skies"].includes(matchedFeaturedItem.eventId)) {
+    const syncCollectionDetail = () => {
+      const id = window.MarvellLanguage?.getLanguage?.() === "id";
+      const heading = id && matchedFeaturedItem.titleId ? matchedFeaturedItem.titleId : title;
+      if (titleEl) titleEl.textContent = heading;
+      document.title = heading + " | Marvell Florist";
+      if (matchedFeaturedItem.eventId === "five-skies" && !matchedFeaturedItem.price && priceEl) {
+        priceEl.textContent = id ? "Harga sesuai permintaan" : "Price on request";
+        priceEl.hidden = false;
+      }
+      if (descriptionCopy && window.MarvellLanguage) {
+        descriptionCopy.textContent = window.MarvellLanguage.localizeProductDescription(productDescriptionSource);
+      }
+      if (descriptionToggle) {
+        const expanded = descriptionSection?.classList.contains("is-expanded");
+        descriptionToggle.textContent = expanded ? (id ? "Tampilkan lebih sedikit" : "Show less")
+          : (id ? "Baca selengkapnya" : "Read more");
+      }
+      window.requestAnimationFrame(syncDescriptionToggle);
+    };
+    window.addEventListener("marvell-language-change", syncCollectionDetail);
+    window.requestAnimationFrame(syncCollectionDetail);
+  }
   const baseDescription = String(
     window.MarvellLanguage?.localizeProductDescription?.(productDescriptionSource)
       || matchedGalleryItem?.description
@@ -3968,7 +4002,7 @@ async function initDetail() {
       `;
     }
   }
-  renderRelatedProducts({
+  const showRelated = () => renderRelatedProducts({
     category,
     currentImage: image,
     currentTitle: title,
@@ -3976,6 +4010,29 @@ async function initDetail() {
     galleryItems,
     featuredItems
   });
+  if (skies) {
+    priceEl.setAttribute("aria-live","polite");
+    skies.mountChoice(document.getElementById("product-quick-config"),matchedFeaturedItem.price,kind => {
+      // Rebuild from the catalogue even when the visitor follows an old saved URL.
+      const href = skies.withChoice(location.href,kind,matchedFeaturedItem.price);
+      if (href !== location.pathname + location.search + location.hash) {
+        history.replaceState(history.state,"",href);
+      }
+      const amount = skyPrice();
+      if (amount) {
+        priceEl.textContent = amount;
+        priceEl.hidden = false;
+      }
+      if (saveBtn) {
+        skies.syncFavorite(saveBtn,title,category,image,matchedFeaturedItem.price,kind);
+        window.MarvellFavorites?.syncButtons?.(document);
+      }
+      const back = breadcrumbEl?.querySelector('a[href*="event=five-skies"]');
+      if (back) back.href = skies.withChoice(back.href,kind);
+      updateQuickConfigUI();
+      showRelated();
+    });
+  } else showRelated();
 }
 
 function toFilterList(value) {
@@ -4045,11 +4102,13 @@ function buildFeaturedRelatedCard(item) {
   const categoryName = String(item?.category || "Seasonal Collection").trim();
   const title = String(item?.title || "").trim();
   const image = String(item?.image || "").trim();
+  const href = `product.html?category=${encodeURIComponent(categoryName)}&title=${encodeURIComponent(title)}&image=${encodeURIComponent(image)}`;
+  const skies = item.eventId === "five-skies" ? window.MarvellSkies : null;
   return {
-    href: `product.html?category=${encodeURIComponent(categoryName)}&title=${encodeURIComponent(title)}&image=${encodeURIComponent(image)}`,
+    href: skies ? skies.withChoice(href,skies.choice(),item.price) : href,
     image,
     title,
-    price: formatRupiah(item?.price)
+    price: formatRupiah(skies ? skies.priceFor(item.price,skies.choice()) : item.price)
   };
 }
 

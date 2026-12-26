@@ -30,7 +30,7 @@
      The panel is a quiet notice, so it stays narrower than a form dialog. */
   style.textContent = `.mv-consent{position:fixed;inset:0;z-index:30000;display:grid;place-items:center;padding:20px 16px;background:rgba(18,16,14,.42);backdrop-filter:blur(8px) saturate(1.03);-webkit-backdrop-filter:blur(8px) saturate(1.03);opacity:0;pointer-events:none;transition:opacity .32s ease}
     .mv-consent.is-visible{opacity:1;pointer-events:auto}
-    .mv-consent-panel{position:relative;box-sizing:border-box;width:min(100%,560px);max-height:calc(100dvh - 40px);overflow-y:auto;background:#fff;color:#1d1a18;padding:clamp(34px,4.4vw,52px) clamp(24px,5vw,56px) clamp(28px,3.4vw,40px);border:0;box-shadow:0 24px 70px rgba(18,16,14,.18);font:14px/1.7 "Inter Tight",Arial,sans-serif;opacity:0;transform:translateY(14px);transition:opacity .35s ease,transform .35s cubic-bezier(.22,1,.36,1)}
+    .mv-consent-panel{position:relative;box-sizing:border-box;width:min(100%,560px);max-height:calc(100dvh - 40px);overflow-y:auto;background:#fff;color:#1d1a18;padding:clamp(34px,4.4vw,52px) clamp(24px,5vw,56px) clamp(28px,3.4vw,40px);border:0;font:14px/1.7 "Inter Tight",Arial,sans-serif;opacity:0;transform:translateY(14px);transition:opacity .35s ease,transform .35s cubic-bezier(.22,1,.36,1)}
     .mv-consent.is-visible .mv-consent-panel{opacity:1;transform:translateY(0)}
     .mv-consent-panel--language{text-align:center;width:min(100%,470px)}
     .mv-consent-panel h2{margin:0 0 14px;font:300 clamp(23px,2.5vw,31px)/1.24 "AdelioDisplayCondensed","Inter Tight",Arial,sans-serif;letter-spacing:.03em}
@@ -42,11 +42,11 @@
     .mv-consent-close{position:absolute;top:clamp(16px,2vw,24px);right:clamp(16px,2vw,26px);width:34px;height:34px;border:0;background:none;color:#1d1a18;padding:0;cursor:pointer;font:22px/1 Arial,sans-serif;transition:opacity .2s ease}
     .mv-consent-close:hover,.mv-consent-close:focus-visible{opacity:.55;outline:none}
     .mv-consent-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;width:100%;margin-top:26px}
-    .mv-consent-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 28px;border:1px solid #12100e;border-radius:0;background:#12100e;color:#f8f4ec;cursor:pointer;font:500 11px/1.2 "Inter Tight",Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
+    .mv-consent-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 28px;border:1px solid #12100e;border-radius:0;background:#12100e;color:#fff;cursor:pointer;font:500 11px/1.2 "Inter Tight",Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
     .mv-consent-actions button:hover,.mv-consent-actions button:focus-visible{background:#2b2723;border-color:#2b2723;outline:none}
     .mv-consent-actions button:focus-visible{outline:1px solid #12100e;outline-offset:3px}
     .mv-consent-actions .mv-consent-secondary{background:transparent;color:#12100e}
-    .mv-consent-actions .mv-consent-secondary:hover,.mv-consent-actions .mv-consent-secondary:focus-visible{background:#12100e;color:#f8f4ec}
+    .mv-consent-actions .mv-consent-secondary:hover,.mv-consent-actions .mv-consent-secondary:focus-visible{background:#12100e;color:#fff}
     .mv-consent-actions .mv-consent-text-action{min-height:0;padding:2px 0;border:0;border-bottom:1px solid rgba(29,26,24,.32);background:none;color:rgba(29,26,24,.62);font-size:10.5px;letter-spacing:.09em}
     .mv-consent-actions .mv-consent-text-action:hover,.mv-consent-actions .mv-consent-text-action:focus-visible{background:none;border-color:#12100e;color:#12100e;outline:none}
     .mv-consent-settings{width:100%;margin:22px 0 0;text-align:left;border-top:1px solid rgba(29,26,24,.12)}
@@ -56,7 +56,7 @@
     .mv-consent-choice input{flex:none;width:17px;height:17px;margin:0;accent-color:#12100e;cursor:pointer}
     .mv-consent-panel--language .mv-consent-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:24px}
     .mv-consent-panel--language .mv-consent-primary{width:100%;padding:0 12px;background:transparent;color:#12100e}
-    .mv-consent-panel--language .mv-consent-primary:hover,.mv-consent-panel--language .mv-consent-primary:focus-visible{background:#12100e;color:#f8f4ec}
+    .mv-consent-panel--language .mv-consent-primary:hover,.mv-consent-panel--language .mv-consent-primary:focus-visible{background:#12100e;color:#fff}
     @media(max-width:600px){.mv-consent{padding:14px}.mv-consent-panel{max-height:calc(100dvh - 28px);padding:44px 22px 26px}.mv-consent-actions{gap:10px 16px}.mv-consent-panel--language .mv-consent-actions{grid-template-columns:minmax(0,1fr)}}
     @media(prefers-reduced-motion:reduce){.mv-consent,.mv-consent-panel,.mv-consent-actions button{transition:none}}`;
   document.head.appendChild(style);
@@ -123,8 +123,8 @@
     title.textContent = t("Welcome to Marvell Florist", "Selamat datang di Marvell Florist");
     const intro = document.createElement("p");
     intro.textContent = t(
-      "You are visiting us from Indonesia. Which language would you like to use?",
-      "Anda mengunjungi kami dari Indonesia. Bahasa mana yang ingin Anda gunakan?"
+      "Which language would you like to use?",
+      "Bahasa mana yang ingin Anda gunakan?"
     );
     const actions = document.createElement("div");
     actions.className = "mv-consent-actions";
@@ -332,6 +332,8 @@
     sessionId: () => current?.analytics ? sessionId : "",
     choices: () => current ? { analytics: current.analytics, marketing: current.marketing } : null };
   const hasLanguagePromptChoice = () => {
+    const fromUrl = new URLSearchParams(location.search).get("lang")?.trim().toLowerCase();
+    if (fromUrl === "en" || fromUrl === "id") return true;
     try { return ["en", "id"].includes(String(localStorage.getItem(LANGUAGE_PROMPT_KEY) || "").toLowerCase()); }
     catch { return false; }
   };

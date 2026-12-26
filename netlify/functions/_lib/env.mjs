@@ -86,9 +86,6 @@ export const config = {
   get reservationTtlMinutes() {
     return Math.min(Math.max(intEnv("RESERVATION_TTL_MINUTES", 30), 5), 240);
   },
-  get deliveryFeeIdr() {
-    return Math.max(intEnv("DELIVERY_FEE_IDR", 0), 0);
-  },
   get siteOrigin() {
     return env("SITE_ORIGIN", env("URL", "https://marvellflorist.com"));
   },
@@ -123,6 +120,7 @@ export const config = {
  * only shows it with ?commerce-test=1.
  */
 export function isCommerceTestMode() {
+  if (env("MARVELL_WORKER") === "1") return false;
   // Only sandbox exists in this integration. Any other value is a fail-closed
   // production request and must not activate prototype commerce data.
   if (config.ipaymuEnvironment !== "sandbox") return false;
