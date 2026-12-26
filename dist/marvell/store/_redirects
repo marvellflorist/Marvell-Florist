@@ -1,0 +1,11 @@
+/order/* /order 200
+/product/* /shop-product 200
+/shop /featured 301
+/shop.html /featured 301
+/collections /featured 301
+/collections.html /featured 301
+/collections/* /featured 301
+/cart /bag 301
+/cart.html /bag 301
+/my-marvell /account 301
+/my-marvell.html /account 301

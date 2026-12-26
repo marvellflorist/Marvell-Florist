@@ -1,0 +1,29 @@
+/* Film overlays the shared cover only once loaded. It uses the same crop and
+   keeps the collection's title, gradient, header and jump target intact. */
+.featured-campaign-hero #cinema[hidden],#cinema #controls[hidden]{display:none!important}
+.featured-campaign-hero #cinema{position:absolute;inset:0;pointer-events:none}
+#cinema video{display:block;width:100%;height:100%;object-fit:cover}
+#cinema #controls{position:absolute;right:clamp(12px,3vw,50px);bottom:clamp(10px,2vw,30px);z-index:5;display:flex;gap:10px;color:white;pointer-events:auto}
+#cinema button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff90;border-radius:50%;background:#0006;color:inherit;cursor:pointer;padding:0}
+#cinema button:hover{background:#000a}
+#cinema svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#play[aria-pressed=true] .play,#play[aria-pressed=false] .pause,#sound[aria-pressed=true] .mute,#sound[aria-pressed=false] .audible{display:none}
+@media(max-width:768px){
+  .featured-campaign-hero #cinema{bottom:auto;aspect-ratio:2/3}
+}
+
+.sky-flowers {
+  display:flex; min-width:0; border:0; padding:0; margin:0;
+  gap:clamp(12px, 4vw, 28px); flex-wrap:wrap; align-items:center;
+  font:400 13px/1.4 "Inter Tight",sans-serif; color:#2f2923;
+}
+#seasonal-events .sky-flowers { max-width:1280px; margin:0 auto 20px; justify-content:center; }
+.sky-flowers legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.sky-flowers label { display:flex; min-height:44px; align-items:center; gap:8px; cursor:pointer; }
+.sky-flowers input[type="radio"] {
+  appearance:none; width:15px; height:15px; margin:0; border:1px solid currentColor;
+  border-radius:50%; color:inherit; cursor:pointer; background:transparent; padding:3px;
+}
+.sky-flowers input[type="radio"]:checked { background:currentColor content-box; }
+.sky-flowers input:focus-visible { outline:1px solid currentColor; outline-offset:3px; }
+@media (forced-colors:active) { .sky-flowers input[type="radio"] { appearance:auto; } }

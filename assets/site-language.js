@@ -538,8 +538,11 @@
   ].join("");
 
   const BUTTON_SYSTEM_STYLE_TEXT = `
-    :root{--mv-button-ink:#171513;--mv-button-paper:#fff;--mv-button-line:rgba(23,21,19,.28)}
+    :root{--mv-button-ink:#000;--mv-button-paper:#fff;--mv-button-line:rgba(0,0,0,.28)}
     :where(button,a,[role="button"]){-webkit-tap-highlight-color:transparent}
+    button, input, select, textarea, [role="button"], .mv-cta, .bag-empty-button,
+    .product-whatsapp-btn, .product-fresh-btn, .bag-add-btn, .bag-empty-link,
+    .mv-panel, .mv-consent-panel {box-shadow:none!important;text-shadow:none!important}
     :where(button,a,[role="button"]):focus-visible{outline:1px solid var(--mv-button-ink);outline-offset:3px}
     :where(.shop-btn,.mv-cta,.mv-cta--apply,.filters-apply,.bag-add-btn,.bag-checkout-button,.bag-empty-button,.product-bag-btn,.product-whatsapp-btn,.product-fresh-btn,.portfolio-request-btn,.portfolio-gateway-card-cta,.portfolio-gateway-intro-cta,.collection-cta){
       display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border:1px solid var(--mv-button-ink)!important;border-radius:0!important;background:var(--mv-button-ink)!important;color:var(--mv-button-paper)!important;font-family:"Inter Tight",sans-serif!important;font-size:11px!important;font-weight:500!important;letter-spacing:.13em!important;line-height:1.2!important;text-transform:uppercase!important;text-decoration:none!important;cursor:pointer;transition:transform .2s ease,background-color .2s ease,border-color .2s ease,color .2s ease,opacity .2s ease!important
@@ -560,15 +563,26 @@
     return SUPPORTED_LANGUAGES.has(text) ? text : "";
   }
 
+  function rememberLanguage(language) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, language);
+    } catch {
+      // Preferences still work when storage is blocked.
+    }
+  }
+
   function resolveInitialLanguage() {
-    const search = new URLSearchParams(window.location.search);
-    const fromQuery = normalizeLanguage(search.get("lang"));
+    const fromQuery = normalizeLanguage(new URLSearchParams(window.location.search).get("lang"));
     if (fromQuery) {
-      window.localStorage.setItem(STORAGE_KEY, fromQuery);
+      rememberLanguage(fromQuery);
       return fromQuery;
     }
-    const fromStorage = normalizeLanguage(window.localStorage.getItem(STORAGE_KEY));
-    if (fromStorage) return fromStorage;
+    try {
+      const fromStorage = normalizeLanguage(window.localStorage.getItem(STORAGE_KEY));
+      if (fromStorage) return fromStorage;
+    } catch {
+      // Use the browser language when storage is inaccessible.
+    }
     const browserLanguage = String(navigator.language || "").toLowerCase();
     return browserLanguage.startsWith("id") ? "id" : "en";
   }
@@ -733,12 +747,17 @@
   function setLanguage(value) {
     const nextLanguage = normalizeLanguage(value);
     if (!nextLanguage) return false;
-    try { window.localStorage.setItem(STORAGE_KEY, nextLanguage); } catch (_error) { return false; }
+    rememberLanguage(nextLanguage);
+    const href = buildLocalizedHref(window.location.href, nextLanguage);
+    try {
+      window.history.replaceState(window.history.state, "", href);
+    } catch {
+      // Translation can still run if the browser rejects history updates.
+    }
     if (nextLanguage === currentLanguage) return true;
     currentLanguage = nextLanguage;
     document.documentElement.lang = currentLanguage;
-    applyPageTranslations();
-    scheduleTranslationPass();
+    observeTranslations();
     return true;
   }
 
@@ -779,7 +798,7 @@
       });
     }
     const current = document.querySelector("[data-footer-language-current]");
-    if (current) current.textContent = currentLanguage === "id" ? "Bahasa Indonesia" : "English";
+    setText(current, currentLanguage === "id" ? "Bahasa Indonesia" : "English");
 
     Array.from(document.querySelectorAll(".language-switcher__button")).forEach((button) => {
       if (!(button instanceof HTMLButtonElement)) return;
@@ -793,9 +812,9 @@
           if (trigger instanceof HTMLButtonElement) trigger.setAttribute("aria-expanded", "false");
           return;
         }
-        setLanguage(nextLanguage);
-        if (popover instanceof HTMLElement) popover.classList.remove("is-open");
-        if (trigger instanceof HTMLButtonElement) trigger.setAttribute("aria-expanded", "false");
+        // Reload the same content in the selected language so independently
+        // rendered sections (catalogue, account and newsletter) agree.
+        window.location.replace(buildLocalizedHref(window.location.href, nextLanguage));
       });
     });
   }
@@ -1108,13 +1127,13 @@
       if (!(button instanceof HTMLElement)) return;
       const raw = button.textContent || "";
       if (/Hubungi|Contact/i.test(raw)) {
-        button.innerHTML = `${t("Contact", "Hubungi")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`;
+        setHtml(button, `${t("Contact", "Hubungi")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`);
       } else if (/Tentang|About/i.test(raw)) {
-        button.innerHTML = `${t("About", "Tentang")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`;
+        setHtml(button, `${t("About", "Tentang")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`);
       } else if (/Kategori|Categories/i.test(raw)) {
-        button.innerHTML = `${t("Categories", "Kategori")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`;
+        setHtml(button, `${t("Categories", "Kategori")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`);
       } else if (/Legal Notices|Pemberitahuan Hukum/i.test(raw)) {
-        button.innerHTML = `${t("Legal Notices", "Pemberitahuan Hukum")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`;
+        setHtml(button, `${t("Legal Notices", "Pemberitahuan Hukum")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`);
       }
     });
 
@@ -1279,7 +1298,7 @@
     if (productsTab instanceof HTMLElement) {
       const countMatch = (productsTab.textContent || "").match(/\((\d+)\)/);
       const count = countMatch ? countMatch[1] : "0";
-      productsTab.textContent = `${t("Products", "Produk")} (${count})`;
+      setText(productsTab, `${t("Products", "Produk")} (${count})`);
     }
     setSelectorText("#search-query-filter .search-query-filter-label", t("Filters", "Filter"));
     setSelectorText("#search-keywords-heading", t("Related Searches", "Pencarian Terkait"));
@@ -1288,17 +1307,17 @@
     if (featuredHeading instanceof HTMLElement) {
       const raw = featuredHeading.textContent || "";
       if (featuredHeading.dataset.seasonalManaged === "true") {
-        featuredHeading.textContent = localizeSeasonalCollectionLabel(featuredHeading.dataset.seasonalLabel || raw);
+        setText(featuredHeading, localizeSeasonalCollectionLabel(featuredHeading.dataset.seasonalLabel || raw));
       }
       if (featuredHeading.dataset.seasonalManaged !== "true" && !raw.trim()) {
-        featuredHeading.textContent = t("Featured Collection", "Koleksi Pilihan");
+        setText(featuredHeading, t("Featured Collection", "Koleksi Pilihan"));
       }
     }
     const searchSupport = document.querySelector(".search-support-note");
     if (searchSupport instanceof HTMLElement) {
-      searchSupport.innerHTML = currentLanguage === "id"
+      setHtml(searchSupport, currentLanguage === "id"
         ? 'Untuk info lebih lanjut, hubungi kami di <a href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp</a>.'
-        : 'For more information, contact us on <a href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp</a>.';
+        : 'For more information, contact us on <a href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp</a>.');
     }
     Array.from(document.querySelectorAll(".search-filter-group-title")).forEach((node) => {
       if (node instanceof HTMLElement) setText(node, localizeFilterLabel(node.textContent || ""));
@@ -2293,13 +2312,13 @@
     setSelectorText("#filters-panel h3", t("Filters", "Filter"));
 
     const heroTitle = document.getElementById("hero-title");
-    if (heroTitle instanceof HTMLElement) heroTitle.textContent = localizeCategory(heroTitle.textContent);
+    if (heroTitle instanceof HTMLElement) setText(heroTitle, localizeCategory(heroTitle.textContent));
     const metaTitle = document.getElementById("meta-title");
-    if (metaTitle instanceof HTMLElement) metaTitle.textContent = localizeCategory(metaTitle.textContent);
+    if (metaTitle instanceof HTMLElement) setText(metaTitle, localizeCategory(metaTitle.textContent));
     const heroSubtitle = document.getElementById("hero-subtitle");
-    if (heroSubtitle instanceof HTMLElement) heroSubtitle.textContent = localizeCategorySubtitle(heroTitle ? heroTitle.textContent : heroSubtitle.textContent);
+    if (heroSubtitle instanceof HTMLElement) setText(heroSubtitle, localizeCategorySubtitle(heroTitle ? heroTitle.textContent : heroSubtitle.textContent));
     const metaSubtitle = document.getElementById("meta-subtitle");
-    if (metaSubtitle instanceof HTMLElement) metaSubtitle.textContent = localizeCategorySubtitle(metaTitle ? metaTitle.textContent : metaSubtitle.textContent);
+    if (metaSubtitle instanceof HTMLElement) setText(metaSubtitle, localizeCategorySubtitle(metaTitle ? metaTitle.textContent : metaSubtitle.textContent));
 
     Array.from(document.querySelectorAll("#category-nav-list a, #mobile-category-list a, #footer-categories a")).forEach((link) => {
       if (!(link instanceof HTMLAnchorElement)) return;
@@ -2308,7 +2327,7 @@
       const check = link.querySelector(".mobile-category-check");
       if (check) {
         const text = localized;
-        link.innerHTML = `${text}${link.classList.contains("is-active") ? '<span class="mobile-category-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></span>' : ""}`;
+        setHtml(link, `${text}${link.classList.contains("is-active") ? '<span class="mobile-category-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></span>' : ""}`);
       } else {
         setText(link, localized);
       }
@@ -2420,23 +2439,23 @@
       setSelectorText("#featured-kicker", t("Seasonal Collection", "Koleksi Musiman"));
     }
     if (seasonalCollectionKicker instanceof HTMLElement) {
-      seasonalCollectionKicker.textContent = t("Seasonal Collection", "Koleksi Musiman");
+      setText(seasonalCollectionKicker, t("Seasonal Collection", "Koleksi Musiman"));
     }
     if (!(seasonalCollectionCurrent instanceof HTMLElement) || seasonalCollectionCurrent.dataset.seasonalManaged !== "true") {
       if (seasonalCollectionLabel instanceof HTMLElement) {
-        seasonalCollectionLabel.textContent = t("Collections", "Koleksi");
+        setText(seasonalCollectionLabel, t("Collections", "Koleksi"));
       } else {
         setSelectorText("#featured-collection-current", t("Collections", "Koleksi"));
       }
     } else {
       const localizedLabel = localizeSeasonalCollectionLabel(seasonalCollectionCurrent.dataset.seasonalLabel || seasonalCollectionCurrent.textContent || "");
-      if (seasonalCollectionLabel instanceof HTMLElement) seasonalCollectionLabel.textContent = localizedLabel;
-      else seasonalCollectionCurrent.textContent = localizedLabel;
+      if (seasonalCollectionLabel instanceof HTMLElement) setText(seasonalCollectionLabel, localizedLabel);
+      else setText(seasonalCollectionCurrent, localizedLabel);
     }
     if (!(seasonalTitle instanceof HTMLElement) || seasonalTitle.dataset.seasonalManaged !== "true") {
       setSelectorText("#featured-title", t("Collections", "Koleksi"));
     } else {
-      seasonalTitle.textContent = localizeSeasonalCollectionLabel(seasonalTitle.dataset.seasonalLabel || seasonalTitle.textContent || "");
+      setText(seasonalTitle, localizeSeasonalCollectionLabel(seasonalTitle.dataset.seasonalLabel || seasonalTitle.textContent || ""));
     }
     if (!(seasonalLead instanceof HTMLElement) || seasonalLead.dataset.seasonalManaged !== "true") {
       setSelectorText("#featured-lead", t("The active campaign collection is shown below.", "Koleksi kampanye aktif ditampilkan di bawah ini."));
@@ -3544,7 +3563,7 @@
     translationScheduled = true;
     window.requestAnimationFrame(() => {
       translationScheduled = false;
-      applyPageTranslations();
+      observeTranslations();
     });
   }
 
@@ -3678,12 +3697,22 @@
     document.head.appendChild(style);
   }
 
+  let translationObserver;
+  const translationOptions = { childList: true, subtree: true, characterData: true };
+
+  function observeTranslations() {
+    translationObserver?.disconnect();
+    try {
+      applyPageTranslations();
+    } finally {
+      translationObserver?.observe(document.body, translationOptions);
+    }
+  }
+
   function startObserver() {
     if (!(document.body instanceof HTMLElement) || typeof MutationObserver !== "function") return;
-    const observer = new MutationObserver(() => {
-      scheduleTranslationPass();
-    });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    translationObserver = new MutationObserver(scheduleTranslationPass);
+    translationObserver.observe(document.body, translationOptions);
   }
 
   window.MarvellLanguage = {
@@ -3703,7 +3732,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     initializeAnalytics();
     const consentScript = document.createElement("script");
-    consentScript.src = "/assets/consent.js?v=20260926a";
+    consentScript.src = "/assets/consent.js?v=20261213a";
     document.head.appendChild(consentScript);
     bindWhatsAppTracking();
     bindTouchButtonFallback();
