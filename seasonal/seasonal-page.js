@@ -738,7 +738,9 @@ function renderFeaturedMenuList(events = []) {
 
 function formatRupiah(value) {
   if (value === null || value === undefined || value === "") return "";
-  const numeric = Number(String(value).replace(/[^\d.-]/g, ""));
+  // "Rp500.000" and "500,000" are both five hundred thousand, never 500.
+  const text = String(value).trim();
+  const numeric = Number(/\d[.,]\d{3}(?!\d)/.test(text) ? text.replace(/[^\d-]/g, "") : text.replace(/[^\d.-]/g, ""));
   if (Number.isFinite(numeric)) {
     return `Rp${new Intl.NumberFormat("id-ID").format(Math.round(numeric))}`;
   }

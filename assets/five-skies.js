@@ -19,9 +19,18 @@
     evening: {colors:["pink","red"],flowerTypes:["mawar"]}
   };
 
+  // One lost request must not cost a bouquet its price and flower choice.
+  async function read(tries=3) {
+    for (;;) {
+      const response=await fetch("/content/five-skies.json").catch(()=>null);
+      if (response?.ok) return response;
+      if (!--tries) return null;
+      await new Promise(done=>setTimeout(done,600));
+    }
+  }
   async function load() {
-    const response=await fetch("/content/five-skies.json");
-    if (!response.ok) return null;
+    const response=await read();
+    if (!response) return null;
     let data=await response.json();
     if (draft) {
       try {
@@ -39,7 +48,7 @@
       description:piece.description, descriptionEn:piece.description, descriptionId:piece.descriptionId,
       sku:stockCode(piece.sku), artificialSku:stockCode(piece.artificialSku),
       purchaseMode:stockCode(piece.sku) ? "direct" : "consultation",
-      additionalImages:[piece.still,piece.detail].filter(imagePath).map(image=>({image,usage:"both"}))
+      additionalImages:[piece.detail].filter(imagePath).map(image=>({image,usage:"both"}))
     }));
     const poster=byViewport(imagePath(data.posterPhone)&&data.posterPhone,imagePath(data.poster)&&data.poster)||"";
     return {
@@ -48,8 +57,7 @@
       poster,posterWide:data.poster,
       coverImage:byViewport(imagePath(data.coverPhone)&&data.coverPhone,imagePath(data.cover)&&data.cover)||poster||products[0].src,
       warningText:choiceNote[0],warningTextId:choiceNote[1],
-      film:data.film, filmPhone:data.filmPhone, youtube:data.youtube, filmCredit:data.filmCredit, filmTitles:data.filmTitles, lead:data.intro, leadId:data.introId, products,
-      footerImage:products.at(-1).src,footerSlogan:data.pieces.at(-1).caption,footerSloganId:data.pieces.at(-1).captionId
+      film:data.film, filmPhone:data.filmPhone, youtube:data.youtube, filmCredit:data.filmCredit, fullFilm:data.fullFilm, fullFilmPhone:data.fullFilmPhone, lead:data.intro, leadId:data.introId, products
     };
   }
   // The shop's own prices win over the ones written in Studio, so a price is
@@ -97,7 +105,7 @@
     youtube.hidden=!link;
     if (link) youtube.href=link;
     const calm=!!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || !!navigator.connection?.saveData;
-    let stopped=calm, visible=true, asking=false;
+    let stopped=calm, visible=true, asking=false, watching=false;
     const start=()=>film.play()?.catch?.(()=>{});
     function sync() {
       film.setAttribute("aria-label",event.title+" · "+t("Collection film","Film koleksi"));
@@ -106,12 +114,22 @@
       sound.setAttribute("aria-label",film.muted?t("Turn sound on","Nyalakan suara"):t("Turn sound off","Matikan suara"));
       sound.setAttribute("aria-pressed",String(!film.muted));
       youtube.setAttribute("aria-label",t("Watch the film on YouTube","Tonton filmnya di YouTube"));
+      if (watch) watch.textContent=t("Watch the Film","Tonton Filmnya");
     }
-    // The film opens with its own titles, so the page keeps its title back until they are over.
-    const titles=Number(event.filmTitles)||0;
-    const titled=()=>stage.classList.toggle("film-titles",stage.classList.contains("film-on") && film.currentTime<titles);
-    film.addEventListener("playing",()=>{stage.classList.add("film-on");titled();});
-    film.addEventListener("timeupdate",titled);
+    // The header is a short teaser. This opens the whole film, with sound.
+    const watch=$("#watch-film"), whole=byViewport(filmPath(event.fullFilmPhone)&&event.fullFilmPhone,filmPath(event.fullFilm)&&event.fullFilm);
+    if (watch && whole) {
+      watch.href=whole;
+      watch.hidden=false;
+      watch.addEventListener("click",e=>{
+        if (e.metaKey||e.ctrlKey||e.shiftKey||!window.HTMLDialogElement?.prototype?.showModal) return;
+        e.preventDefault();e.stopPropagation();
+        const wasPlaying=!film.paused;
+        film.pause();watching=true;
+        openFilm(event,whole,()=>{watching=false;if (wasPlaying && visible) start();});
+      });
+    }
+    film.addEventListener("playing",()=>stage.classList.add("film-on"));
     film.poster=event.poster||event.heroImage;
     film.muted=true;
     for(const type of ["play","pause","volumechange"]) film.addEventListener(type,sync);
@@ -119,9 +137,13 @@
     film.addEventListener("loadedmetadata",()=>{
       cinema.hidden=false;
       controls.hidden=false;
+      if (event.filmCredit && !stage.querySelector(".film-credit")) {
+        stage.append(creditLine(event.filmCredit));
+        clearHeader(stage);
+      }
       sync();
     });
-    film.addEventListener("error",()=>{cinema.hidden=true;controls.hidden=true;stage.classList.remove("film-on","film-titles");});
+    film.addEventListener("error",()=>{cinema.hidden=true;controls.hidden=true;stage.classList.remove("film-on");});
     play.onclick=e=>{
       e.stopPropagation();
       stopped=!film.paused;
@@ -138,7 +160,7 @@
       new IntersectionObserver(entries=>{
         visible=entries[0].isIntersecting;
         if (!visible) {if (!film.paused) film.pause();}
-        else if (!stopped && !asking && film.paused) start();
+        else if (!stopped && !asking && !watching && film.paused) start();
       }).observe(stage);
     }
     // A first visit begins with the language and cookie questions. The film
@@ -149,7 +171,7 @@
       if (open===asking) return;
       asking=open;
       if (open) {if (!film.paused) film.pause();}
-      else if (!stopped && visible) {if (film.currentTime<titles+4) film.currentTime=0;start();}
+      else if (!stopped && visible) {if (film.currentTime<4) film.currentTime=0;start();}
     }
     new MutationObserver(questions).observe(document.body,{childList:true});
     questions();
@@ -158,19 +180,48 @@
     film.src=source;
   }
 
-  // The music is CC BY 4.0, so its credit stays on every page that plays it.
-  function creditFilm(event,target) {
-    if (!event.filmCredit || !filmPath(event.film) || target.querySelector(".film-credit")) return;
-    const line=document.createElement("p");
+  // The music is CC BY 4.0, so its credit sits on the film wherever it plays.
+  function creditLine(credit) {
+    const line=document.createElement("p"), licence="https://creativecommons.org/licenses/by/4.0/";
     line.className="film-credit";
-    const [before,site]=event.filmCredit.split(/(?=www\.[a-z0-9.-]+$)/i);
-    line.textContent=before;
-    if (site) {
-      const link=document.createElement("a");
-      link.href="https://"+site;link.target="_blank";link.rel="noopener noreferrer";link.textContent=site;
-      line.append(link);
+    for (const part of String(credit).split(/(CC[ -]BY 4\.0|Scott Buckley)/)) {
+      const href=/^CC/.test(part) ? licence : part==="Scott Buckley" ? "https://www.scottbuckley.com.au" : "";
+      const node=document.createElement(href ? "a" : "span");
+      node.textContent=part;
+      if (href) Object.assign(node,{href,target:"_blank",rel:"noopener noreferrer"});
+      line.append(node);
     }
-    target.append(line);
+    return line;
+  }
+  // On the home page the film runs behind the site header, whose height changes
+  // when the announcement above it is closed.
+  function clearHeader(stage) {
+    const header=$("header");
+    if (!header || stage.id!=="home") return;
+    const place=()=>{
+      if (window.scrollY>4) return;
+      stage.style.setProperty("--film-top",Math.max(0,Math.round(header.getBoundingClientRect().bottom-stage.getBoundingClientRect().top))+"px");
+    };
+    place();
+    window.addEventListener("resize",place);
+    window.addEventListener("scroll",place,{passive:true});
+    new MutationObserver(()=>{place();setTimeout(place,700);}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  }
+  function openFilm(event, source, done) {
+    const box=document.createElement("dialog"), video=document.createElement("video"), close=document.createElement("button");
+    box.className="film-dialog";
+    box.setAttribute("aria-label",event.title+" · "+t("Collection film","Film koleksi"));
+    Object.assign(video,{src:source,controls:true,playsInline:true,poster:event.poster||""});
+    close.type="button";close.className="film-dialog-close";
+    close.setAttribute("aria-label",t("Close film","Tutup film"));
+    close.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+    close.onclick=()=>box.close();
+    box.addEventListener("close",()=>{video.pause();video.removeAttribute("src");video.load?.();box.remove();done?.();});
+    box.append(video,close);
+    if (event.filmCredit) box.append(creditLine(event.filmCredit));
+    document.body.append(box);
+    box.showModal();
+    video.play()?.catch?.(()=>{});
   }
 
   // Home plays the same film while its hero picture is still the film's cover.
@@ -287,7 +338,6 @@
     window.MarvellFavorites?.syncButtons?.(target);
   }
   function bindHome(event,target) {
-    creditFilm(event,target);
     const sync=()=>{
       labelCards(event,target);
       const note=target.querySelector(".featured-warning");
@@ -298,7 +348,6 @@
     toneCards(target);
   }
   function bindCollection(event,target) {
-    creditFilm(event,target);
     const intro=document.createElement("div");
     intro.className="campaign-intro";
     intro.innerHTML='<p class="campaign-caption"></p><p class="campaign-note"></p>';
@@ -309,8 +358,6 @@
       intro.firstChild.textContent=caption;
       intro.lastChild.textContent=t(...choiceNote);
       labelCards(event,target);
-      const footer=target.querySelector(".featured-endcap-copy");
-      if (footer) footer.textContent=t(event.footerSlogan,event.footerSloganId);
     };
     window.addEventListener("marvell-language-change",sync);
     window.addEventListener("pageshow",e=>{if (e.persisted) sync();});

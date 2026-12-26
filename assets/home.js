@@ -889,8 +889,13 @@ const normalizeSearchImagePath = (value) => {
   const cleaned = raw.replace(/^\.?\//, "");
   return `/${cleaned}`;
 };
+// "Rp500.000" and "500,000" are both five hundred thousand, never 500.
+const readRupiah = (value) => {
+  const text = String(value ?? "").trim();
+  return Number(/\d[.,]\d{3}(?!\d)/.test(text) ? text.replace(/[^\d-]/g, "") : text.replace(/[^\d.-]/g, ""));
+};
 const parseSearchPriceNumber = (value) => {
-  const numeric = Number(String(value ?? "").replace(/[^\d.-]/g, ""));
+  const numeric = readRupiah(value);
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
 };
 const buildSearchProductHref = ({ category, title, image, price }) => {
@@ -2508,7 +2513,7 @@ const applySiteSectionsCopy = (payload = {}) => {
     const usesCanonicalHero = !heroImagePath;
     if (!usesCanonicalHero) {
       // The phone crop belongs to the film cover only.
-      if (resolvedHeroImage !== "/assets/five-skies/campaign-poster.webp")
+      if (resolvedHeroImage !== "/assets/five-skies/teaser-poster.webp")
         homeHeroBackgroundElement.parentElement?.querySelectorAll("source").forEach((source) => source.remove());
       homeHeroBackgroundElement.removeAttribute("srcset");
       homeHeroBackgroundElement.removeAttribute("sizes");
@@ -4532,7 +4537,7 @@ function escapeHTML(value) {
 function formatRupiah(value) {
   const raw = String(value ?? "").trim();
   if (!raw) return "";
-  const numeric = Number(raw.replace(/[^\d.-]/g, ""));
+  const numeric = readRupiah(raw);
   if (!Number.isFinite(numeric)) return "";
   return `Rp${new Intl.NumberFormat("id-ID").format(Math.round(numeric))}`;
 }

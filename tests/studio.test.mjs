@@ -100,9 +100,9 @@ test("Graduation and Five Skies share the collection switcher and both menu pane
     } finally {await settle(w);}
   }
 });
-test("Five Skies cards open the shared product page with three ordered images, a verified price and no grid captions",async()=>{
+test("Five Skies cards open the shared product page with their photos in order, a verified price and no grid captions",async()=>{
   const data=read("five-skies");
-  Object.assign(data.pieces[0],{still:"/assets/scene.webp",detail:"/assets/close.jpg",price_idr:123456});
+  Object.assign(data.pieces[0],{detail:"/assets/close.jpg",price_idr:123456});
   const {w,$}=await preview(data);
   try {
     const cards=[...w.document.querySelectorAll(".featured-product-card")];
@@ -118,22 +118,20 @@ test("Five Skies cards open the shared product page with three ordered images, a
       assert.deepEqual([...body.children].map(node=>node.className),["featured-product-name","featured-product-price"]);
       assert.equal(body.firstElementChild.textContent,piece.name);
       assert.equal(body.lastElementChild.textContent,piece.price_idr ? "Rp"+piece.price_idr.toLocaleString("id-ID") : "Price on request");
-      assert.ok(!body.textContent.includes(piece.caption));
       if(i===0) assert.match(link.searchParams.get("price"),/Rp123\.456/);
     }
     const paths=[...cards[0].querySelectorAll(".featured-product-image")].map(img=>img.getAttribute("data-src")||img.getAttribute("src"));
-    assert.deepEqual(paths,[data.pieces[0].image,"/assets/scene.webp","/assets/close.jpg"]);
+    assert.deepEqual(paths,[data.pieces[0].image,"/assets/close.jpg"]);
     w.MarvellLanguage.setLanguage("id");
     assert.equal($("#featured-lead").textContent,data.introId);
     assert.equal($(".featured-product-name").textContent,data.pieces[0].nameId);
     assert.equal($(".featured-product-price").textContent,"Rp123.456");
-    assert.ok(!cards[0].textContent.includes(data.pieces[0].captionId));
   } finally {await settle(w);}
 });
 test("empty media and prices leave a real cover, one portrait and no guessed amounts",async()=>{
   const data=read("five-skies");
-  for(const key of ["film","filmPhone","poster","posterPhone"]) data[key]="";
-  Object.assign(data.pieces[0],{still:"",detail:"",price_idr:null});
+  for(const key of ["film","filmPhone","fullFilm","fullFilmPhone","poster","posterPhone"]) data[key]="";
+  Object.assign(data.pieces[0],{detail:"",price_idr:null});
   const {w,$,film}=await preview(data);
   try {
     assert.equal(film.hasAttribute("src"),false);
@@ -154,7 +152,7 @@ test("the header is the film: silent at first, with pause, sound and an optional
     assert.equal(validContent("five-skies",data),true);
     const {w,$,film}=await preview(data,{reduce});
     try {
-      assert.match(film.src,/campaign(-phone)?\.mp4$/);
+      assert.match(film.src,/teaser(-phone)?\.mp4$/);
       assert.equal(film.muted,true);
       assert.equal(film.autoplay,!reduce);
       assert.ok(film.loop&&film.playsInline);
@@ -166,13 +164,8 @@ test("the header is the film: silent at first, with pause, sound and an optional
       if(reduce) assert.equal($("#youtube").href,data.youtube);
       if(film.paused) $("#play").click();
       assert.equal(film.paused,false);
-      // The page keeps its title back while the film shows its own.
-      const stage=$("#cinema").parentElement, at=seconds=>{Object.defineProperty(film,"currentTime",{value:seconds,writable:true,configurable:true});film.dispatchEvent(new w.Event("timeupdate"));};
-      assert.equal(stage.classList.contains("film-titles"),false);
-      at(3);film.dispatchEvent(new w.Event("playing"));
-      assert.ok(stage.classList.contains("film-titles")&&stage.classList.contains("film-on"));
-      at(data.filmTitles+.1);
-      assert.equal(stage.classList.contains("film-titles"),false);
+      film.dispatchEvent(new w.Event("playing"));
+      assert.ok($("#cinema").parentElement.classList.contains("film-on"));
       $("#play").click();
       assert.equal(film.paused,true);
       $("#sound").click();
@@ -182,8 +175,16 @@ test("the header is the film: silent at first, with pause, sound and an optional
       assert.equal($("#sound").getAttribute("aria-label"),"Turn sound off");
       $("#sound").click();
       assert.equal(film.muted,true);
-      assert.match($(".film-credit").textContent,/Scott Buckley.*CC-BY 4\.0.*scottbuckley\.com\.au$/);
-      assert.equal($(".film-credit a").href,"https://www.scottbuckley.com.au/");
+      // The music credit runs along the top of the film itself, once.
+      assert.equal(w.document.querySelectorAll(".film-credit").length,1);
+      assert.equal($(".film-credit").parentElement,$("#cinema").parentElement);
+      assert.equal($(".film-credit").textContent,data.filmCredit);
+      assert.deepEqual([...w.document.querySelectorAll(".film-credit a")].map(a=>a.href),["https://www.scottbuckley.com.au/","https://creativecommons.org/licenses/by/4.0/"]);
+      // The whole film has its own way in.
+      assert.equal($("#watch-film").hidden,false);
+      assert.match($("#watch-film").href,/campaign(-phone)?\.mp4/);
+      assert.equal($("#watch-film").textContent,"Watch the Film");
+      assert.equal($(".featured-endcap"),null);
       $("#play").click();
       w.MarvellLanguage.setLanguage("id");
       assert.equal($("#play").getAttribute("aria-label"),"Putar film");
@@ -233,7 +234,7 @@ test("Safari video requests get exact byte ranges",async()=>{
   assert.equal((await ask("bytes=0-1",{"if-range":'"old film"'})).status,200);
 });
 test("Five Skies rejects untrusted media URLs and invalid pricing",()=>{
-  for(const [key,value] of [["price_idr",0],["price_idr",-1],["price_idr",1.2],["price_idr","1000"],["still","https://external.example/image.jpg"],["detail","/assets/../other.jpg"]]){
+  for(const [key,value] of [["price_idr",0],["price_idr",-1],["price_idr",1.2],["price_idr","1000"],["image","https://external.example/image.jpg"],["detail","/assets/../other.jpg"]]){
     const data=read("five-skies");data.pieces[0][key]=value;
     assert.equal(validContent("five-skies",data),false);
   }
@@ -418,4 +419,14 @@ test("adding a sky asks fresh or artificial every time, and puts that one in the
     flowers("fresh").click();apply.click();await wait();
     assert.equal(Bag.read().map(l=>l.sku).sort().join(),[row.sku,row.artificialSku].sort().join());
   } finally {await settle(win);}
+});
+
+test("a formatted price is never read as a thousandth of itself",async()=>{
+  for (const [path,name] of [["product.html","formatRupiah"],["seasonal/seasonal-page.js","formatRupiah"],["assets/home.js","readRupiah"]]) {
+    const source=file(path), start=source.search(new RegExp("(?:function|const) "+name+"\\b"));
+    const body=source.slice(start,source.indexOf("\n}",start)+2);
+    const read=new Function(body+";return "+name)();
+    for (const [given,want] of [["Rp500.000",500000],["500.000",500000],["500,000",500000],["Rp1.500.000",1500000],[500000,500000],["500000",500000]])
+      assert.equal(name==="readRupiah"?read(given):read(given),name==="readRupiah"?want:"Rp"+want.toLocaleString("id-ID"),path+" "+given);
+  }
 });

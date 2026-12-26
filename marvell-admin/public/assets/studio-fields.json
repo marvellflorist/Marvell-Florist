@@ -1474,25 +1474,31 @@
     },
     {
       "name": "film",
-      "label": "Header film",
+      "label": "Header teaser",
       "widget": "file",
       "required": false,
       "hint": "Wide MP4 with its sound"
     },
     {
       "name": "filmPhone",
-      "label": "Header film · phone",
+      "label": "Header teaser · phone",
       "widget": "file",
       "required": false,
       "hint": "2:3 portrait MP4 with its sound"
     },
     {
-      "name": "filmTitles",
-      "label": "Seconds of titles inside the film",
-      "widget": "number",
+      "name": "fullFilm",
+      "label": "Full film",
+      "widget": "file",
       "required": false,
-      "min": 0,
-      "hint": "The page keeps its own title back until the film's titles are over."
+      "hint": "Opens from Watch the Film. Leave empty to hide the button."
+    },
+    {
+      "name": "fullFilmPhone",
+      "label": "Full film · phone",
+      "widget": "file",
+      "required": false,
+      "hint": "2:3 portrait MP4 with its sound"
     },
     {
       "name": "youtube",
@@ -1591,14 +1597,8 @@
           "widget": "image"
         },
         {
-          "name": "still",
-          "label": "02 · CGI film still",
-          "widget": "image",
-          "required": false
-        },
-        {
           "name": "detail",
-          "label": "03 · Close-up",
+          "label": "02 · Second photo",
           "widget": "image",
           "required": false
         },
@@ -1611,16 +1611,6 @@
           "value_type": "int",
           "required": false,
           "hint": "Only shown while the shop's own prices cannot be reached. Change real prices under Products & Stock."
-        },
-        {
-          "name": "caption",
-          "label": "Caption",
-          "widget": "string"
-        },
-        {
-          "name": "captionId",
-          "label": "Caption · ID",
-          "widget": "string"
         },
         {
           "name": "description",

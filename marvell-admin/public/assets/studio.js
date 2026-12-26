@@ -202,15 +202,13 @@
       if (media(image)) {const img=el("img");img.alt=title;img.src=media(image);preview.append(img);}
       preview.append(el("h3",title),el("p",description,"long"));
       if (name==="five-skies") {
-        const caption=t(item.caption,item.captionId);
-        if (caption) preview.append(el("p",caption));
         if (demo && Number.isSafeInteger(item.price_idr) && item.price_idr>0) {
           const rupiah = value => "Rp" + value.toLocaleString("id-ID");
           preview.append(el("p", t("Fresh flowers", "Bunga segar")+" · "+rupiah(item.price_idr)),
             el("p", t("Artificial flowers", "Bunga artifisial")+" · "+rupiah(Math.round(item.price_idr * 0.8))));
         }
-        const frames=[item.image,item.still,item.detail].filter(safeImage).length;
-        preview.append(el("p",frames+" / 3 "+t("images","foto")+" · "+(data.film?t("Film linked","Film ditautkan"):t("No film yet","Belum ada film"))));
+        const frames=[item.image,item.detail].filter(safeImage).length;
+        preview.append(el("p",frames+" / 2 "+t("images","foto")+" · "+(data.film?t("Film linked","Film ditautkan"):t("No film yet","Belum ada film"))));
         preview.append(el("strong",t(data.enquiry,data.enquiryId)),el("p",t(data.note,data.noteId)));
         if (demo) {
           const link=el("a",t("View collection draft ↗","Lihat draf koleksi ↗"));
