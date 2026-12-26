@@ -44,7 +44,7 @@
       heroImage:poster||products[0].src,
       poster,posterWide:data.poster,
       coverImage:byViewport(imagePath(data.coverPhone)&&data.coverPhone,imagePath(data.cover)&&data.cover)||poster||products[0].src,
-      film:data.film, filmPhone:data.filmPhone, youtube:data.youtube, lead:data.intro, leadId:data.introId, products,
+      film:data.film, filmPhone:data.filmPhone, youtube:data.youtube, filmCredit:data.filmCredit, lead:data.intro, leadId:data.introId, products,
       footerImage:products.at(-1).src,footerSlogan:data.pieces.at(-1).caption,footerSloganId:data.pieces.at(-1).captionId
     };
   }
@@ -68,10 +68,11 @@
     } catch {return "";}
   };
 
-  // The film is the header: silent, looping, with a pause button on the left.
-  // The YouTube mark on the right appears once Studio holds a link.
+  // The film is the header. It starts silent; pause, sound and the YouTube
+  // mark sit together on the left, like the About page. The mark appears once
+  // Studio holds a link.
   function mountFilm(event) {
-    const film=$("#film"), cinema=$("#cinema"), controls=$("#controls"), play=$("#play"), youtube=$("#youtube");
+    const film=$("#film"), cinema=$("#cinema"), controls=$("#controls"), play=$("#play"), sound=$("#sound"), youtube=$("#youtube");
     if (!film) return;
     const source=byViewport(filmPath(event.filmPhone)&&event.filmPhone,filmPath(event.film)&&event.film);
     if (!source) return;
@@ -80,15 +81,18 @@
     if (link) youtube.href=link;
     const calm=!!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || !!navigator.connection?.saveData;
     let stopped=calm;
+    const start=()=>film.play()?.catch?.(()=>{});
     function sync() {
       film.setAttribute("aria-label",event.title+" · "+t("Collection film","Film koleksi"));
       play.setAttribute("aria-label",film.paused?t("Play film","Putar film"):t("Pause film","Jeda film"));
       play.setAttribute("aria-pressed",String(!film.paused));
+      sound.setAttribute("aria-label",film.muted?t("Turn sound on","Nyalakan suara"):t("Turn sound off","Matikan suara"));
+      sound.setAttribute("aria-pressed",String(!film.muted));
       youtube.setAttribute("aria-label",t("Watch the film on YouTube","Tonton filmnya di YouTube"));
     }
     film.poster=event.poster||event.heroImage;
     film.muted=true;
-    for(const type of ["play","pause"]) film.addEventListener(type,sync);
+    for(const type of ["play","pause","volumechange"]) film.addEventListener(type,sync);
     window.addEventListener("marvell-language-change",sync);
     film.addEventListener("loadedmetadata",()=>{
       cinema.hidden=false;
@@ -99,18 +103,39 @@
     play.onclick=e=>{
       e.stopPropagation();
       stopped=!film.paused;
-      if (stopped) film.pause(); else film.play().catch(()=>{});
+      if (stopped) film.pause(); else start();
+    };
+    sound.onclick=e=>{
+      e.stopPropagation();
+      film.muted=!film.muted;
+      if (!film.muted && film.paused) {stopped=false;start();}
+      sync();
     };
     youtube.onclick=e=>e.stopPropagation();
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(entries=>{
         if (!entries[0].isIntersecting) {if (!film.paused) film.pause();}
-        else if (!stopped && film.paused) film.play().catch(()=>{});
+        else if (!stopped && film.paused) start();
       }).observe(cinema.parentElement);
     }
     sync();
     film.autoplay=!calm;
     film.src=source;
+  }
+
+  // The music is CC BY 4.0, so its credit stays on every page that plays it.
+  function creditFilm(event,target) {
+    if (!event.filmCredit || !filmPath(event.film) || target.querySelector(".film-credit")) return;
+    const line=document.createElement("p");
+    line.className="film-credit";
+    const [before,site]=event.filmCredit.split(/(?=www\.[a-z0-9.-]+$)/i);
+    line.textContent=before;
+    if (site) {
+      const link=document.createElement("a");
+      link.href="https://"+site;link.target="_blank";link.rel="noopener noreferrer";link.textContent=site;
+      line.append(link);
+    }
+    target.append(line);
   }
 
   // Home plays the same film while its hero picture is still the film's cover.
@@ -197,11 +222,13 @@
     });
   }
   function bindHome(event,target) {
+    creditFilm(event,target);
     const sync=()=>{labelCards(event,target);window.MarvellFavorites?.syncButtons?.(target)};
     window.addEventListener("marvell-language-change",sync);
     sync();
   }
   function bindCollection(event,target,updatePrices) {
+    creditFilm(event,target);
     mountChoice(target.querySelector("[data-featured-grid]"),undefined,kind => {
       $("#featured-lead").textContent=t(event.lead,event.leadId);
       labelCards(event,target,kind);

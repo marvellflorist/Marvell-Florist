@@ -4,25 +4,30 @@
 #home #cinema{z-index:2}
 #home #cinema::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#0e0b08b8 0%,#0e0b0866 20%,#0e0b0800 48%)}
 #cinema video{display:block;width:100%;height:100%;object-fit:cover}
-/* Pause on the left, YouTube on the right. */
-#controls{position:absolute;inset:auto 0 0;z-index:26;display:flex;justify-content:space-between;align-items:center;padding:0 clamp(8px,2.4vw,40px) clamp(10px,2vw,26px);color:#fff;pointer-events:none}
-#controls button,#controls a{display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;pointer-events:auto;filter:drop-shadow(0 1px 6px #0009)}
-#home #controls{padding-bottom:calc(clamp(26px,7vh,56px) - 13px)}
-#controls #youtube{margin-left:auto}
-#controls svg{display:block}
-#play svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-#youtube svg{width:26px;fill:currentColor}
-#controls :focus-visible{outline:1px solid currentColor;outline-offset:-4px}
-#play[aria-pressed=true] .play,#play[aria-pressed=false] .pause{display:none}
+/* Pause, sound and YouTube, drawn like the About page's controls. The right
+   corner belongs to the WhatsApp button. */
+#controls{position:absolute;left:clamp(8px,1.8vw,26px);bottom:clamp(8px,1.6vw,18px);z-index:26;display:flex;align-items:center;color:#f6efe6}
+#home #controls{bottom:calc(clamp(26px,7vh,56px) - 13px)}
+#controls button,#controls a{display:grid;place-items:center;width:34px;height:44px;margin:0;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;transition:opacity .18s ease}
+#controls button:hover,#controls a:hover{opacity:.72}
+#controls svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 4px #0008)}
+#controls #youtube{opacity:.78}
+#controls #youtube:hover{opacity:1}
+#youtube svg{fill:currentColor;stroke:none}
+#controls :focus-visible{outline:1px solid currentColor;outline-offset:-5px}
+#play[aria-pressed=true] .play,#play[aria-pressed=false] .pause,#sound[aria-pressed=true] .silent,#sound[aria-pressed=false] .audible{display:none}
+.film-credit{max-width:720px;margin:26px auto 0;padding:0 20px;font:400 11px/1.6 "Inter Tight",sans-serif;letter-spacing:.01em;text-align:center;color:rgba(47,41,35,.62)}
+.film-credit a{color:inherit;text-underline-offset:.2em}
 @media(min-width:769px){
-  /* The WhatsApp button sits in the same corner. */
-  #controls{padding-right:92px}
   .featured-campaign-hero:has(#cinema:not([hidden])) .featured-title-block{left:50%;right:auto;transform:translateX(-50%);width:min(86vw,620px);max-width:none;margin:0;text-align:center;align-items:center;justify-items:center}
   .featured-campaign-hero:has(#cinema:not([hidden])) .featured-title-block>*{margin-inline:auto;text-align:center}
 }
 @media(max-width:768px){
   .featured-campaign-hero #cinema{bottom:auto;aspect-ratio:2/3}
-  .featured-campaign-hero #controls{padding-right:80px}
+}
+@media(max-width:374px){
+  #controls{left:4px}
+  #controls button,#controls a{width:30px}
 }
 @media(min-width:1100px){
   .sky-flowers + [data-featured-grid],[data-featured-event-id="five-skies"] [data-featured-grid]{grid-template-columns:repeat(5,minmax(0,1fr))!important}

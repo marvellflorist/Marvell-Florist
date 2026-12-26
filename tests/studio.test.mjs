@@ -147,7 +147,7 @@ test("empty media and prices leave a real cover, one portrait and no guessed amo
   } finally {await settle(w);}
 });
 
-test("the header is the silent film with one pause button and an optional YouTube mark",async()=>{
+test("the header is the film: silent at first, with pause, sound and an optional YouTube mark",async()=>{
   for(const reduce of [false,true]) {
     const data=read("five-skies");
     data.youtube=reduce ? "https://youtu.be/abc123" : "";
@@ -161,13 +161,23 @@ test("the header is the silent film with one pause button and an optional YouTub
       film.dispatchEvent(new w.Event("loadedmetadata"));
       assert.equal($("#cinema").hidden,false);
       assert.equal($("#controls").hidden,false);
-      assert.equal(w.document.querySelectorAll("#controls button").length,1);
+      assert.deepEqual([...w.document.querySelectorAll("#controls > *")].map(node=>node.id),["play","sound","youtube"]);
       assert.equal($("#youtube").hidden,!reduce);
       if(reduce) assert.equal($("#youtube").href,data.youtube);
       if(film.paused) $("#play").click();
       assert.equal(film.paused,false);
       $("#play").click();
       assert.equal(film.paused,true);
+      $("#sound").click();
+      assert.equal(film.muted,false);
+      assert.equal(film.paused,false);
+      film.dispatchEvent(new w.Event("volumechange"));
+      assert.equal($("#sound").getAttribute("aria-label"),"Turn sound off");
+      $("#sound").click();
+      assert.equal(film.muted,true);
+      assert.match($(".film-credit").textContent,/Scott Buckley.*CC-BY 4\.0.*scottbuckley\.com\.au$/);
+      assert.equal($(".film-credit a").href,"https://www.scottbuckley.com.au/");
+      $("#play").click();
       w.MarvellLanguage.setLanguage("id");
       assert.equal($("#play").getAttribute("aria-label"),"Putar film");
       film.dispatchEvent(new w.Event("error"));
