@@ -4,7 +4,9 @@
   const $ = selector => document.querySelector(selector);
   const language = () => window.MarvellLanguage?.getLanguage?.() || document.documentElement.lang;
   const t = (en,id) => language()==="id" ? id : en;
-  const imagePath = path => typeof path==="string" && /^\/assets\/(?!.*\.\.)[\w./%()+, -]+\.(webp|png|jpe?g|avif|gif)$/i.test(path);
+  const imagePath = path => typeof path==="string" && /^\/(?:assets|media)\/(?!.*\.\.)[\w./%()+, -]+\.(webp|png|jpe?g|avif|gif)$/i.test(path);
+  const rupiahs = value => Number.isSafeInteger(value) && value>0 ? value : null;
+  const stockCode = value => /^[A-Z0-9]{2,6}-[0-9]{2,3}$/.test(value||"") ? value : "";
   const draft = ["marvell-florist-stage.pages.dev","localhost","127.0.0.1"].includes(location.hostname)
     && new URL(location.href).searchParams.get("draft")==="1";
 
@@ -33,9 +35,10 @@
     const products=data.pieces.map(piece=>({
       name:piece.name, nameId:piece.nameId, slug:piece.slug, src:piece.image,
       filters:filtersBySlug[piece.slug],
-      price:Number.isSafeInteger(piece.price_idr) && piece.price_idr>0 ? piece.price_idr : null,
+      price:rupiahs(piece.price_idr), artificialPrice:priceFor(piece.price_idr,"artificial"),
       description:piece.description, descriptionEn:piece.description, descriptionId:piece.descriptionId,
-      purchaseMode:"consultation",
+      sku:stockCode(piece.sku), artificialSku:stockCode(piece.artificialSku),
+      purchaseMode:stockCode(piece.sku) ? "direct" : "consultation",
       additionalImages:[piece.still,piece.detail].filter(imagePath).map(image=>({image,usage:"both"}))
     }));
     const poster=byViewport(imagePath(data.posterPhone)&&data.posterPhone,imagePath(data.poster)&&data.poster)||"";
@@ -48,11 +51,24 @@
       footerImage:products.at(-1).src,footerSlogan:data.pieces.at(-1).caption,footerSloganId:data.pieces.at(-1).captionId
     };
   }
+  // The shop's own prices win over the ones written in Studio, so a price is
+  // only ever changed in one place. The page never waits long for them.
+  async function livePrices(event) {
+    const asked=window.MarvellShop?.getCatalog?.();
+    if (!asked) return;
+    const catalog=await Promise.race([asked,new Promise(done=>setTimeout(done,1500))]);
+    const rows=new Map((catalog?.products||[]).map(row=>[row.sku,row]));
+    for (const product of event.products) {
+      product.price=rupiahs(rows.get(product.sku)?.price_idr) ?? product.price;
+      product.artificialPrice=rupiahs(rows.get(product.artificialSku)?.price_idr) ?? product.artificialPrice;
+    }
+  }
   let pending;
   async function extend(catalog) {
     pending ||= load().catch(()=>null);
     const skies=await pending;
     if (!skies) return catalog;
+    await livePrices(skies).catch(()=>{});
     const rest=(catalog?.events||[]).filter(event=>event.id!==skies.id);
     return {...catalog,events:[skies,...rest]};
   }
@@ -147,20 +163,23 @@
     if (event && (!hero || hero===event.posterWide)) mountFilm(event);
   }
 
-  // One fresh price per bouquet. Never use a price supplied in a link.
-  function priceFor(fresh, kind) {
-    if (!Number.isSafeInteger(fresh) || fresh <= 0) return null;
-    return kind === "artificial" ? Math.round(fresh * 0.8) : fresh;
+  // Never use a price supplied in a link. A bare number is a fresh price, and
+  // an artificial version without its own costs 20% less.
+  function priceFor(item, kind) {
+    const fresh = rupiahs(item && typeof item === "object" ? item.price : item);
+    if (kind !== "artificial") return fresh;
+    return rupiahs(item?.artificialPrice) ?? (fresh && Math.round(fresh * 0.8));
   }
+  const skuFor = (item, kind) => (kind === "artificial" ? item?.artificialSku : item?.sku) || "";
   const choice = () => new URL(location.href).searchParams.get("flowers") === "artificial" ? "artificial" : "fresh";
   const label = kind => kind === "artificial" ? t("Artificial flowers","Bunga artifisial") : t("Fresh flowers","Bunga segar");
   const rupiah = price => price ? "Rp" + price.toLocaleString("id-ID") : "";
-  function withChoice(href, kind, fresh) {
+  function withChoice(href, kind, item) {
     const url = new URL(href,location.href);
     if (kind === "artificial") url.searchParams.set("flowers",kind);
     else url.searchParams.delete("flowers");
-    if (fresh !== undefined) {
-      const amount = priceFor(fresh,kind);
+    if (item !== undefined) {
+      const amount = priceFor(item,kind);
       if (amount) url.searchParams.set("price",rupiah(amount));
       else url.searchParams.delete("price");
     }
@@ -169,24 +188,29 @@
 
   // The wishlist keys entries by URL. Use the same URL from the grid and
   // detail page, regardless of language, redirects or a stale price parameter.
-  function syncFavorite(button, title, category, image, fresh, kind) {
+  function syncFavorite(button, title, category, image, item, kind) {
     if (!button) return;
     const params = new URLSearchParams({category,title,image});
     if (draft) params.set("draft","1");
     const href = withChoice("/product.html?"+params, kind);
     button.dataset.favoriteHref = href;
     button.dataset.favoriteTitle = title+" · "+label(kind);
-    button.dataset.favoritePrice = rupiah(priceFor(fresh,kind));
+    button.dataset.favoritePrice = rupiah(priceFor(item,kind));
+    if (skuFor(item,kind)) {
+      button.dataset.favoriteSku = skuFor(item,kind);
+      button.dataset.favoritePurchaseMode = "direct";
+    }
     button.dataset.favoriteId = window.MarvellFavorites?.buildItemId?.({href}) || "href:"+href;
   }
 
-  function mountChoice(before, fresh, refresh) {
+  function mountChoice(before, item, refresh) {
     const field = document.createElement("fieldset");
     field.className = "sky-flowers";
     field.innerHTML = '<legend></legend>' + ["fresh","artificial"].map(kind =>
       '<label><input type="radio" name="sky-flowers" value="'+kind+'"><span></span></label>'
-    ).join("");
+    ).join("") + '<p class="sky-flowers-note" aria-live="polite" hidden></p>';
     before.before(field);
+    const note = field.querySelector("p");
     function sync() {
       const current = choice();
       field.querySelector("legend").textContent = t("Flower type","Jenis bunga");
@@ -194,11 +218,15 @@
         input.checked = input.value === current;
         input.nextElementSibling.textContent = label(input.value);
       });
+      note.hidden = current !== "artificial";
+      note.textContent = note.hidden ? "" : t(
+        "Artificial flowers may differ from the photos in flower shapes, colours and arrangement. The photos show the fresh-flower version.",
+        "Bunga artifisial dapat berbeda dari foto dalam bentuk, warna, dan susunannya. Foto menampilkan versi bunga segar.");
       refresh(current);
     }
     field.addEventListener("change", e => {
       if (!e.target.checked) return;
-      history.replaceState(history.state, "", withChoice(location.href,e.target.value,fresh));
+      history.replaceState(history.state, "", withChoice(location.href,e.target.value,item));
       sync();
     });
     window.addEventListener("marvell-language-change",sync);
@@ -210,15 +238,15 @@
     target.querySelectorAll("[data-featured-card]").forEach(card=>{
       const row=event.products[Number(card.dataset.featuredIndex)];
       const name=t(row.name,row.nameId) || row.name;
-      const amount=rupiah(priceFor(row.price,kind));
+      const amount=rupiah(priceFor(row,kind));
       (card.querySelector(".featured-product-name a") || card.querySelector(".featured-product-name")).textContent=name;
       card.querySelector(".featured-product-price").textContent=amount || t("Price on request","Harga sesuai permintaan");
       card.querySelectorAll(".featured-product-link, .featured-product-name a").forEach(link=>{
         if (link.classList.contains("featured-product-link")) link.setAttribute("aria-label",name);
-        link.href=withChoice(link.href,kind,row.price);
+        link.href=withChoice(link.href,kind,row);
       });
       const save=card.querySelector("[data-favorite-toggle]");
-      syncFavorite(save,row.name,event.title,row.src,row.price,kind);
+      syncFavorite(save,row.name,event.title,row.src,row,kind);
     });
   }
   function bindHome(event,target) {
@@ -243,6 +271,6 @@
       requestAnimationFrame(()=>card?.scrollIntoView?.({block:"center"}));
     }
   }
-  window.MarvellSkies={extend,bindCollection,bindHome,mountFilm,draft,priceFor,choice,label,withChoice,mountChoice,syncFavorite};
+  window.MarvellSkies={extend,bindCollection,bindHome,mountFilm,draft,priceFor,skuFor,choice,label,withChoice,mountChoice,syncFavorite};
   mountHome();
 })();

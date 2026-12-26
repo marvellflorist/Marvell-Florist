@@ -911,7 +911,7 @@ function buildFeaturedPriceFilterConfig(eventConfig, items) {
   if (eventConfig?.enablePriceFilter === false) return null;
   const prices = items
     .flatMap(item => eventConfig?.id === "five-skies"
-      ? [item.price, window.MarvellSkies.priceFor(item.price,"artificial")] : [item?.price])
+      ? [item.price, window.MarvellSkies.priceFor(item,"artificial")] : [item?.price])
     .map(parseFeaturedNumericPrice)
     .filter((value) => Number.isFinite(value));
   const explicitMin = Number.isFinite(Number(eventConfig?.priceMin)) && Number(eventConfig.priceMin) > 0
@@ -1418,7 +1418,7 @@ function initializeDedicatedFeaturedFilters(scopeRoot, eventConfig, eventProduct
     });
   }
   if (eventConfig?.id === "five-skies") return kind => {
-    records.forEach(record => { record.price = window.MarvellSkies.priceFor(record.item.price,kind); });
+    records.forEach(record => { record.price = window.MarvellSkies.priceFor(record.item,kind); });
     applyFilters();
   };
 }

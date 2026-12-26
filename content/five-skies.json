@@ -17,6 +17,8 @@
   "pieces": [
     {
       "slug": "dawn",
+      "sku": "SB-02",
+      "artificialSku": "SB-12",
       "name": "Dawn",
       "nameId": "Fajar",
       "image": "/assets/five-skies/dawn.webp",
@@ -30,6 +32,8 @@
     },
     {
       "slug": "morning",
+      "sku": "SB-03",
+      "artificialSku": "SB-13",
       "name": "Morning",
       "nameId": "Pagi",
       "image": "/assets/five-skies/morning.webp",
@@ -43,6 +47,8 @@
     },
     {
       "slug": "noon",
+      "sku": "SB-01",
+      "artificialSku": "SB-11",
       "name": "Noon",
       "nameId": "Siang",
       "image": "/assets/five-skies/noon.webp",
@@ -56,6 +62,8 @@
     },
     {
       "slug": "dusk",
+      "sku": "SB-04",
+      "artificialSku": "SB-14",
       "name": "Dusk",
       "nameId": "Senja",
       "image": "/assets/five-skies/dusk.webp",
@@ -69,6 +77,8 @@
     },
     {
       "slug": "evening",
+      "sku": "SB-05",
+      "artificialSku": "SB-15",
       "name": "Evening",
       "nameId": "Malam",
       "image": "/assets/five-skies/evening.webp",

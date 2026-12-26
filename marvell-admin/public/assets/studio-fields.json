@@ -1558,6 +1558,16 @@
           "widget": "string"
         },
         {
+          "name": "sku",
+          "label": "Stock code · fresh",
+          "widget": "string"
+        },
+        {
+          "name": "artificialSku",
+          "label": "Stock code · artificial",
+          "widget": "string"
+        },
+        {
           "name": "name",
           "label": "Name",
           "widget": "string"
@@ -1592,7 +1602,7 @@
           "step": 1,
           "value_type": "int",
           "required": false,
-          "hint": "Enter the fresh price in rupiah. Artificial flowers are automatically 20% less."
+          "hint": "Only shown while the shop's own prices cannot be reached. Change real prices under Products & Stock."
         },
         {
           "name": "caption",

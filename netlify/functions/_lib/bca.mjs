@@ -1,21 +1,44 @@
 import { env, config, isCommerceTestMode, isSupabaseConfigured } from "./env.mjs";
 
 import { snapReady } from "./snap-sandbox.mjs";
+import { midtransReady } from "./midtrans.mjs";
 
-// The account is only disclosed on a valid, unexpired invoice.
+const onlineShop = () => isSupabaseConfigured() && /^https:\/\//.test(config.siteOrigin) && !isCommerceTestMode();
+
+// The account is only disclosed on a valid, unexpired invoice. The owner enters
+// it in the admin; the older BCA_* variables still work where they are set.
 export function beneficiary() {
+  if (env("MARVELL_SNAP_SANDBOX") === "true" || !onlineShop()) return null;
+  if (env("BANK_TRANSFERS_ENABLED") === "true") {
+    const account = env("BANK_ACCOUNT_NUMBER"), name = env("BANK_ACCOUNT_NAME");
+    return /^\d{8,20}$/.test(account) && name ? { bank: env("BANK_NAME", "BCA"), account, name } : null;
+  }
   const account = env("BCA_ACCOUNT_NUMBER");
   const name = env("BCA_BENEFICIARY");
-  if (env("MARVELL_SNAP_SANDBOX") === "true" || env("BCA_TRANSFERS_ENABLED") !== "true" || !isSupabaseConfigured() ||
-      !/^\d{10}$/.test(account) || !/^(?:CV\.?\s+MARVELL FLORIST|MARVELL FLORIST\s+CV\.?)$/i.test(name) ||
-      !/^https:\/\//.test(config.siteOrigin) || isCommerceTestMode()) return null;
-  return { account, name };
+  if (env("BCA_TRANSFERS_ENABLED") !== "true" || !/^\d{10}$/.test(account) ||
+      !/^(?:CV\.?\s+MARVELL FLORIST|MARVELL FLORIST\s+CV\.?)$/i.test(name)) return null;
+  return { bank: "BCA", account, name };
 }
+
+const staticQris = () => env("QRIS_ENABLED") === "true" && onlineShop() &&
+  /^\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)$/.test(env("QRIS_IMAGE")) && Boolean(env("QRIS_MERCHANT"));
 
 export function publicPaymentConfig() {
   if (snapReady()) return { enabled:true, provider:"snap_sandbox", checkout_mode:"invoice" };
-  const enabled = Boolean(beneficiary());
-  return { enabled, provider: enabled ? "bca_transfer" : null, checkout_mode: enabled ? "invoice" : "consult" };
+  const methods = [];
+  if (midtransReady()) methods.push("midtrans");
+  if (beneficiary()) methods.push("transfer");
+  if (staticQris() || (methods.includes("transfer") && env("BCA_QRIS_ONLINE_APPROVED") === "true")) methods.push("qris");
+  const enabled = methods.length > 0;
+  return { enabled, provider: enabled ? (methods[0] === "midtrans" ? "midtrans" : "bca_transfer") : null,
+    checkout_mode: enabled ? "invoice" : "consult", methods };
+}
+
+/** One set fee makes the total final at checkout. Otherwise it is a range. */
+export function deliveryTerms() {
+  const flat = env("DELIVERY_FLAT_IDR");
+  if (env("DELIVERY_MODE") === "flat" && /^\d{1,7}$/.test(flat)) return { fee: Number(flat), estimate: null };
+  return { fee: null, estimate: deliveryEstimate() };
 }
 
 // Only a guide for Batam deliveries. Never use these values to collect money.
@@ -32,17 +55,22 @@ export function pendingEstimate(row) {
   return { low: row.delivery_low_idr, high: row.delivery_high_idr, until: row.delivery_review_until };
 }
 
+/** True while this order can still be paid, whichever way that happens. */
+export const payable = (row, now = Date.now()) => !pendingEstimate(row) && row.payment_provider === "bca_transfer" &&
+  row.status === "pending_payment" && Boolean(row.transfer_due_at) && Date.parse(row.transfer_due_at) > now;
+
 export function transferDetails(row, now = Date.now()) {
-  if (pendingEstimate(row) || row.payment_provider !== "bca_transfer" || row.status !== "pending_payment" ||
-      !row.transfer_due_at || !(Date.parse(row.transfer_due_at) > now)) return null;
-  return beneficiary();
+  return payable(row, now) ? beneficiary() : null;
 }
 
 // Use only the bank-issued image, after approval for private online invoices.
 // Never encode a bank account or alter a merchant QR to simulate dynamic QRIS.
 export function qrisDetails(row, now = Date.now()) {
+  const withinLimit = Number.isSafeInteger(row.total_idr) && row.total_idr >= 1 && row.total_idr <= 10000000;
+  if (staticQris()) return payable(row, now) && withinLimit
+    ? { merchant: env("QRIS_MERCHANT"), image: env("QRIS_IMAGE") } : null;
   if (!transferDetails(row, now) || env("BCA_QRIS_ONLINE_APPROVED") !== "true" ||
-      !Number.isSafeInteger(row.total_idr) || row.total_idr < 1 || row.total_idr > 10000000) return null;
+      !withinLimit) return null;
   const png = env("BCA_QRIS_PNG_BASE64");
   const merchant = env("BCA_QRIS_DISPLAY_NAME");
   if (!/^MARVELL FLORIST(?: QR)?$/i.test(merchant) ||

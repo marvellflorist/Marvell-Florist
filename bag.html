@@ -618,7 +618,7 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
                 <div class="bag-payment-options" aria-label="Possible payment methods at checkout">
                   <span class="bag-payment-logo"><img src="/assets/payment-logos/bca.png" alt="BCA" loading="lazy" decoding="async"></span>
                 </div>
-                <p class="bag-payment-note" data-bag-payment-note>Use QRIS only if it appears on your private invoice. Check the recipient and total before paying. If checkout is unavailable, contact us on WhatsApp.</p>
+                <p class="bag-payment-note" data-bag-payment-note></p>
               </section>
 
               <details class="bag-help">
@@ -687,7 +687,22 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
         }
         return links;
       })
-      .catch(() => new Map());
+      .catch(() => new Map())
+      .then(async (links) => {
+        // The Five Skies are kept in a file of their own.
+        try {
+          const skies = await (await fetch("/content/five-skies.json")).json();
+          for (const piece of skies.pieces) for (const [sku, artificial] of [[piece.sku, false], [piece.artificialSku, true]]) {
+            const url = new URL("/product", window.location.origin);
+            url.searchParams.set("category", skies.title + " Collection");
+            url.searchParams.set("title", piece.name);
+            url.searchParams.set("image", piece.image);
+            if (artificial) url.searchParams.set("flowers", "artificial");
+            if (sku) links.set(sku, url.pathname + url.search);
+          }
+        } catch (_error) {}
+        return links;
+      });
     return featuredLinksPromise;
   }
 
@@ -736,10 +751,6 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
     el("[data-bag-call-label]").textContent = t("Call us", "Telepon kami");
     el("[data-bag-whatsapp-label]").textContent = t("Message Marvell", "Hubungi Marvell");
     el("[data-bag-payment-label]").textContent = t("Payment options", "Pilihan pembayaran");
-    el("[data-bag-payment-note]").textContent = t(
-      "Use QRIS only if it appears on your private invoice. Check the recipient and total before paying. If checkout is unavailable, contact us on WhatsApp.",
-      "Gunakan QRIS hanya jika tercantum di tagihan pribadi Anda. Periksa nama penerima dan total sebelum membayar. Hubungi kami melalui WhatsApp jika checkout belum tersedia."
-    );
   }
 
   function renderEmpty() {
@@ -862,15 +873,15 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
     if (!cart.lines.length) return renderEmpty();
 
     const catalog = await catalogPending;
-    const sandboxEnabled = catalog.payments?.enabled === true;
+    const canCheckout = catalog.payments?.enabled === true;
     const action = el("[data-cart-checkout]");
-    action.textContent = sandboxEnabled
-      ? t("Continue to sandbox checkout", "Lanjut ke checkout sandbox")
+    action.textContent = canCheckout
+      ? t("Checkout", "Checkout")
       : t("Consult via WhatsApp", "Konsultasi via WhatsApp");
     const pieces = cart.lines.map(({ name, sku, quantity }) => `${name} (${sku}) ×${quantity}`).join(", ");
     const message = t(`Hello, I would like to order: ${pieces}`, `Halo, saya ingin memesan: ${pieces}`);
-    action.href = sandboxEnabled ? "/checkout.html" : `https://wa.me/6281275017456?text=${encodeURIComponent(message)}`;
-    el("[data-bag-payment-section]").hidden = !sandboxEnabled;
+    action.href = canCheckout ? "/checkout" : `https://wa.me/6281275017456?text=${encodeURIComponent(message)}`;
+    renderPaymentMethods(canCheckout ? catalog.payments.methods : null);
     setMode("filled");
 
     const notice = el("[data-cart-notice]");
@@ -884,21 +895,41 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
       notice.innerHTML = "";
     }
 
-    const orderPlanMarkup = sandboxEnabled ? renderOrderPlan() : "";
+    const orderPlanMarkup = canCheckout ? renderOrderPlan() : "";
     el("[data-cart-lines]").innerHTML = cart.lines.map((line) => lineMarkup(line, featuredLinks, orderPlanMarkup)).join("");
     el("[data-cart-item-count]").textContent = t(
-      `${cart.lines.length} ${cart.lines.length === 1 ? "saved arrangement" : "saved arrangements"}`,
+      `${cart.lines.length} ${cart.lines.length === 1 ? "arrangement" : "arrangements"}`,
       `${cart.lines.length} rangkaian`
     );
     el("[data-cart-subtotal]").textContent = formatIdr(cart.subtotal_idr);
     const estimate = cart.delivery_estimate;
     const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
     el("[data-cart-delivery-label]").textContent = estimate ? t("Est. delivery", "Estimasi ongkir") : t("Delivery", "Pengantaran");
-    el("[data-cart-delivery]").textContent = estimate ? range(0) : (sandboxEnabled
-      ? t("Confirmed at checkout", "Dikonfirmasi saat checkout")
-      : t("Confirmed in consultation", "Dikonfirmasi saat konsultasi"));
+    const delivering = window.MarvellBag?.readOrderPlan?.()?.fulfilment === "delivery";
+    el("[data-cart-delivery]").textContent = estimate ? range(0)
+      : !canCheckout ? t("Confirmed in consultation", "Dikonfirmasi saat konsultasi")
+      : !delivering ? t("Collected in store", "Diambil di toko")
+      : cart.delivery_fee_idr > 0 ? formatIdr(cart.delivery_fee_idr) : t("Free", "Gratis");
     el("[data-cart-total-label]").textContent = estimate ? t("Est. total", "Estimasi total") : t("Total", "Total");
     el("[data-cart-total]").textContent = estimate ? range(cart.subtotal_idr) : formatIdr(cart.total_idr);
+  }
+
+  /** Only the ways to pay that are switched on, never a promise of others. */
+  function renderPaymentMethods(methods) {
+    const section = el("[data-bag-payment-section]");
+    section.hidden = !methods?.length;
+    if (section.hidden) return;
+    const online = methods.includes("midtrans");
+    const logos = [
+      ...(online || methods.includes("qris") ? [["qris", "QRIS"]] : []),
+      ...(online ? [["gopay", "GoPay"]] : []),
+      ...(methods.includes("transfer") ? [["bca", "BCA"]] : [])
+    ];
+    el(".bag-payment-options").innerHTML = logos.map(([file, name]) =>
+      `<span class="bag-payment-logo"><img src="/assets/payment-logos/${file}.png" alt="${name}" loading="lazy" decoding="async"></span>`).join("");
+    el("[data-bag-payment-note]").textContent = online
+      ? t("Pay on a secure page and your order is confirmed at once.", "Bayar di halaman aman dan pesanan Anda langsung terkonfirmasi.")
+      : t("You will see the payment details after checkout. Check the account name before you send.", "Detail pembayaran muncul setelah checkout. Cocokkan nama rekening sebelum mengirim.");
   }
 
   /**

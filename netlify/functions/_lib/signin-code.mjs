@@ -23,7 +23,7 @@
 import { sendTransactionalEmail } from "./brevo.mjs";
 import { config as settings } from "./env.mjs";
 
-function escapeHtml(value) {
+export function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -83,7 +83,7 @@ const PHOTOGRAPH = { path: "/email/my-marvell-welcome.jpg", width: 520, height: 
 function assetUrl({ path }) {
   return `${settings.emailAssetOrigin}${path}`;
 }
-const TEXT_STACK = "Helvetica Neue, Helvetica, Arial, sans-serif";
+export const TEXT_STACK = "Helvetica Neue, Helvetica, Arial, sans-serif";
 
 /**
  * Every image carries width and height as attributes as well as in the style.
@@ -107,8 +107,8 @@ const BENEFITS = [
   "Keep your details and preferences ready, so ordering takes a moment."
 ];
 
-const PARAGRAPH = `margin:0 0 20px;font-family:${TEXT_STACK};font-size:15px;line-height:1.7;color:#211d19;`;
-const QUIET = `margin:0;font-family:${TEXT_STACK};font-size:12px;line-height:1.7;color:#817970;`;
+export const PARAGRAPH = `margin:0 0 20px;font-family:${TEXT_STACK};font-size:15px;line-height:1.7;color:#211d19;`;
+export const QUIET = `margin:0;font-family:${TEXT_STACK};font-size:12px;line-height:1.7;color:#817970;`;
 
 /**
  * The wordmark, and the card it sits on.
@@ -118,7 +118,7 @@ const QUIET = `margin:0;font-family:${TEXT_STACK};font-size:12px;line-height:1.7
  * alt text is the name, so an account holder who blocks images still reads
  * who wrote to them before anything else.
  */
-function shell(contents) {
+export function shell(contents) {
   return `
     <div style="background:#f8f6f2;padding:36px 16px;font-family:${TEXT_STACK};color:#211d19;">
       <div style="max-width:520px;margin:0 auto;background:#fff;">

@@ -259,7 +259,7 @@ header, header::before, header::after {
         <span data-summary-total-label>Total</span>
         <span data-summary-total>—</span>
       </div>
-      <button class="shop-btn is-full" type="submit" data-checkout-submit>Get BCA payment options</button>
+      <button class="shop-btn is-full" type="submit" data-checkout-submit>Continue to payment</button>
       <p class="shop-lede" style="font-size:12px;line-height:1.65;" data-payment-note></p>
     </aside>
   </form>
@@ -365,7 +365,7 @@ header, header::before, header::after {
     setText("[data-summary-subtotal-label]", t("Subtotal", "Subtotal"));
     setText("[data-summary-delivery-label]", t("Delivery", "Pengantaran"));
     setText("[data-summary-total-label]", t("Total", "Total"));
-    setText("[data-checkout-submit]", t("Get BCA payment options", "Lihat pilihan pembayaran BCA"));
+    setText("[data-checkout-submit]", t("Continue to payment", "Lanjut ke pembayaran"));
     document.querySelectorAll("[data-optional-3],[data-optional-4],[data-optional-5]")
       .forEach((node) => { node.textContent = t("optional", "opsional"); });
   }
@@ -381,7 +381,21 @@ header, header::before, header::after {
   function submitLabel() {
     if (payments.provider === "snap_sandbox") return t("Create test invoice","Buat tagihan uji coba");
     return cart?.delivery_estimate ? t("Request delivery quote","Minta konfirmasi ongkir")
-      : t("Get BCA payment options", "Lihat pilihan pembayaran BCA");
+      : t("Continue to payment", "Lanjut ke pembayaran");
+  }
+
+  /** Names only the ways to pay that are really switched on. */
+  function paymentNote() {
+    const methods = payments.methods || [];
+    const names = [
+      ...(methods.includes("midtrans") ? ["QRIS", "GoPay", t("virtual account","virtual account"), t("card","kartu")] : []),
+      ...(methods.includes("qris") && !methods.includes("midtrans") ? ["QRIS"] : []),
+      ...(methods.includes("transfer") ? [t("bank transfer","transfer bank")] : [])
+    ];
+    const last = names.pop();
+    const list = names.length ? names.join(", ") + t(" or "," atau ") + last : last;
+    return (list ? t("Pay by ","Bayar lewat ") + list + ". " : "") +
+      t("We hold your pieces while you pay.","Rangkaian Anda kami simpan selama Anda membayar.");
   }
 
   function renderSummary() {
@@ -415,10 +429,9 @@ header, header::before, header::after {
       return;
     }
     setText("[data-payment-note]", estimate ? t(
-      "Batam delivery is estimated. Send your address for a final quote. We’ll ask before exceeding the range. Wait for the invoice before paying.",
-      "Ongkir Batam masih berupa estimasi. Kirim alamat untuk konfirmasi biaya. Kami akan meminta persetujuan jika ongkir melebihi estimasi. Tunggu tagihan sebelum membayar."
-    ) : t("Review your total. Choose one payment method on your invoice.",
-      "Periksa total. Pilih satu metode pembayaran di tagihan Anda."));
+      "We confirm the delivery fee to your address first, usually within this range. You pay after that.",
+      "Kami pastikan dulu ongkir ke alamat Anda, biasanya dalam kisaran ini. Pembayaran dilakukan setelahnya."
+    ) : paymentNote());
   }
 
   function showNotice(message, isError = true, corrections = []) {

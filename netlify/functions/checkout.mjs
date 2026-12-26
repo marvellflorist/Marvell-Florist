@@ -1,4 +1,4 @@
-/** POST /api/checkout — reserve a live SKU and issue a private BCA invoice. */
+/** POST /api/checkout — reserve the pieces and open a private page to pay on. */
 import { ok, fail, serverError, methodNotAllowed, readJsonBody, clientIp } from "./_lib/http.mjs";
 import {
   cleanText,
@@ -17,6 +17,7 @@ import { publicPaymentConfig } from "./_lib/bca.mjs";
 import { checkRateLimit } from "./_lib/ratelimit.mjs";
 import { priceCart } from "./_lib/pricing.mjs";
 import { subscribeContact } from "./_lib/brevo.mjs";
+import { dispatchPendingNotifications } from "./_lib/admin-notifications.mjs";
 import { newReceiptToken, receiptTokenHash } from "./_lib/receipt-tokens.mjs";
 
 async function captureOrderAttribution(db, sessionId, orderId) {
@@ -178,7 +179,7 @@ export default async (request, context) => {
       p_customer: priced.delivery_estimate ? {
         ...customer, delivery_low_idr: priced.delivery_estimate.low,
         delivery_high_idr: priced.delivery_estimate.high
-      } : customer,
+      } : { ...customer, delivery_fee_final: customer.delivery_method === "delivery" },
       p_items: priced.lines.map((line) => ({
         sku: line.sku,
         quantity: line.quantity,
@@ -187,7 +188,7 @@ export default async (request, context) => {
         selected_options: {},
         production_instructions: ""
       })),
-      p_delivery_fee_idr: 0,
+      p_delivery_fee_idr: priced.delivery_fee_idr ?? 0,
       p_expected_subtotal_idr: priced.subtotal_idr,
       p_reservation_minutes: appConfig.reservationTtlMinutes
     };
@@ -223,13 +224,22 @@ export default async (request, context) => {
 
     // Optional measurement is separate from the order/payment path.
     const attribution = captureOrderAttribution(supabase, body.analytics_session_id, created.order_id);
-    if (typeof context?.waitUntil === "function") context.waitUntil(attribution);
-    // Without Netlify's waitUntil (plain local tests), analytics may fail
-    // closed. Checkout never waits for it.
+    // The database queued one email for the customer and one for the shop.
+    // Whatever cannot be sent now is retried by the scheduled job.
+    const mail = appConfig.brevoApiKey
+      ? dispatchPendingNotifications({ orderId: created.order_id, limit: 10 })
+          .catch((error) => console.error("[checkout] order email", error?.code || "error"))
+      : null;
+    if (typeof context?.waitUntil === "function") {
+      context.waitUntil(attribution);
+      if (mail) context.waitUntil(mail);
+    }
+    // Without waitUntil (plain local tests), analytics may fail closed.
+    // Checkout never waits for either.
 
     // Marketing consent is a side errand; it must never fail a paid order.
     if (publicPaymentConfig().provider !== "snap_sandbox" && (customer.email_opt_in || customer.whatsapp_opt_in)) {
-      subscribeContact({
+      const optIn = subscribeContact({
         email: customer.email,
         firstName: customer.customer_name.split(" ")[0] || "",
         phone: customer.whatsapp_opt_in ? customer.phone : "",
@@ -237,6 +247,7 @@ export default async (request, context) => {
         whatsappOptIn: customer.whatsapp_opt_in,
         source: "checkout"
       }).catch((error) => console.error("[checkout] newsletter opt-in failed", error?.message));
+      if (typeof context?.waitUntil === "function") context.waitUntil(optIn);
     }
 
     return ok({

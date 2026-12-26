@@ -342,7 +342,7 @@ test("an unknown product slug shows a not-found state", async () => {
 test("cart page renders server-priced lines and totals", async () => {
   const { document } = await renderPage("bag.html", {
     url: "https://marvellflorist.com/bag",
-    catalog: { ...catalogWith([product()]), payments: { enabled: true } },
+    catalog: { ...catalogWith([product()]), payments: { enabled: true, methods: ["transfer", "qris"] } },
     bag: [{ sku: "ST-01", quantity: 2 }],
     cartResponse: {
       ok: true,
@@ -368,11 +368,12 @@ test("cart page renders server-priced lines and totals", async () => {
   assert.equal(document.querySelector("[data-cart-subtotal]").textContent, "Rp1.700.000");
   assert.equal(document.querySelector("[data-cart-total]").textContent, "Rp1.700.000");
   assert.equal(lines[0].querySelectorAll(".bag-card-price").length, 1, "one product price");
-  assert.equal(document.querySelector(".bag-filled-side .bag-info-box [data-cart-checkout]")?.getAttribute("href"), "/checkout.html");
+  assert.equal(document.querySelector(".bag-filled-side .bag-info-box [data-cart-checkout]")?.getAttribute("href"), "/checkout");
+  assert.equal(document.querySelector("[data-cart-checkout]").textContent, "Checkout");
   assert.equal(document.querySelector(".bag-selections [data-cart-checkout]"), null, "checkout does not sit under the products");
   assert.equal(document.querySelector("[data-bag-payment-label]").textContent, "Payment options");
-  assert.match(document.querySelector("[data-bag-payment-note]").textContent, /QRIS only if it appears on your private invoice/);
-  assert.deepEqual([...document.querySelectorAll(".bag-payment-options img")].map((img) => img.alt), ["BCA"]);
+  assert.match(document.querySelector("[data-bag-payment-note]").textContent, /Check the account name before you send/);
+  assert.deepEqual([...document.querySelectorAll(".bag-payment-options img")].map((img) => img.alt), ["QRIS", "BCA"], "only the methods that are switched on");
   assert.equal(document.querySelector(".bag-help").open, false, "help starts as a compact accordion");
   assert.match(document.querySelector("[data-bag-help-copy]").textContent, /Monday to Saturday in Batam/);
 });
@@ -881,7 +882,7 @@ test("Batam delivery gives a range in the bag and checkout, pickup removes the e
   await new Promise(resolve => setTimeout(resolve,30));
   assert.equal(field("data-summary-total").textContent,"Rp850.000");
   assert.equal(field("data-delivery-address-field").hidden,true);
-  assert.match(field("data-checkout-submit").textContent,/BCA/);
+  assert.match(field("data-checkout-submit").textContent,/Continue to payment/);
   const wa = await renderPage("checkout.html",{...opts,catalog:catalogWith([product()])});
   assert.match(wa.document.querySelector("[data-checkout-blocked]").textContent,/Online payment is not available/);
 });

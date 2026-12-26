@@ -2641,6 +2641,8 @@ async function loadFeaturedItems() {
           // Retail opt-in. Absent on everything published so far, which is
           // what keeps the archive on the consultation path.
           sku: String(product?.sku || "").trim(),
+          artificialSku: String(product?.artificialSku || "").trim(),
+          artificialPrice: product?.artificialPrice ?? null,
           purchaseMode: String(product?.purchaseMode || "").trim(),
           ...normalizeLocalizedDescriptionFields(product),
           filters: product?.filters && typeof product.filters === "object" ? product.filters : {},
@@ -2729,7 +2731,10 @@ function purchaseAvailabilityCopy(product) {
  * from the retail catalogue, which is the only authority for price and stock:
  * a price shown here is never taken from the CMS when a SKU exists.
  */
+let purchaseTurn = 0;
 async function applyPurchaseMode(record, { priceEl, waBtn }) {
+  // Switching between versions can ask twice in a row. Only the last answer counts.
+  const turn = ++purchaseTurn;
   const Purchase = window.MarvellPurchase;
   const purchaseEl = document.getElementById("product-purchase");
   const unavailableEl = document.getElementById("product-unavailable");
@@ -2772,10 +2777,12 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
   }
 
   const retail = await Purchase.resolveRetail(record);
+  if (turn !== purchaseTurn) return null;
   if (Purchase.resolve({ ...record, ...retail }) !== Purchase.MODES.DIRECT) return showConsultation();
 
   // The SKU only means something if the server is serving it.
   const product = await window.MarvellShop?.findProductBySku?.(retail.sku);
+  if (turn !== purchaseTurn) return null;
   if (!product) return showConsultation();
 
   if (priceEl instanceof HTMLElement && product.price_idr != null) {
@@ -2784,6 +2791,7 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
   }
 
   const catalog = await window.MarvellShop.getCatalog();
+  if (turn !== purchaseTurn) return null;
   if (catalog.payments?.enabled !== true) return showConsultation();
 
   const availability = purchaseAvailabilityCopy(product);
@@ -3116,7 +3124,7 @@ async function initDetail() {
     : (hasExplicitTitle ? baseTitle : withDisplayNumber(baseTitle, productNumber || 1));
   const isFlowerBoardProduct = normalizeCategoryKey(category) === "flower boards";
   const skies = matchedFeaturedItem?.eventId === "five-skies" ? window.MarvellSkies : null;
-  const skyPrice = () => formatRupiah(skies.priceFor(matchedFeaturedItem.price,skies.choice()));
+  const skyPrice = () => formatRupiah(skies.priceFor(matchedFeaturedItem,skies.choice()));
   const mediaCollection = buildProductMediaCollection(matchedGalleryItem || matchedFeaturedItem, image);
   const desktopMedia = document.getElementById("product-media-desktop");
   const mobileCarousel = document.getElementById("product-mobile-carousel");
@@ -3638,7 +3646,7 @@ async function initDetail() {
     priceEl.hidden = !priceText;
     // Decides between Add to Bag, consultation and an unavailable state, and
     // may replace the price above with the catalogue's own.
-    void applyPurchaseMode(matchedFeaturedItem || matchedGalleryItem || { title, category }, {
+    if (!skies) void applyPurchaseMode(matchedFeaturedItem || matchedGalleryItem || { title, category }, {
       priceEl,
       waBtn
     });
@@ -4012,9 +4020,9 @@ async function initDetail() {
   });
   if (skies) {
     priceEl.setAttribute("aria-live","polite");
-    skies.mountChoice(document.getElementById("product-quick-config"),matchedFeaturedItem.price,kind => {
+    skies.mountChoice(document.getElementById("product-quick-config"),matchedFeaturedItem,kind => {
       // Rebuild from the catalogue even when the visitor follows an old saved URL.
-      const href = skies.withChoice(location.href,kind,matchedFeaturedItem.price);
+      const href = skies.withChoice(location.href,kind,matchedFeaturedItem);
       if (href !== location.pathname + location.search + location.hash) {
         history.replaceState(history.state,"",href);
       }
@@ -4024,9 +4032,11 @@ async function initDetail() {
         priceEl.hidden = false;
       }
       if (saveBtn) {
-        skies.syncFavorite(saveBtn,title,category,image,matchedFeaturedItem.price,kind);
+        skies.syncFavorite(saveBtn,title,category,image,matchedFeaturedItem,kind);
         window.MarvellFavorites?.syncButtons?.(document);
       }
+      // Fresh and artificial are two stock codes with their own price and stock.
+      void applyPurchaseMode({...matchedFeaturedItem, sku: skies.skuFor(matchedFeaturedItem,kind)}, { priceEl, waBtn });
       const back = breadcrumbEl?.querySelector('a[href*="event=five-skies"]');
       if (back) back.href = skies.withChoice(back.href,kind);
       updateQuickConfigUI();
@@ -4105,10 +4115,10 @@ function buildFeaturedRelatedCard(item) {
   const href = `product.html?category=${encodeURIComponent(categoryName)}&title=${encodeURIComponent(title)}&image=${encodeURIComponent(image)}`;
   const skies = item.eventId === "five-skies" ? window.MarvellSkies : null;
   return {
-    href: skies ? skies.withChoice(href,skies.choice(),item.price) : href,
+    href: skies ? skies.withChoice(href,skies.choice(),item) : href,
     image,
     title,
-    price: formatRupiah(skies ? skies.priceFor(item.price,skies.choice()) : item.price)
+    price: formatRupiah(skies ? skies.priceFor(item,skies.choice()) : item.price)
   };
 }
 

@@ -22,8 +22,10 @@
  */
 
 import { snapInvoice } from "./_lib/snap-sandbox.mjs";
+import { midtransInvoice } from "./_lib/midtrans.mjs";
 import { config as settings } from "./_lib/env.mjs";
-import { pendingEstimate, transferDetails, qrisDetails } from "./_lib/bca.mjs";
+import { payable, pendingEstimate, transferDetails, qrisDetails } from "./_lib/bca.mjs";
+import { dispatchPendingNotifications } from "./_lib/admin-notifications.mjs";
 import { readJsonBody, ok, fail, serverError, methodNotAllowed, clientIp } from "./_lib/http.mjs";
 import { cleanOrderNumber, ValidationError } from "./_lib/validate.mjs";
 import { getServiceClient } from "./_lib/supabase.mjs";
@@ -35,7 +37,28 @@ import { readSession } from "./_lib/accounts.mjs";
 const NOT_FOUND_MESSAGE =
   "We could not open that receipt. Request a fresh email link or contact us on WhatsApp.";
 
-export default async (request) => {
+const FIELDS = `
+        id,
+        customer_user_id,
+        public_order_number,
+        status,
+        payment_status,
+        needs_attention,
+        fulfillment_state, bca_method, payment_provider, transfer_due_at, payment_reported_at,
+        delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at,
+        delivery_method,
+        delivery_date,
+        delivery_time_window,
+
+        subtotal_idr,
+        delivery_fee_idr, courier_quote_idr,
+        total_idr,
+        created_at,
+        paid_at,
+        order_items ( sku, product_name_snapshot, quantity, unit_price_idr, line_total_idr )
+      `;
+
+export default async (request, context) => {
   if (request.method !== "POST") return methodNotAllowed(["POST"]);
 
   // Tight limit: this is the one endpoint where guessing would be the attack.
@@ -58,32 +81,13 @@ export default async (request) => {
     const tokenHash = receiptTokenHash(body?.receipt_token);
 
     const supabase = getServiceClient();
-    const { data, error } = await supabase
-      .from("orders")
-      .select(`
-        id,
-        customer_user_id,
-        public_order_number,
-        status,
-        payment_status,
-        needs_attention,
-        fulfillment_state, bca_method, payment_provider, transfer_due_at,
-        delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at,
-        delivery_method,
-        delivery_date,
-        delivery_time_window,
-
-        subtotal_idr,
-        delivery_fee_idr, courier_quote_idr,
-        total_idr,
-        created_at,
-        paid_at,
-        order_items ( sku, product_name_snapshot, quantity, unit_price_idr, line_total_idr )
-      `)
-      .eq("public_order_number", orderNumber)
-      .maybeSingle();
-
-    if (error) throw error;
+    const read = async () => {
+      const { data, error } = await supabase.from("orders").select(FIELDS)
+        .eq("public_order_number", orderNumber).maybeSingle();
+      if (error) throw error;
+      return data;
+    };
+    let data = await read();
     if (!data) return fail("order_not_found", NOT_FOUND_MESSAGE, 404);
 
     let authorized = false;
@@ -104,22 +108,46 @@ export default async (request) => {
       return fail("order_not_found", NOT_FOUND_MESSAGE, 404);
     }
 
-    if (body?.start_snap === true && request.headers.get("origin") !== settings.siteOrigin)
+    const acting = body?.start_snap === true || body?.start_payment === true || body?.report_payment === true;
+    if (acting && request.headers.get("origin") !== settings.siteOrigin)
       return fail("invalid_origin","Open your private invoice to continue.",403);
     const sandbox = await snapInvoice(supabase, data, body?.start_snap === true);
+
+    const tell = async () => {
+      const mail = dispatchPendingNotifications({ orderId: data.id, limit: 25 })
+        .catch((failure) => console.error("[order-status] email", failure?.code || "error"));
+      if (typeof context?.waitUntil === "function") context.waitUntil(mail);
+      else await mail;
+    };
+    // The customer says a transfer was made. It holds the pieces and asks the
+    // shop to look. Only the shop, or the payment provider, can say "paid".
+    if (body?.report_payment === true && (transferDetails(data) || qrisDetails(data))) {
+      const reported = await supabase.rpc("report_payment", { p_order: data.id });
+      if (reported.error) return fail("payment_closed", "This order can no longer be paid. Please message us.", 409);
+      if (reported.data?.changed) await tell();
+      data = await read();
+    }
+    let online = null;
+    if (!sandbox && payable(data)) {
+      const page = await midtransInvoice(supabase, data, body?.start_payment === true);
+      online = page.info;
+      if (page.paid) { await tell(); data = await read(); online = null; }
+    }
     return ok({
       order: {
         ...(sandbox ? {sandbox} : {}),
+        ...(online ? {online} : {}),
         order_number: data.public_order_number,
         status: data.status,
         payment_status: data.payment_status,
         needs_attention: data.needs_attention,
         fulfillment_state: data.fulfillment_state,
-        bank_transfer: data.payment_provider === "bca_transfer",
+        bank_transfer: ["bca_transfer", "midtrans"].includes(data.payment_provider),
+        payment_reported_at: data.payment_reported_at,
         transfer_due_at: data.transfer_due_at,
         beneficiary: transferDetails(data),
         qris: qrisDetails(data),
-        paid_via: data.status === "paid" ? data.bca_method : null,
+        paid_via: data.status !== "paid" ? null : data.payment_provider === "midtrans" ? "midtrans" : data.bca_method,
         delivery_method: data.delivery_method,
         delivery_date: data.delivery_date,
         delivery_time_window: data.delivery_time_window,

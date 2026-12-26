@@ -102,6 +102,16 @@ header, header::before, header::after {
 .shop-main { padding-top: var(--header-height); }
 [data-transfer]:not([hidden]) {display:grid;gap:10px;margin:4px auto 32px;padding:24px;background:#f8f6f1;line-height:1.5;font-size:14px}
 [data-transfer] strong {font-size:24px;letter-spacing:.09em;font-weight:500}
+.pay-title {margin:0;font-size:16px;font-weight:600}
+.pay-list {display:grid;margin:0}
+.pay-line {display:grid;grid-template-columns:minmax(96px,34%) minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;padding:6px 0;border-top:1px solid #e6e1d6}
+.pay-line dt {color:#726d64;font-size:13px}
+.pay-line dd {margin:0;font-size:16px;overflow-wrap:anywhere}
+.pay-line dd.is-main {font-size:20px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.pay-copy {min-height:36px;padding:0 12px;border:1px solid #cfc8ba;background:#fff;font:500 12px/1 inherit;font-family:inherit;color:#2f2923;cursor:pointer}
+.pay-qr {display:block;width:min(300px,100%);height:auto;margin:6px auto;background:#fff}
+.pay-note {margin:0;color:#726d64;font-size:13px}
+[data-transfer] .shop-btn {width:100%;justify-content:center}
 [data-transfer] ol {list-style:none;padding:0;margin-top:8px}
 [data-transfer] li {padding:6px 0 6px 16px;border-left:2px solid #dad6cd;color:#726d64}
 [data-transfer] li.reached {border-color:#38513f;color:#263c2b}
@@ -294,7 +304,7 @@ header, header::before, header::after {
       const start = document.createElement("button");
       start.className = "shop-btn";
       start.textContent = t("Start test checkout","Mulai simulasi pembayaran");
-      start.onclick = () => { start.disabled = true; load(true); };
+      start.onclick = () => { start.disabled = true; load({start_snap:true}); };
       box.append(start);
     } else if (info.state === "open" && /^https:\/\/app\.sandbox\.midtrans\.com\/snap\/v[123]\/(vtweb|redirection)\/[a-zA-Z0-9_-]{16,128}$/.test(info.url || "")) {
       const link = document.createElement("a");
@@ -307,7 +317,7 @@ header, header::before, header::after {
       box.textContent = "Sandbox · " + String(info.channel || "").toUpperCase();
     }
     if (["open","creating","pending"].includes(info.state) && polls++ < POLL_ATTEMPTS)
-      sandboxPoll = window.setTimeout(load,POLL_INTERVAL_MS);
+      sandboxPoll = window.setTimeout(() => load(),POLL_INTERVAL_MS);
   }
   let deadlineTimer;
   function renderTransfer(order) {
@@ -343,7 +353,8 @@ header, header::before, header::after {
       ];
       const current = steps.findIndex(([key]) => key === order.fulfillment_state);
       const line = document.createElement("p");
-      line.textContent = (order.paid_via === "qris" ? "QRIS BCA · " : "BCA · ") + time(order.paid_at);
+      const via = {qris:"QRIS",transfer:t("Bank transfer","Transfer bank"),midtrans:t("Paid online","Dibayar online")}[order.paid_via];
+      line.textContent = [via, time(order.paid_at)].filter(Boolean).join(" · ");
       box.append(line);
       box.hidden = false;
       if (!order.needs_attention && current >= 0) {
@@ -386,47 +397,133 @@ header, header::before, header::after {
       return;
     }
     const remaining = Date.parse(order.transfer_due_at) - Date.now();
-    if (!pending || !order.beneficiary || !(remaining > 0)) {
-      msg.textContent = t("Please do not transfer. If you already paid, contact us with your order number.",
-        "Jangan transfer. Jika sudah membayar, hubungi kami dengan nomor pesanan Anda.");
+    if (!pending || !(remaining > 0) || !(order.beneficiary || order.qris || order.online)) {
+      msg.textContent = t("Please do not pay for this order. If you already have, message us with your order number.",
+        "Mohon jangan membayar pesanan ini. Jika sudah terlanjur, hubungi kami dengan nomor pesanan Anda.");
       if (pending && remaining <= 0) el("[data-order-status]").textContent = t("Expired", "Kedaluwarsa");
       return;
     }
-    msg.textContent = t("Transfer once and include your order number in the remarks. Already paid? Please wait for our team to verify the transfer.",
-      "Transfer satu kali dan tulis nomor pesanan di berita transfer. Jika sudah membayar, tunggu verifikasi tim kami.");
-    const add = (tag, value) => { const node = document.createElement(tag); node.textContent = value; box.append(node); };
-    if (order.qris?.image?.startsWith("data:image/png;base64,")) {
-      msg.textContent = t("Pay once using QRIS or bank transfer. If you have paid, wait for verification.",
-        "Bayar satu kali melalui QRIS atau transfer. Jika sudah membayar, tunggu verifikasi.");
-      add("strong", "QRIS · " + formatIdr(order.total_idr));
-      add("p", t("Enter the exact total in your banking app. Check the merchant before paying. This code does not include your order number.",
-        "Masukkan total sesuai tagihan di aplikasi bank. Periksa nama merchant sebelum membayar. Kode ini tidak memuat nomor pesanan."));
-      add("p", order.qris.merchant);
-      const qr = document.createElement("img");
-      qr.src = order.qris.image;
-      qr.alt = "QRIS · " + order.qris.merchant;
-      qr.style.cssText = "width:280px;max-width:100%;height:auto;margin:12px auto;display:block";
-      box.append(qr);
-      const save = document.createElement("a");
-      save.href = order.qris.image;
-      save.download = "Marvell-QRIS.png";
-      save.textContent = t("Save QR for this payment","Simpan QR untuk pembayaran ini");
-      box.append(save);
-      add("p",t("Send your transaction reference and order number privately via WhatsApp. Never pay again while waiting.",
-        "Kirim nomor referensi transaksi dan nomor pesanan melalui WhatsApp pribadi. Jangan bayar lagi saat menunggu."));
-      add("strong", t("Or use bank transfer","Atau transfer bank"));
-      add("p",t("Include your order number in the remarks.","Tulis nomor pesanan di berita transfer."));
-    }
-    add("p", "BCA · " + order.beneficiary.name);
-    add("strong", order.beneficiary.account);
-    add("p", formatIdr(order.total_idr) + " · " + order.order_number);
-    add("p", t("Pay by ", "Batas pembayaran ") + time(order.transfer_due_at));
-    add("p", t("Check the account name in your banking app. Never share a PIN or OTP.",
-      "Cocokkan nama rekening di aplikasi bank. Jangan berikan PIN atau OTP."));
     box.hidden = false;
-    deadlineTimer = setTimeout(() => renderTransfer(order), remaining + 50);
+    deadlineTimer = setTimeout(() => renderTransfer(order), Math.min(remaining + 50, 2 ** 31 - 1));
+    if (order.payment_reported_at) {
+      el("[data-order-status]").textContent = t("Checking your payment","Pembayaran sedang diperiksa");
+      msg.textContent = t("Thank you. We are checking our account and will email you once the money arrives. Please don't pay again.",
+        "Terima kasih. Kami sedang memeriksa rekening kami dan akan mengirim email begitu dananya masuk. Mohon jangan bayar lagi.");
+      note(box, t("Your pieces stay reserved until ","Rangkaian Anda tetap kami simpan sampai ") + time(order.transfer_due_at) + ".");
+      again(30000);
+      return;
+    }
+    const until = time(order.transfer_due_at);
+    msg.textContent = t("Your pieces are held until " + until + ". Please pay once.",
+      "Rangkaian Anda kami simpan sampai " + until + ". Mohon bayar satu kali.");
+    if (order.online) renderOnline(order, box, msg);
+    if (order.online && order.online.state !== "ready" && !["expired","failed","unavailable"].includes(order.online.state)) return;
+    if (order.qris && /^(?:data:image\/png;base64,|\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)$)/.test(order.qris.image || "")) renderQris(order, box);
+    if (order.beneficiary) renderBank(order, box);
+    if (order.qris || order.beneficiary) {
+      const done = document.createElement("button");
+      done.className = "shop-btn"; done.type = "button";
+      done.textContent = t("I have paid","Saya sudah membayar");
+      done.onclick = () => { done.disabled = true; load({report_payment:true}); };
+      box.append(done);
+      note(box, t("We confirm once the money shows in our account. We never ask for a PIN or OTP.",
+        "Kami konfirmasi setelah dananya terlihat di rekening kami. Kami tidak pernah meminta PIN atau OTP."));
+    }
   }
 
+  let nextLook;
+  function again(delay) {
+    clearTimeout(nextLook);
+    if (polls++ < 40) nextLook = setTimeout(() => load(), delay);
+  }
+  function note(box, text) {
+    const line = document.createElement("p");
+    line.className = "pay-note"; line.textContent = text;
+    box.append(line);
+  }
+  function title(box, text) {
+    const line = document.createElement("h2");
+    line.className = "pay-title"; line.textContent = text;
+    box.append(line);
+  }
+  /** Label, value, and a button that copies the value when it is worth copying. */
+  function rows(box, entries) {
+    const list = document.createElement("dl");
+    list.className = "pay-list";
+    for (const [label, value, copy, main] of entries) {
+      const line = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+      line.className = "pay-line"; dt.textContent = label; dd.textContent = value;
+      if (main) dd.className = "is-main";
+      line.append(dt, dd);
+      if (copy) {
+        const button = document.createElement("button");
+        button.className = "pay-copy"; button.type = "button"; button.textContent = t("Copy","Salin");
+        button.setAttribute("aria-label", t("Copy ","Salin ") + label);
+        button.onclick = async () => {
+          try { await navigator.clipboard.writeText(copy); button.textContent = t("Copied","Tersalin"); }
+          catch { getSelection()?.selectAllChildren(dd); }
+          setTimeout(() => { button.textContent = t("Copy","Salin"); }, 1800);
+        };
+        line.append(button);
+      }
+      list.append(line);
+    }
+    box.append(list);
+  }
+  function renderBank(order, box) {
+    title(box, order.qris || order.online ? t("Or by bank transfer","Atau transfer bank") : t("Bank transfer","Transfer bank"));
+    rows(box, [
+      [t("Bank","Bank"), order.beneficiary.bank || "BCA"],
+      [t("Account number","Nomor rekening"), order.beneficiary.account, order.beneficiary.account, true],
+      [t("Account name","Atas nama"), order.beneficiary.name],
+      [t("Amount","Jumlah"), formatIdr(order.total_idr), String(order.total_idr), true],
+      [t("Transfer note","Berita transfer"), order.order_number, order.order_number]
+    ]);
+    note(box, t("Check the account name in your banking app before you send.","Cocokkan nama rekening di aplikasi bank Anda sebelum mengirim."));
+  }
+  function renderQris(order, box) {
+    title(box, order.online ? t("Or scan our QRIS","Atau pindai QRIS kami") : "QRIS");
+    const qr = document.createElement("img");
+    qr.className = "pay-qr"; qr.src = order.qris.image; qr.alt = "QRIS " + order.qris.merchant;
+    box.append(qr);
+    rows(box, [[t("Merchant","Merchant"), order.qris.merchant],
+      [t("Amount to enter","Jumlah yang diisi"), formatIdr(order.total_idr), String(order.total_idr), true]]);
+    const save = document.createElement("a");
+    save.href = order.qris.image; save.download = "Marvell-QRIS"; save.textContent = t("Save the QR to your phone","Simpan QR ke ponsel");
+    box.append(save);
+    note(box, t("On this phone? Save the QR, then open it from your bank or e-wallet app.","Membuka di ponsel ini? Simpan QR, lalu buka dari aplikasi bank atau e-wallet Anda."));
+  }
+  /** QRIS, GoPay, virtual accounts and cards, on Midtrans' own page. */
+  function renderOnline(order, box, msg) {
+    const { state, url } = order.online;
+    if (state === "ready" || state === "open") {
+      const pay = document.createElement("button");
+      pay.className = "shop-btn"; pay.type = "button";
+      pay.textContent = t("Pay ","Bayar ") + formatIdr(order.total_idr);
+      pay.onclick = () => {
+        if (safePage(url)) return location.assign(url);
+        pay.disabled = true; pay.textContent = t("Opening the payment page","Membuka halaman pembayaran");
+        load({start_payment:true});
+      };
+      box.append(pay);
+      note(box, t("QRIS, GoPay, virtual account or card, on a secure Midtrans page. Your order is confirmed automatically.",
+        "QRIS, GoPay, virtual account, atau kartu, di halaman aman Midtrans. Pesanan Anda langsung terkonfirmasi."));
+      if (state === "open") again(POLL_INTERVAL_MS);
+      return;
+    }
+    const text = {
+      creating:t("Opening the payment page.","Membuka halaman pembayaran."),
+      pending:t("Waiting for your payment to arrive. Please don't pay again.","Menunggu pembayaran Anda masuk. Mohon jangan bayar lagi."),
+      review:t("We need to check this payment by hand. Please message us before paying again.","Pembayaran ini perlu kami periksa. Hubungi kami sebelum membayar lagi."),
+      unavailable:t("The payment page is not answering. Refresh in a minute.","Halaman pembayaran belum merespons. Perbarui halaman sebentar lagi."),
+      expired:t("The online payment window has closed.","Waktu pembayaran online sudah berakhir."),
+      failed:t("The online payment was cancelled.","Pembayaran online dibatalkan.")
+    }[state];
+    if (["creating","pending","review"].includes(state)) msg.textContent = text; else note(box, text);
+    if (["creating","pending"].includes(state)) again(POLL_INTERVAL_MS);
+    if (["creating","pending","review"].includes(state)) box.hidden = !box.childElementCount;
+  }
+  const safePage = url => /^https:\/\/app\.midtrans\.com\/snap\/v[1-9]\/(?:vtweb|redirection)\/[A-Za-z0-9_-]{16,128}$/.test(url || "");
 
   function render(order) {
     loading.hidden = true;
@@ -514,7 +611,7 @@ header, header::before, header::after {
     // order is often still pending on first paint. Poll briefly, then stop.
     if (!order.bank_transfer && order.status === "pending_payment" && polls < POLL_ATTEMPTS) {
       polls += 1;
-      window.setTimeout(load, POLL_INTERVAL_MS);
+      window.setTimeout(() => load(), POLL_INTERVAL_MS);
     }
   }
 
@@ -578,7 +675,7 @@ header, header::before, header::after {
     });
   }
 
-  async function load(start = false) {
+  async function load(action = {}) {
     const orderNumber = readOrderNumber();
     if (!orderNumber && /^\/order(?:\.html)?\/?$/.test(location.pathname)) return renderEmailPrompt();
     if (!orderNumber) return renderNotFound();
@@ -590,16 +687,19 @@ header, header::before, header::after {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         cache: "no-store",
-        body: JSON.stringify({ receipt_token: receiptToken, ...(start === true ? {start_snap:true} : {}) })
+        body: JSON.stringify({ receipt_token: receiptToken, ...action })
       });
       const data = await response.json().catch(() => null);
 
       if (!data?.ok || !data.order) {
+        // A step that failed must not take the whole order off the screen.
+        if (response.status !== 404 && Object.keys(action).length) return load();
         if (response.status !== 404) return renderNotFound();
         try { window.sessionStorage.removeItem(`marvell-receipt:${orderNumber}`); } catch (_error) {}
         return renderEmailPrompt(data?.message);
       }
       render(data.order);
+      if (action.start_payment && safePage(data.order.online?.url)) location.assign(data.order.online.url);
     } catch (_error) {
       renderNotFound();
     }

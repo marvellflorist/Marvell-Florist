@@ -85,6 +85,56 @@
       "price_idr": 240000,
       "stock_quantity": 3,
       "purchasable": true
+    },
+    "SB-01": {
+      "price_idr": 450000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-02": {
+      "price_idr": 450000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-03": {
+      "price_idr": 500000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-04": {
+      "price_idr": 600000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-05": {
+      "price_idr": 550000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-11": {
+      "price_idr": 360000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-12": {
+      "price_idr": 360000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-13": {
+      "price_idr": 400000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-14": {
+      "price_idr": 480000,
+      "stock_quantity": 5,
+      "purchasable": true
+    },
+    "SB-15": {
+      "price_idr": 440000,
+      "stock_quantity": 5,
+      "purchasable": true
     }
   }
 }

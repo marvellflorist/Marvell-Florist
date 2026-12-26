@@ -48,3 +48,5 @@
 .sky-flowers input[type="radio"]:checked { background:currentColor content-box; }
 .sky-flowers input:focus-visible { outline:1px solid currentColor; outline-offset:3px; }
 @media (forced-colors:active) { .sky-flowers input[type="radio"] { appearance:auto; } }
+.sky-flowers-note { flex-basis:100%; margin:2px 0 6px; max-width:52ch; font:400 12px/1.55 "Inter Tight",sans-serif; color:rgba(47,41,35,.68); }
+#seasonal-events .sky-flowers-note { margin-inline:auto; text-align:center; }
