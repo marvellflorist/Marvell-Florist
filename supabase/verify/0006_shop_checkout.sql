@@ -10,7 +10,9 @@ begin
     ('public.report_payment(uuid)', false, true),
     ('public.enqueue_notification_escalations()', false, true),
     ('public.admin_save_product(text,jsonb)', true, false),
-    ('public.settle_midtrans_payment(text,text,text,int)', false, true)
+    ('public.settle_midtrans_payment(text,text,text,int)', false, true),
+    ('public.claim_order_mail(uuid,integer)', false, true),
+    ('public.claim_notification_outbox(uuid,integer)', false, true)
   )
   select string_agg(signature, E'\n') into bad from expected
   where has_function_privilege('anon', signature, 'execute')
@@ -23,5 +25,8 @@ begin
     or has_table_privilege('authenticated','public.midtrans_payments','select')
     or has_table_privilege('service_role','public.midtrans_payments','delete')
   then raise exception 'Unexpected access to midtrans_payments'; end if;
+
+  if pg_get_functiondef('public.claim_notification_outbox(uuid,integer)'::regprocedure) ~ 'update'
+  then raise exception 'The old site can still take order emails'; end if;
 end;
 $$;

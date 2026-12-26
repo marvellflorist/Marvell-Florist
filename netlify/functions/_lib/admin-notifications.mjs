@@ -62,7 +62,7 @@ export async function emailFinalTotal(orderId) {
 /** Called immediately after an order changes, and by a scheduled recovery job. */
 export async function dispatchPendingNotifications({ orderId = null, limit = 10 } = {}) {
   const db = getServiceClient();
-  const { data: claims, error: claimError } = await db.rpc("claim_notification_outbox", {
+  const { data: claims, error: claimError } = await db.rpc("claim_order_mail", {
     p_order_id: orderId, p_limit: limit
   });
   if (claimError) throw claimError;

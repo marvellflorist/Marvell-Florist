@@ -32,6 +32,10 @@ begin
   assert (select count(*)=1 from public.admin_notifications where order_id=placed and event_type='order_placed' and acknowledged_at is null);
   assert (select array_agg(o.recipient_kind order by o.recipient_kind)=array['customer','staff'] from public.notification_outbox o
     join public.admin_notifications n on n.id=o.notification_id where n.order_id=placed);
+  -- The old site asks for the same mail and gets nothing; this one gets it once.
+  assert (select count(*)=0 from public.claim_notification_outbox(null,25));
+  assert (select count(*)=2 from public.claim_order_mail(null,25));
+  assert (select count(*)=0 from public.claim_order_mail(null,25));
   -- An unpaid order is never escalated.
   update public.admin_notifications set created_at=now()-interval '20 days' where order_id=placed;
   assert public.enqueue_notification_escalations()=0;

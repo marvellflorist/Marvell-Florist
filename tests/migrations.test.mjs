@@ -72,7 +72,8 @@ test("the migrations are numbered in the order they must run", () => {
       "20261224135830_delivery_estimates.sql",
       "20261224155137_qris_reconciliation.sql",
       "20261225000100_gosend_delivery_offer.sql",
-      "20261226090000_shop_checkout.sql"
+      "20261226090000_shop_checkout.sql",
+      "20261226100000_order_mail_from_one_site.sql"
     ],
     "a new migration needs a number and a place in this list"
   );
@@ -120,7 +121,7 @@ test("a revoked function is granted back only to the role that calls it", () => 
     claim_orders_for_user: "service_role",
     my_marvell_account: "service_role",
     staff_account_by_email: "service_role",
-    claim_notification_outbox: "service_role",
+    claim_order_mail: "service_role",
     enqueue_notification_escalations: "service_role",
     reconcile_paid_order_notifications: "service_role",
     admin_transition_order: "authenticated",
