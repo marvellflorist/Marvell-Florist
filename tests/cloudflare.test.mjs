@@ -11,7 +11,10 @@ delete process.env.BREVO_API_KEY;
 const { loadSettings, saveSettings, SettingError, SETTINGS, __reset } = await import("../workers/settings.mjs");
 const { serveContent, savedContent, forgetContent } = await import("../workers/content.mjs");
 const { router } = await import("../workers/router.mjs");
-const { onRequest } = await import(new URL("../functions/api/[[path]].js", import.meta.url));
+const { apiFor } = await import("../workers/api.mjs");
+const { adminApi } = await import("../workers/admin.mjs");
+const { storeApi, runJob } = await import("../workers/store.mjs");
+const admin = apiFor(adminApi), shop = apiFor(storeApi, runJob);
 
 const secret = "sb_secret_" + "a".repeat(30);
 const mailKey = "xkeysib-" + "b".repeat(64) + "-Abcdefgh12345678";
@@ -75,7 +78,7 @@ function setupRequest(body) {
 }
 function linked(expires = Date.now() + 60000) {
   const token = randomBytes(32).toString("base64url");
-  const env = environment({ MARVELL_APP: "admin", ADMIN_SITE_ORIGIN: origin });
+  const env = environment({ ADMIN_SITE_ORIGIN: origin });
   env.CONFIG.data.set("setup", JSON.stringify({ hash: createHash("sha256").update(token).digest("hex"), expires }));
   return { token, env };
 }
@@ -98,7 +101,7 @@ test("the setup link checks both keys, saves them once and then closes", async (
   t.after(() => { globalThis.fetch = original; __reset(); });
   globalThis.fetch = providers();
   const { token, env } = linked();
-  const run = body => onRequest({ request: setupRequest(body), env, waitUntil() {} });
+  const run = body => admin({ request: setupRequest(body), env, waitUntil() {} });
 
   assert.equal((await run({ token: randomBytes(32).toString("base64url"), supabase_key: secret })).status, 403);
   const first = await (await run({ token, supabase_key: " " + secret + "\n" })).json();
@@ -118,11 +121,11 @@ test("an old link, a wrong kind of key and a blocked address are each explained"
   const original = globalThis.fetch;
   t.after(() => { globalThis.fetch = original; __reset(); });
   const expired = linked(Date.now() - 1);
-  assert.equal((await onRequest({ request: setupRequest({ token: expired.token, supabase_key: secret }), env: expired.env, waitUntil() {} })).status, 403);
+  assert.equal((await admin({ request: setupRequest({ token: expired.token, supabase_key: secret }), env: expired.env, waitUntil() {} })).status, 403);
   __reset();
   const { token, env } = linked();
   globalThis.fetch = providers({ brevo: 401, message: "We have detected you are using an unrecognised IP address 1.2.3.4." });
-  const result = await (await onRequest({ request: setupRequest({ token, supabase_key: "sb_publishable_" + "a".repeat(30), brevo_key: mailKey }), env, waitUntil() {} })).json();
+  const result = await (await admin({ request: setupRequest({ token, supabase_key: "sb_publishable_" + "a".repeat(30), brevo_key: mailKey }), env, waitUntil() {} })).json();
   assert.equal(result.supabase.code, "public_key");
   assert.equal(result.brevo.code, "ip_blocked");
   assert.ok(!JSON.stringify(result).includes("1.2.3.4"));
@@ -131,13 +134,13 @@ test("an old link, a wrong kind of key and a blocked address are each explained"
 
 test("the scheduler door opens only on the shop, and only with its password", async (t) => {
   t.after(__reset);
-  const call = (env, auth) => onRequest({ env, waitUntil() {}, request: new Request("https://shop.example.invalid/api/internal/jobs",
+  const call = (env, auth, site = shop) => site({ env, waitUntil() {}, request: new Request("https://shop.example.invalid/api/internal/jobs",
     { method: "POST", headers: auth ? { authorization: auth } : {}, body: JSON.stringify({ job: "reservations" }) }) });
-  const env = environment({ MARVELL_APP: "store", JOBS_KEY: "right" });
+  const env = environment({ JOBS_KEY: "right" });
   assert.equal((await call(env)).status, 404);
   assert.equal((await call(env, "Bearer wrong")).status, 404);
   assert.equal((await call({ ...env, JOBS_KEY: "" }, "Bearer ")).status, 404);
-  assert.equal((await call({ ...env, MARVELL_APP: "admin" }, "Bearer right")).status, 404);
+  assert.equal((await call(env, "Bearer right", admin)).status, 404);
   const response = await call(env, "Bearer right");
   assert.deepEqual(await response.json(), { ok: true, result: "not_configured" });
 });

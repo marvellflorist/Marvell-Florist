@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, readdirSync, copyFileSync, writeFileSync, statSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
+import { build } from "esbuild";
 import { PART } from "../workers/media.mjs";
 const output = "dist/marvell";
 // The real shop and staff site. Everything else is the static preview.
@@ -93,4 +94,14 @@ if (process.env.CF_PAGES_BRANCH === "marvell-bca-cloudflare") {
   for (const file of studioFiles) copy("marvell-admin/public/assets/"+file,"store/studio/"+file);
   copy("content/site-copy.json","store/studio/site-copy.json");
   writeFileSync(output+"/store/studio/studio-copy.json",JSON.stringify(catalog));
+}
+
+// The code behind the pages, one file per site. Bundled here because the
+// bundler inside Cloudflare's own build is years older than this code.
+for (const [entry, site] of live ? [["pages-store","store"],["pages-admin","admin"]] : [["pages-preview","store"]]) {
+  await build({
+    entryPoints:["workers/"+entry+".mjs"], outfile:output+"/"+site+"/_worker.js", bundle:true, format:"esm",
+    target:"es2022", conditions:["workerd","worker","browser"], mainFields:["browser","module","main"],
+    external:["node:*","cloudflare:*"], legalComments:"none", logLevel:"warning"
+  });
 }
