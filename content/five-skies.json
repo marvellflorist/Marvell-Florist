@@ -1,7 +1,7 @@
 {
   "title": "Five Skies",
-  "intro": "Fold the sky in half and the pink of dawn meets the pink of evening. Between the two, we have pressed the colours of a single day into five bouquets.",
-  "introId": "Lipatlah langit menjadi dua. Merah muda fajar pun bertemu dengan merah muda di penghujung senja. Di sela lipatannya, kami menyimpan warna-warna sehari dalam lima rangkaian bunga.",
+  "intro": "Five bouquets, named after five hours of the day: Dawn, Morning, Noon, Dusk and Evening.",
+  "introId": "Lima buket yang dinamai dari lima waktu dalam sehari: Fajar, Pagi, Siang, Senja, dan Malam.",
   "film": "",
   "poster": "",
   "enquiry": "Enquire on WhatsApp",
@@ -16,11 +16,11 @@
       "image": "/assets/five-skies/dawn.webp",
       "still": "",
       "detail": "",
-      "price_idr": 500000,
-      "caption": "The first hint of blue is in the folds.",
-      "captionId": "Semburat biru pertama terselip di antara lipatan.",
-      "description": "The first blue of the day appears in the folds of Dawn. A thin layer of iridescent film catches the light between sheets of peach paper, shifting from pale blue to green as the bouquet turns.\n\nA single pink lily rises among blush roses and open gerberas. Fine white flowers gather around their centres, while eucalyptus reaches above the highest fold. Below, a fan of white mesh edged in pink opens beneath a satin bow, repeating the shape of the petals.",
-      "descriptionId": "Biru pertama pagi hari terselip di lipatan Fajar. Di antara lembaran kertas persik, selapis pembungkus berkilau menangkap cahaya. Biru pucatnya beralih ke hijau saat buket diputar.\n\nSetangkai lili merah muda menjulang di antara mawar lembut dan gerbera yang mekar penuh. Bunga-bunga putih kecil mengisi sela kelopak, sementara eukaliptus melampaui lipatan tertinggi. Di bawah simpul satin, jaring putih bertepi merah muda mengembang seperti kipas, mengulang bentuk kelopak di atasnya."
+      "price_idr": 450000,
+      "caption": "Dawn, tied in gold.",
+      "captionId": "Fajar dalam ikatan pita emas.",
+      "description": "Dawn takes its colour from the moment sunlight reaches the tips of the petals. Yellow lilies open at different heights, some facing upwards, others turned out towards the edge of the bouquet. A few long buds keep their green tips.\n\nSprays of lilac and white flowers gather between the lilies. Tall stems of eucalyptus interrupt the even pleats of peach paper. At the waist, a layer of pink netting draws the flowers together beneath a gold bow, its ends cut on the diagonal.",
+      "descriptionId": "Fajar meminjam warnanya dari saat sinar matahari menyentuh ujung kelopak. Lili kuning mekar pada ketinggian berbeda. Sebagian menengadah, sebagian menghadap ke tepi buket. Beberapa kuncup panjang masih menyimpan warna hijau di ujungnya.\n\nRumpun bunga ungu muda dan putih mengisi sela lili. Tangkai eukaliptus yang tinggi menyembul di antara lipatan rapi kertas persik. Jaring merah muda merapat di bawah simpul pita emas dengan kedua ujung terpotong serong."
     },
     {
       "slug": "morning",
@@ -29,11 +29,11 @@
       "image": "/assets/five-skies/morning.webp",
       "still": "",
       "detail": "",
-      "price_idr": 450000,
-      "caption": "Morning, tied in gold.",
-      "captionId": "Pagi dalam ikatan pita emas.",
-      "description": "Morning takes its colour from the moment sunlight reaches the tips of the petals. Yellow lilies open at different heights, some facing upwards, others turned out towards the edge of the bouquet. A few long buds keep their green tips.\n\nSprays of lilac and white flowers gather between the lilies. Tall stems of eucalyptus interrupt the even pleats of peach paper. At the waist, a layer of pink netting draws the flowers together beneath a gold bow, its ends cut on the diagonal.",
-      "descriptionId": "Pagi meminjam warnanya dari saat sinar matahari menyentuh ujung kelopak. Lili kuning mekar pada ketinggian berbeda. Sebagian menengadah, sebagian menghadap ke tepi buket. Beberapa kuncup panjang masih menyimpan warna hijau di ujungnya.\n\nRumpun bunga ungu muda dan putih mengisi sela lili. Tangkai eukaliptus yang tinggi menyembul di antara lipatan rapi kertas persik. Jaring merah muda merapat di bawah simpul pita emas dengan kedua ujung terpotong serong."
+      "price_idr": 500000,
+      "caption": "A hint of blue in the folds.",
+      "captionId": "Semburat biru di antara lipatan.",
+      "description": "A hint of blue appears in the folds of Morning. A thin layer of iridescent film catches the light between sheets of peach paper, shifting from pale blue to green as the bouquet turns.\n\nA single pink lily rises among blush roses and open gerberas. Fine white flowers gather around their centres, while eucalyptus reaches above the highest fold. Below, a fan of white mesh edged in pink opens beneath a satin bow, repeating the shape of the petals.",
+      "descriptionId": "Semburat biru terselip di lipatan Pagi. Di antara lembaran kertas persik, selapis pembungkus berkilau menangkap cahaya. Biru pucatnya beralih ke hijau saat buket diputar.\n\nSetangkai lili merah muda menjulang di antara mawar lembut dan gerbera yang mekar penuh. Bunga-bunga putih kecil mengisi sela kelopak, sementara eukaliptus melampaui lipatan tertinggi. Di bawah simpul satin, jaring putih bertepi merah muda mengembang seperti kipas, mengulang bentuk kelopak di atasnya."
     },
     {
       "slug": "noon",
@@ -71,8 +71,8 @@
       "price_idr": 550000,
       "caption": "Pink returns after sundown.",
       "captionId": "Merah muda kembali selepas matahari terbenam.",
-      "description": "The pink that opened the collection returns in Evening, several shades deeper. A rose at the centre is almost the colour of the burgundy flowers behind it. Nearby, paler roses and tiny white blossoms catch the last of the light.\n\nEucalyptus and fine green stems reach beyond the rounded outline. Beneath the flowers, successive folds of pink mesh curl back on themselves like another rose. A narrow wine-red ribbon ties the final knot of the day.",
-      "descriptionId": "Merah muda yang membuka koleksi kembali dalam Malam, kini beberapa tingkat lebih pekat. Mawar di tengah nyaris sewarna dengan gugusan bunga merah anggur di belakangnya. Di dekatnya, mawar pucat dan kuntum putih mungil menangkap sisa cahaya.\n\nEukaliptus dan tangkai hijau halus menjulur keluar dari siluet buket yang membulat. Di bawah bunga, lapisan jaring merah muda menggulung menyerupai sekuntum mawar lagi. Pita ramping berwarna merah anggur menjadi simpul terakhir hari itu."
+      "description": "The pink of Morning returns in Evening, several shades deeper. A rose at the centre is almost the colour of the burgundy flowers behind it. Nearby, paler roses and tiny white blossoms catch the last of the light.\n\nEucalyptus and fine green stems reach beyond the rounded outline. Beneath the flowers, successive folds of pink mesh curl back on themselves like another rose. A narrow wine-red ribbon ties the final knot of the day.",
+      "descriptionId": "Merah muda dari Pagi kembali dalam Malam, kini beberapa tingkat lebih pekat. Mawar di tengah nyaris sewarna dengan gugusan bunga merah anggur di belakangnya. Di dekatnya, mawar pucat dan kuntum putih mungil menangkap sisa cahaya.\n\nEukaliptus dan tangkai hijau halus menjulur keluar dari siluet buket yang membulat. Di bawah bunga, lapisan jaring merah muda menggulung menyerupai sekuntum mawar lagi. Pita ramping berwarna merah anggur menjadi simpul terakhir hari itu."
     }
   ]
 }

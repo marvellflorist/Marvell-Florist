@@ -10,8 +10,8 @@
 
   // Group by the flowers in each design, independently of the translated names.
   const filtersBySlug = {
-    dawn: {colors:["pink"],flowerTypes:["lily","mawar","gerbera"]},
-    morning: {colors:["yellow","purple"],flowerTypes:["lily"]},
+    dawn: {colors:["yellow","purple"],flowerTypes:["lily"]},
+    morning: {colors:["pink"],flowerTypes:["lily","mawar","gerbera"]},
     noon: {colors:["blue","white"],flowerTypes:["mawar"]},
     dusk: {colors:["pink","white","red"],flowerTypes:["lily","mawar"]},
     evening: {colors:["pink","red"],flowerTypes:["mawar"]}
@@ -159,10 +159,10 @@
         const row=event.products[Number(card.dataset.featuredIndex)];
         const name=t(row.name,row.nameId) || row.name;
         const amount=rupiah(priceFor(row.price,kind));
-        card.querySelector(".featured-product-name").textContent=name;
+        (card.querySelector(".featured-product-name a") || card.querySelector(".featured-product-name")).textContent=name;
         card.querySelector(".featured-product-price").textContent=amount || t("Price on request","Harga sesuai permintaan");
-        card.querySelectorAll(".featured-product-link").forEach(link=>{
-          link.setAttribute("aria-label",name);
+        card.querySelectorAll(".featured-product-link, .featured-product-name a").forEach(link=>{
+          if (link.classList.contains("featured-product-link")) link.setAttribute("aria-label",name);
           link.href=withChoice(link.href,kind,row.price);
         });
         const save=card.querySelector("[data-favorite-toggle]");

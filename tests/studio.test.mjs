@@ -39,7 +39,7 @@ test("public editor keeps drafts in browser and never loads stock or calls staff
       assert.ok(w.document.querySelector(".ms-fields"),String(i));
     }
     assert.equal(calls.some(s=>/api|retail-commerce/.test(s)),false);
-  } finally {w.close();}
+  } finally {await settle(w);}
 });
 test("translation compiler safely updates both languages and FAQ without executing input",()=>{
   const root=mkdtempSync(tmpdir()+"/mv-copy-");
@@ -54,6 +54,13 @@ test("translation compiler safely updates both languages and FAQ without executi
     assert.doesNotThrow(()=>new Function(result));
   } finally {rmSync(root,{recursive:true});}
 });
+
+// Translation passes run in an animation frame, so stop them before closing.
+async function settle(w) {
+  w.requestAnimationFrame=()=>0;
+  await new Promise(done=>setTimeout(done,60));
+  w.close();
+}
 
 async function preview(data,options={}) {
   const {window:w}=new JSDOM(file("featured.html"),{url:"https://marvell-florist-stage.pages.dev/featured?event="+(options.event||"five-skies")+"&lang=en",runScripts:"outside-only",pretendToBeVisual:true});
@@ -90,7 +97,7 @@ test("Graduation and Five Skies share the collection switcher and both menu pane
       assert.equal($(".featured-collection-option.is-active").href.includes("event="+event),true);
       w.MarvellLanguage.setLanguage("id");
       assert.match($('[data-quick-panel="collections"]').textContent,/Koleksi Five Skies.*Koleksi Wisuda/);
-    } finally {w.close();}
+    } finally {await settle(w);}
   }
 });
 test("Five Skies cards open the shared product page with three ordered images, a verified price and no grid captions",async()=>{
@@ -103,7 +110,7 @@ test("Five Skies cards open the shared product page with three ordered images, a
     assert.doesNotMatch($("#featured-lead").textContent,/batam/i);
     for (const [i,piece] of data.pieces.entries()) {
       const link=new URL(cards[i].querySelector(".featured-product-link").href);
-      assert.equal(link.pathname,"/product.html");
+      assert.equal(link.pathname,"/product");
       assert.equal(link.searchParams.get("category"),"Five Skies Collection");
       assert.equal(link.searchParams.get("title"),piece.name);
       assert.equal(link.searchParams.get("image"),piece.image);
@@ -121,7 +128,7 @@ test("Five Skies cards open the shared product page with three ordered images, a
     assert.equal($(".featured-product-name").textContent,data.pieces[0].nameId);
     assert.equal($(".featured-product-price").textContent,"Rp123.456");
     assert.ok(!cards[0].textContent.includes(data.pieces[0].captionId));
-  } finally {w.close();}
+  } finally {await settle(w);}
 });
 test("empty media and prices leave a real cover, one portrait and no guessed amounts",async()=>{
   const data=read("five-skies");
@@ -136,7 +143,7 @@ test("empty media and prices leave a real cover, one portrait and no guessed amo
     assert.equal($("[data-price-on-request]").textContent,"Price on request");
     w.MarvellLanguage.setLanguage("id");
     assert.equal($("[data-price-on-request]").textContent,"Harga sesuai permintaan");
-  } finally {w.close();}
+  } finally {await settle(w);}
 });
 
 test("the film starts muted, supports sound, pause, Indonesian controls and reduced motion",async()=>{
@@ -163,7 +170,7 @@ test("the film starts muted, supports sound, pause, Indonesian controls and redu
       assert.equal(film.muted,true);
       film.dispatchEvent(new w.Event("error"));
       assert.equal($("#cinema").hidden,true);
-    } finally {w.close();}
+    } finally {await settle(w);}
   }
 });
 test("Five Skies rejects untrusted media URLs and invalid pricing",()=>{
@@ -194,7 +201,7 @@ test("Graduation and Five Skies keep bilingual copy on the product page and pric
     }
     assert.equal(archive.price,330000);
     assert.ok($("#featured-title"));
-  } finally {w.close();}
+  } finally {await settle(w);}
   for (const row of [archive,...skies.pieces]) {
     const url=new URL("https://marvell-florist-stage.pages.dev/product?lang=en&price=1");
     url.searchParams.set("image",row.src||row.image);
@@ -253,7 +260,7 @@ test("Graduation and Five Skies keep bilingual copy on the product page and pric
       assert.equal(get("product-price").textContent,"Rp"+price.toLocaleString("id-ID"));
       assert.ok(message().includes("Fresh flowers"));
       assert.equal(new URL(win.location.href).searchParams.has("flowers"),false);
-    } finally {win.close();}
+    } finally {await settle(win);}
   }
 });
 
@@ -264,13 +271,13 @@ test("Five Skies switches all five catalogue prices, links, saved prices and ran
     const cards=[...w.document.querySelectorAll("[data-featured-card]")];
     const prices=()=>cards.map(card=>card.querySelector(".featured-product-price").textContent);
     assert.deepEqual(cards.map(c=>c.querySelector(".featured-product-name").textContent),["Dawn","Morning","Noon","Dusk","Evening"]);
-    assert.deepEqual(prices(),["Rp500.000","Rp450.000","Rp450.000","Rp600.000","Rp550.000"]);
+    assert.deepEqual(prices(),["Rp450.000","Rp500.000","Rp450.000","Rp600.000","Rp550.000"]);
     const max=$('input[data-range-bound="max"]');
     max.value="420000";
     max.dispatchEvent(new w.Event("input",{bubbles:true}));
     assert.equal(cards.filter(c=>!c.hidden).length,0);
     $('.sky-flowers [value="artificial"]').click();
-    assert.deepEqual(prices(),["Rp400.000","Rp360.000","Rp360.000","Rp480.000","Rp440.000"]);
+    assert.deepEqual(prices(),["Rp360.000","Rp400.000","Rp360.000","Rp480.000","Rp440.000"]);
     assert.equal(cards.filter(c=>!c.hidden).length,3);
     for (const card of cards) {
       const link = new URL(card.querySelector(".featured-product-link").href);

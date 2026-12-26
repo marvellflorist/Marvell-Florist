@@ -217,8 +217,8 @@ test("adding to the bag confirms it with the Apply Filters button", async () => 
   assert.match(panel.textContent, /Added to bag/);
   assert.match(panel.textContent, /Rosalind/);
   const cta = panel.querySelector(".mv-panel-foot .mv-cta");
-  assert.ok(cta.classList.contains("mv-cta--apply"), "checkout uses the site's one apply button");
-  assert.equal(cta.getAttribute("href"), "/checkout.html");
+  assert.ok(cta.classList.contains("mv-cta--apply"), "the bag uses the site's one apply button");
+  assert.equal(cta.getAttribute("href"), "/bag.html");
 });
 
 test("the contact panel survives loading before the shop core", async () => {

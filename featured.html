@@ -28,7 +28,7 @@
   <meta name="image" content="https://marvellflorist.com/assets/preview.png?v=2">
   <link rel="image_src" href="https://marvellflorist.com/assets/preview.png?v=2">
 <script defer src="assets/site-loader.js?v=20260424d"></script>
-<script src="assets/site-language.js?v=20261004a"></script>
+<script src="assets/site-language.js?v=20261213a"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
   <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32">
@@ -598,14 +598,21 @@
       cursor: pointer;
     }
 
-    .featured-product-link {
-      display: block;
-      width: 100%;
-      height: 100%;
-      text-decoration: none;
+    .featured-carousel > .featured-product-link {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+    .featured-carousel > .featured-product-link:focus-visible {
+      outline-offset: -4px;
+    }
+    .featured-product-name a {
       color: inherit;
-      touch-action: auto;
-      -webkit-tap-highlight-color: transparent;
+      text-decoration: none;
+    }
+    .featured-product-name a:is(:hover, :focus-visible) {
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
     .featured-media {
@@ -614,7 +621,7 @@
       aspect-ratio: 3 / 4;
       overflow: hidden;
       border-radius: 0;
-      border: 1px solid rgba(128, 113, 94, 0.22);
+      border: 0;
       box-shadow: none;
     }
 
@@ -636,7 +643,6 @@
       width: 100%;
       height: 100%;
       transition: transform 0.42s cubic-bezier(0.12, 0.85, 0.22, 1);
-      will-change: transform;
     }
 
     .featured-slide {
@@ -687,7 +693,7 @@
     .featured-hover-preview-image.is-full-preview {
       object-fit: contain;
       padding: 12px;
-      background: #f2eee7;
+      background: #fff;
     }
 
     .featured-nav-btn {
@@ -778,7 +784,7 @@
       font-size: 13px;
       font-weight: 400;
       letter-spacing: 0.01em;
-      color: #2f2923;
+      color: #000;
       margin: 0;
       line-height: 1.4;
     }
@@ -788,7 +794,7 @@
       font-size: 12px;
       font-weight: 400;
       letter-spacing: 0.01em;
-      color: rgba(47, 41, 35, 0.74);
+      color: rgba(0, 0, 0, 0.74);
       margin: 4px 0 0;
       line-height: 1.4;
     }
@@ -1936,12 +1942,12 @@
   
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
 <script src="/assets/purchase-mode.js?v=20260920a"></script>
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
   <script src="assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>
 <script src="/assets/account.js?v=20260923a"></script>
 
-  <script type="module" src="/seasonal/seasonal-page.js?v=20260921a"></script>
+  <script type="module" src="/seasonal/seasonal-page.js?v=20261213a"></script>
   <script src="assets/shared-contact.js?v=20260921f"></script>
   <script src="assets/shared-footer.js?v=20260923c"></script>
 <script src="assets/secondary-menu.js?v=20260923a"></script>

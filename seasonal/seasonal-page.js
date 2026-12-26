@@ -459,7 +459,7 @@ async function loadFeaturedCatalog(forceRefresh = false) {
     const endpoints = ["/content/featured.json", "content/featured.json"];
     for (const endpoint of endpoints) {
       try {
-        const response = await fetch(endpoint, { cache: "no-store" });
+        const response = await fetch(endpoint, { cache: "no-cache" });
         if (!response.ok) continue;
         const payload = await response.json();
         if (window.MarvellSkies && isDedicatedFeaturedPage()) return window.MarvellSkies.extend(payload);
@@ -1432,7 +1432,7 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
     ? imagePath
     : { src: imagePath, name: productName, price: productPrice };
   const primaryImage = normalizeAssetPath(productRecord?.src || imagePath || "");
-  const detailHref = buildLocalizedPageHref("product.html", {
+  const detailHref = buildLocalizedPageHref("/product", {
     category: eventTitle || "Featured Collection",
     title: displayName,
     image: primaryImage || "",
@@ -1454,13 +1454,11 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
   ` : "";
   const slidesMarkup = safeSlides.map((entry, index) => {
     if (!entry.image) {
-      return `<div class="featured-slide" data-featured-slide="${index}"><a class="featured-product-link" href="${escapeHTML(detailHref)}" aria-label="${escapeHTML(displayName)}"><div class="featured-product-placeholder" aria-hidden="true"></div></a></div>`;
+      return `<div class="featured-slide" data-featured-slide="${index}"><div class="featured-product-placeholder" aria-hidden="true"></div></div>`;
     }
     return `
       <div class="featured-slide" data-featured-slide="${index}">
-        <a class="featured-product-link" href="${escapeHTML(detailHref)}" aria-label="${escapeHTML(displayName)}">
-          <img class="featured-product-image" data-src="${escapeHTML(entry.image)}" alt="${index === 0 ? escapeHTML(displayName) : ""}" ${index === 0 ? "" : 'aria-hidden="true"'} loading="lazy" decoding="async" style="object-position:${escapeHTML(entry.scrollPosition || "center center")};">
-        </a>
+        <img class="featured-product-image" data-src="${escapeHTML(entry.image)}" alt="" loading="lazy" decoding="async" style="object-position:${escapeHTML(entry.scrollPosition || "center center")};">
       </div>
     `;
   }).join("");
@@ -1469,12 +1467,13 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
     <article class="featured-product-card" data-featured-card data-featured-index="${productIndex}" id="${escapeHTML(productAnchorId)}">
       <div class="featured-media">
         <div class="featured-carousel ${safeSlides.length <= 1 ? "is-single" : ""}" data-featured-card-carousel data-featured-card-hover-index="${hoverIndex}" ${hasSingleFullPreview ? 'data-featured-card-single-full-preview="1"' : ""}>
-          <div class="featured-viewport" data-featured-card-viewport>
+          <div class="featured-viewport" data-featured-card-viewport aria-hidden="true">
             <div class="featured-track">
               ${slidesMarkup}
             </div>
           </div>
           ${hoverPreviewMarkup}
+          <a class="featured-product-link" href="${escapeHTML(detailHref)}" aria-label="${escapeHTML(displayName)}"></a>
           <button class="featured-nav-btn featured-nav-btn--prev" type="button" aria-label="${escapeHTML(previousImageLabel)}" data-featured-card-prev>&#8249;</button>
           <button class="featured-nav-btn featured-nav-btn--next" type="button" aria-label="${escapeHTML(nextImageLabel)}" data-featured-card-next>&#8250;</button>
           <div class="featured-carousel-meta" aria-hidden="true">
@@ -1487,7 +1486,7 @@ function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, produc
         </button>
       </div>
       <div class="featured-product-body">
-        <p class="featured-product-name">${escapeHTML(displayName)}</p>
+        <p class="featured-product-name"><a href="${escapeHTML(detailHref)}">${escapeHTML(displayName)}</a></p>
         ${priceLabel ? `<p class="featured-product-price">${escapeHTML(priceLabel)}</p>`
           : eventKey === "five-skies" ? `<p class="featured-product-price" data-price-on-request>${getLocalizedSeasonalLabel("Price on request","Harga sesuai permintaan")}</p>` : ""}
       </div>
@@ -1739,10 +1738,8 @@ function initializeFeaturedCardCarousels(scope = document) {
       }
     };
     const syncTrackPosition = (behavior = "smooth") => {
-      const viewportWidth = viewport.clientWidth || viewport.getBoundingClientRect().width || 0;
-      const offset = Math.max(0, viewportWidth * currentIndex);
       track.style.transition = behavior === "auto" ? "none" : "transform 0.42s cubic-bezier(0.12, 0.85, 0.22, 1)";
-      track.style.transform = `translate3d(-${offset}px, 0, 0)`;
+      track.style.transform = `translate3d(${-100 * currentIndex}%, 0, 0)`;
     };
     const clearHoverPreview = ({ instant = false } = {}) => {
       hoverPreviewActive = false;
@@ -1754,7 +1751,8 @@ function initializeFeaturedCardCarousels(scope = document) {
         card.classList.toggle("is-carousel-engaged", activeIndex > 0);
       }
       carousel.classList.toggle("is-carousel-engaged", activeIndex > 0);
-      if (counter instanceof HTMLElement) counter.textContent = `${activeIndex + 1} / ${slideCount}`;
+      const countLabel = `${activeIndex + 1} / ${slideCount}`;
+      if (counter instanceof HTMLElement && counter.textContent !== countLabel) counter.textContent = countLabel;
       if (progressFill instanceof HTMLElement) progressFill.style.width = `${((activeIndex + 1) / slideCount) * 100}%`;
       if (prev instanceof HTMLButtonElement) prev.disabled = activeIndex <= 0;
       if (next instanceof HTMLButtonElement) next.disabled = activeIndex >= slideCount - 1;
@@ -1883,13 +1881,6 @@ function initializeFeaturedCardCarousels(scope = document) {
         const link = card.querySelector(".featured-product-link");
         if (!(link instanceof HTMLAnchorElement)) return;
         window.location.href = link.href;
-      });
-    }
-
-    if (carousel.dataset.featuredResizeBound !== "1") {
-      carousel.dataset.featuredResizeBound = "1";
-      window.addEventListener("resize", () => {
-        syncTrackPosition("auto");
       });
     }
 

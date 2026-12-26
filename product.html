@@ -29,7 +29,7 @@
   <link rel="image_src" href="https://marvellflorist.com/assets/preview.png?v=2">
 <link rel="stylesheet" href="/assets/five-skies.css">
 <script defer src="assets/site-loader.js?v=20260424d"></script>
-<script src="assets/site-language.js?v=20261004a"></script>
+<script src="assets/site-language.js?v=20261213a"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
   <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32">
@@ -2241,14 +2241,14 @@ body.product-date-panel-open .product-date-panel {
 <script src="assets/secondary-menu.js?v=20260923a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
 <script src="/assets/purchase-mode.js?v=20260920a"></script>
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
 <script src="assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>
 <script src="/assets/account.js?v=20260923a"></script>
 
 <script src="/assets/five-skies.js"></script>
 <script src="assets/consultation-config.js?v=20260501a"></script>
-<script type="module" src="/seasonal/seasonal-page.js?v=20260921a"></script>
+<script type="module" src="/seasonal/seasonal-page.js?v=20261213a"></script>
 <script>
 const FAQ_BY_GROUP_EN = {
   bouquets: [
@@ -2778,16 +2778,18 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
   const product = await window.MarvellShop?.findProductBySku?.(retail.sku);
   if (!product) return showConsultation();
 
-  const availability = purchaseAvailabilityCopy(product);
-
-  if (unavailableEl) unavailableEl.hidden = true;
-  if (waBtn instanceof HTMLElement) waBtn.hidden = true;
-  purchaseEl.hidden = false;
-
   if (priceEl instanceof HTMLElement && product.price_idr != null) {
     priceEl.textContent = formatRupiah(product.price_idr);
     priceEl.hidden = false;
   }
+
+  const catalog = await window.MarvellShop.getCatalog();
+  if (catalog.payments?.enabled !== true) return showConsultation();
+
+  const availability = purchaseAvailabilityCopy(product);
+  if (unavailableEl) unavailableEl.hidden = true;
+  if (waBtn instanceof HTMLElement) waBtn.hidden = true;
+  purchaseEl.hidden = false;
 
   if (availabilityEl) {
     availabilityEl.textContent = availability.text;

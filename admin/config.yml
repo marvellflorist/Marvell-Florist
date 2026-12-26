@@ -254,6 +254,7 @@ collections:
               - { label: "Teks Promo Strip", name: "promoText", widget: "string", required: false }
               - { label: "Gambar Hero", name: "heroImage", widget: "image", required: false }
               - { label: "Lead Header", name: "lead", widget: "text", required: false, hint: "Copy pendek di bawah judul seasonal collection." }
+              - { label: "Lead Header (Bahasa Indonesia)", name: "leadId", widget: "text", required: false }
               - { label: "Gambar Footer Koleksi", name: "footerImage", widget: "image", required: false, hint: "Gambar editorial besar yang tampil di bagian penutup halaman featured." }
               - { label: "Slogan Footer Koleksi", name: "footerSlogan", widget: "text", required: false, hint: "Copy pendek di bawah gambar footer halaman featured." }
               - { label: "Catatan Bawah Produk", name: "warningText", widget: "text", required: false, hint: "Teks kecil di bawah grid produk seasonal." }

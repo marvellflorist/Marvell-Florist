@@ -691,6 +691,12 @@
           "hint": "Copy pendek di bawah judul seasonal collection."
         },
         {
+          "label": "Lead Header (Bahasa Indonesia)",
+          "name": "leadId",
+          "widget": "text",
+          "required": false
+        },
+        {
           "label": "Gambar Footer Koleksi",
           "name": "footerImage",
           "widget": "image",

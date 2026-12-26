@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Checkout | Marvell Florist">
 <meta name="twitter:description" content="Complete your Marvell Florist order.">
-<script src="assets/site-language.js?v=20261004a"></script>
+<script src="assets/site-language.js?v=20261213a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
@@ -271,7 +271,7 @@ header, header::before, header::after {
   const Bag = window.MarvellBag;
   const { escapeHtml, formatIdr, safeImage, t } = Shop;
 
-  const CUSTOM_REQUEST_PHONE = "628116667457";
+  const CUSTOM_REQUEST_PHONE = "6281275017456";
 
   const el = (selector) => document.querySelector(selector);
   const loading = el("[data-checkout-loading]");
@@ -721,32 +721,30 @@ header, header::before, header::after {
     }
     payments = catalog.payments || { enabled: false };
 
-    const ready = await refresh();
-    loading.hidden = true;
-
-    if (!ready) return;
-
-    // Keys not installed yet: show the honest state rather than a dead button.
-    if (!payments.enabled) {
+    if (payments.enabled !== true) {
+      loading.hidden = true;
       let savedGiftMessage = "";
       try { savedGiftMessage = window.sessionStorage.getItem("marvell-cart-gift-message") || ""; } catch (_error) {}
-      const waHref = `https://wa.me/${CUSTOM_REQUEST_PHONE}?text=${encodeURIComponent(
-        `Hello, I would like to order: ${cart.lines.map((line) => `${line.name} (${line.sku}) x${line.quantity}`).join(", ")}${savedGiftMessage ? `\nCard message: ${savedGiftMessage}` : ""}`
-      )}`;
-      const e = cart.delivery_estimate;
-      const guide = e ? t("Estimated Batam delivery","Estimasi ongkir Batam") + " " +
-        formatIdr(e.low) + " – " + formatIdr(e.high) + ". " + t("We’ll confirm the final fee on WhatsApp.","Kami konfirmasi ongkir akhir lewat WhatsApp.") : "";
+      const pieces = Bag.read().map(({ name, sku, quantity }) => `${name || sku} (${sku}) x${quantity}`).join(", ");
+      const message = pieces
+        ? t(`Hello, I would like to order: ${pieces}`, `Halo, saya ingin memesan: ${pieces}`) +
+          (savedGiftMessage ? t(`\nCard message: ${savedGiftMessage}`, `\nPesan kartu: ${savedGiftMessage}`) : "")
+        : t("Hello, I would like to consult about an arrangement.", "Halo, saya ingin berkonsultasi tentang rangkaian bunga.");
+      const waHref = `https://wa.me/${CUSTOM_REQUEST_PHONE}?text=${encodeURIComponent(message)}`;
       showBlocked("shop-notice", `
-        ${guide ? "<p>" + escapeHtml(guide) + "</p>" : ""}
         <span>${escapeHtml(t(
-          "Online payment is not live yet. Your bag is saved — send it to us on WhatsApp and we will complete the order with you personally.",
-          "Pembayaran online belum aktif. Tas Anda tersimpan — kirimkan kepada kami lewat WhatsApp dan kami akan menyelesaikan pesanan bersama Anda."
+          "Online payment is not available. Contact us on WhatsApp to discuss your order.",
+          "Pembayaran online belum tersedia. Hubungi kami melalui WhatsApp untuk membahas pesanan Anda."
         ))}</span>
         <a class="shop-btn" style="margin-top:8px;justify-self:start;" href="${escapeHtml(waHref)}"
           target="_blank" rel="noopener noreferrer">${escapeHtml(t("Send on WhatsApp", "Kirim lewat WhatsApp"))}</a>
       `);
       return;
     }
+
+    const ready = await refresh();
+    loading.hidden = true;
+    if (!ready) return;
 
     form.hidden = false;
     try {
@@ -764,7 +762,7 @@ header, header::before, header::after {
 })();
 </script>
 
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
 <script src="assets/shared-contact.js?v=20260921f"></script>
 <script src="assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>

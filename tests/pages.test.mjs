@@ -215,7 +215,8 @@ test("a product that can be bought here offers Add to Bag, and only that", async
   // asking for a decision it had already made, and offering two ways to buy
   // one thing.
   const { document } = await renderPage("shop-product.html", {
-    url: "https://marvellflorist.com/product/soft-tones-no-1"
+    url: "https://marvellflorist.com/product/soft-tones-no-1",
+    catalog: { ...catalogWith([product()]), payments: { enabled: true } }
   });
 
   assert.equal(document.querySelector("[data-product-name]").textContent, "Soft Tones No. 1");
@@ -265,7 +266,7 @@ test("a piece that cannot be bought here carries the consultation instead", asyn
   const soldOut = product({ availability: "sold_out", in_stock: false, purchasable: false, available_quantity: 0 });
   const { document } = await renderPage("shop-product.html", {
     url: "https://marvellflorist.com/product/soft-tones-no-1",
-    catalog: catalogWith([soldOut])
+    catalog: { ...catalogWith([soldOut]), payments: { enabled: true } }
   });
 
   assert.equal(document.querySelector("[data-product-buy]").hidden, true);
@@ -341,6 +342,7 @@ test("an unknown product slug shows a not-found state", async () => {
 test("cart page renders server-priced lines and totals", async () => {
   const { document } = await renderPage("bag.html", {
     url: "https://marvellflorist.com/bag",
+    catalog: { ...catalogWith([product()]), payments: { enabled: true } },
     bag: [{ sku: "ST-01", quantity: 2 }],
     cartResponse: {
       ok: true,
@@ -381,6 +383,7 @@ test("each cart product shows the saved plan as quiet text with an edit link", a
     url: "https://marvellflorist.com/bag?lang=en",
     bag: [{ sku: "ST-01", quantity: 1 }, { sku: "ST-02", quantity: 1 }],
     orderPlan: plan,
+    catalog: { ...catalogWith([product()]), payments: { enabled: true } },
     cartResponse: {
       ok: true,
       lines: [
@@ -538,7 +541,7 @@ test("checkout shows the payments-disabled state instead of a dead button", asyn
 
   const blocked = document.querySelector("[data-checkout-blocked]");
   assert.equal(blocked.hidden, false);
-  assert.match(blocked.textContent, /Online payment is not live yet/);
+  assert.match(blocked.textContent, /Online payment is not available/);
   assert.match(blocked.querySelector("a").href, /wa\.me/);
   assert.equal(document.querySelector("[data-checkout-form]").hidden, true);
 });
@@ -880,5 +883,5 @@ test("Batam delivery gives a range in the bag and checkout, pickup removes the e
   assert.equal(field("data-delivery-address-field").hidden,true);
   assert.match(field("data-checkout-submit").textContent,/BCA/);
   const wa = await renderPage("checkout.html",{...opts,catalog:catalogWith([product()])});
-  assert.match(wa.document.querySelector("[data-checkout-blocked]").textContent,/Rp10.000 – Rp20.000/);
+  assert.match(wa.document.querySelector("[data-checkout-blocked]").textContent,/Online payment is not available/);
 });
