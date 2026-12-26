@@ -20,6 +20,7 @@
     const state = (on, yes = "Aktif", no = "Belum aktif") => `<span class="tag ${on ? "ok" : ""}">${on ? yes : no}</span>`;
     const field = (label, name, value, { hint = "", attrs = "" } = {}) => `<label class="field"><span>${label}</span>
       <input name="${name}" value="${esc(value ?? "")}" ${attrs}>${hint ? `<small class="field-hint">${hint}</small>` : ""}</label>`;
+    const rp = (value) => Number(value).toLocaleString("id-ID");
     const toggle = (on, label) => `<label class="switch"><input type="checkbox" name="enabled"${on ? " checked" : ""}><span>${label}</span></label>`;
     const code = `<label class="field set-code"><span>Kode autentikator</span>
       <input name="mfa_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="6 angka"></label>`;
@@ -66,13 +67,25 @@
         ${card("delivery", "Ongkir di Batam", "", `
           <form data-section="delivery" autocomplete="off">
             <div class="choices">
+              <label><input type="radio" name="mode" value="map"${delivery.mode === "map" ? " checked" : ""}><span><strong>Per jarak, dengan peta</strong>Pelanggan menandai alamatnya, ongkir langsung dihitung.</span></label>
               <label><input type="radio" name="mode" value="flat"${delivery.mode === "flat" ? " checked" : ""}><span><strong>Satu tarif</strong>Pelanggan bisa langsung membayar.</span></label>
-              <label><input type="radio" name="mode" value="estimate"${delivery.mode !== "flat" ? " checked" : ""}><span><strong>Perkiraan</strong>Toko menetapkan ongkir tiap pesanan dulu.</span></label>
+              <label><input type="radio" name="mode" value="estimate"${delivery.mode === "estimate" ? " checked" : ""}><span><strong>Perkiraan</strong>Toko menetapkan ongkir tiap pesanan dulu.</span></label>
             </div>
+            <div data-mode="map"><div class="form-grid">
+              ${field("Tarif minimum (Rp)", "min", rp(delivery.rates.min), { attrs: 'inputmode="numeric"' })}
+              ${field("Berlaku sampai (km)", "min_km", delivery.rates.min_km, { attrs: 'inputmode="numeric"' })}
+              ${field("Tiap km berikutnya (Rp)", "per_km", rp(delivery.rates.per_km), { attrs: 'inputmode="numeric"' })}
+              ${field("Jarak terjauh (km)", "max_km", delivery.rates.max_km, { attrs: 'inputmode="numeric"' })}</div>
+              <p class="set-sample" data-sample></p></div>
             <div data-mode="flat">${field("Ongkir (Rp)", "flat", delivery.flat && Number(delivery.flat).toLocaleString("id-ID"), { attrs: 'inputmode="numeric"', hint: "Tulis 0 untuk gratis." })}</div>
             <div data-mode="estimate" class="form-grid">
               ${field("Paling rendah (Rp)", "low", Number(delivery.low).toLocaleString("id-ID"), { attrs: 'inputmode="numeric"' })}
               ${field("Paling tinggi (Rp)", "high", Number(delivery.high).toLocaleString("id-ID"), { attrs: 'inputmode="numeric"' })}</div>
+            <div data-mode="map flat"><h3 class="set-sub">Promo ongkir</h3>
+              <p class="muted">Makin besar belanjanya, makin besar potongannya. Kosongkan baris yang tidak dipakai.</p>
+              ${[1, 2, 3].map((row) => { const promo = delivery.promos[row - 1]; return `<div class="form-grid set-promo">
+                ${field("Belanja mulai (Rp)", `promo_from_${row}`, promo ? rp(promo.from) : "", { attrs: 'inputmode="numeric"' })}
+                ${field("Potongan (Rp)", `promo_off_${row}`, promo ? rp(promo.off) : "", { attrs: 'inputmode="numeric"' })}</div>`; }).join("")}</div>
             ${foot(false)}
           </form>`)}
         ${card("settings", "Layanan terhubung", "", `
@@ -107,7 +120,17 @@
 
     function showMode() {
       const mode = root.querySelector('[data-section="delivery"] [name="mode"]:checked').value;
-      for (const part of root.querySelectorAll("[data-mode]")) part.hidden = part.dataset.mode !== mode;
+      for (const part of root.querySelectorAll("[data-mode]")) part.hidden = !part.dataset.mode.split(" ").includes(mode);
+      showSample();
+    }
+
+    /** The same sum the shop does, so the numbers can be held against the Gojek app. */
+    function showSample() {
+      const form = root.querySelector('[data-section="delivery"]');
+      const read = (name) => Number(form.elements[name].value.replace(/\D/g, ""));
+      const fee = (km) => Math.ceil((read("min") + Math.max(0, km - read("min_km")) * read("per_km")) / 1000) * 1000;
+      form.querySelector("[data-sample]").textContent = [3, 8, 15, 20].filter((km) => km <= read("max_km"))
+        .map((km) => `${km} km Rp${rp(fee(km))}`).join(" · ");
     }
 
     async function load(check = false) {
@@ -118,6 +141,7 @@
     }
 
     root.addEventListener("change", (event) => { if (event.target.name === "mode") showMode(); });
+    root.addEventListener("input", (event) => { if (event.target.closest('[data-mode="map"]')) showSample(); });
     root.addEventListener("click", async (event) => {
       const copy = event.target.closest("[data-copy]"), check = event.target.closest("[data-check]");
       if (copy) { await navigator.clipboard.writeText(copy.dataset.copy); toast("Disalin.", "ok"); }

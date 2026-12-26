@@ -15,6 +15,8 @@ import { sendTransactionalEmail, senders } from "../../netlify/functions/_lib/br
 import { authorize } from "./_lib/admin-api.mjs";
 import { sessionCookies, withCookies } from "./_lib/admin-auth.mjs";
 import { stepUp } from "./_lib/admin-stepup.mjs";
+import { deliveryMode } from "../../netlify/functions/_lib/bca.mjs";
+import { deliveryPromos, deliveryRates } from "../../netlify/functions/_lib/delivery.mjs";
 import { SETTINGS, SettingError, saveSettings } from "../../workers/settings.mjs";
 import { checkBrevoKey, checkMidtransKey, checkSupabaseKey } from "../../workers/connections.mjs";
 
@@ -30,7 +32,7 @@ export function currentSettings() {
     bank: { enabled: env("BANK_TRANSFERS_ENABLED") === "true", bank: env("BANK_NAME", "BCA"),
       account: env("BANK_ACCOUNT_NUMBER"), name: env("BANK_ACCOUNT_NAME") },
     qris: { enabled: env("QRIS_ENABLED") === "true", merchant: env("QRIS_MERCHANT"), image: env("QRIS_IMAGE") },
-    delivery: { mode: env("DELIVERY_MODE") === "flat" ? "flat" : "estimate", flat: env("DELIVERY_FLAT_IDR"),
+    delivery: { mode: deliveryMode(), rates: deliveryRates(), promos: deliveryPromos(), flat: env("DELIVERY_FLAT_IDR"),
       low: env("DELIVERY_LOW_IDR", "10000"), high: env("DELIVERY_HIGH_IDR", "20000") },
     midtrans: { enabled: env("MIDTRANS_ENABLED") === "true", key: Boolean(key), testing: key.startsWith("SB-") },
     shop: site.siteOrigin
@@ -42,10 +44,22 @@ const wrong = (message) => { throw Object.assign(new Error("invalid"), { shown: 
 /** Turns one form into settings, or refuses with a sentence the owner can use. */
 const forms = {
   delivery(values) {
+    const promos = [1, 2, 3].map((row) => [number(values[`promo_from_${row}`]), number(values[`promo_off_${row}`])])
+      .filter(([from, off]) => Number(from) || Number(off)).map(([from, off]) => {
+        if (!Number(from) || !Number(off)) wrong("Tiap promo butuh minimal belanja dan potongannya.");
+        return `${Number(from)}:${Number(off)}`;
+      }).join(",") || "none";
+    if (values.mode === "map") {
+      const min = number(values.min), minKm = number(values.min_km), perKm = number(values.per_km), maxKm = number(values.max_km);
+      if (!Number(min) || !minKm || !perKm || !Number(maxKm)) wrong("Isi tarif minimum, jarak, tarif per km dan jarak terjauh.");
+      if (Number(minKm) >= Number(maxKm)) wrong("Jarak terjauh harus lebih dari jarak tarif minimum.");
+      return { save: { DELIVERY_MODE: "map", DELIVERY_MIN_IDR: min, DELIVERY_MIN_KM: minKm, DELIVERY_KM_IDR: perKm, DELIVERY_MAX_KM: maxKm, DELIVERY_PROMOS: promos },
+        note: { mode: "map", min, minKm, perKm, maxKm, promos } };
+    }
     if (values.mode === "flat") {
       const fee = number(values.flat);
       if (!fee) wrong("Isi ongkir tetapnya. Tulis 0 jika gratis.");
-      return { save: { DELIVERY_MODE: "flat", DELIVERY_FLAT_IDR: fee }, note: { mode: "flat", fee } };
+      return { save: { DELIVERY_MODE: "flat", DELIVERY_FLAT_IDR: fee, DELIVERY_PROMOS: promos }, note: { mode: "flat", fee, promos } };
     }
     const low = number(values.low), high = number(values.high);
     if (!low || !high || Number(low) > Number(high)) wrong("Periksa kisaran ongkirnya.");

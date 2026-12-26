@@ -29,6 +29,7 @@ process.on("beforeExit", () => {
 });
 
 const SHOP_CORE = await readFile(new URL("assets/marvell-shop.js", ROOT), "utf8");
+const DELIVERY_MAP = await readFile(new URL("../assets/delivery-map.js", import.meta.url), "utf8");
 const CART_UI = await readFile(new URL("assets/bag.js", ROOT), "utf8");
 
 /** A catalogue shaped exactly like /api/catalog returns. */
@@ -139,6 +140,7 @@ async function renderPage(file, {
     .filter((block) => block.trim());
 
   window.eval(SHOP_CORE);
+  window.eval(DELIVERY_MAP);
   if (withCartUi) window.eval(CART_UI);
   inline.forEach((block) => window.eval(block));
 
@@ -342,7 +344,7 @@ test("an unknown product slug shows a not-found state", async () => {
 test("cart page renders server-priced lines and totals", async () => {
   const { document } = await renderPage("bag.html", {
     url: "https://marvellflorist.com/bag",
-    catalog: { ...catalogWith([product()]), payments: { enabled: true, methods: ["transfer", "qris"] } },
+    catalog: { ...catalogWith([product()]), payments: { enabled: true, methods: ["transfer", "qris"], bank: "BCA" } },
     bag: [{ sku: "ST-01", quantity: 2 }],
     cartResponse: {
       ok: true,
@@ -885,6 +887,36 @@ test("Batam delivery gives a range in the bag and checkout, pickup removes the e
   assert.match(field("data-checkout-submit").textContent,/Continue to payment/);
   const wa = await renderPage("checkout.html",{...opts,catalog:catalogWith([product()])});
   assert.match(wa.document.querySelector("[data-checkout-blocked]").textContent,/Online payment is not available/);
+});
+
+test("delivery by map: no fee until a place is marked, and no order without one", async () => {
+  const line = {sku:"ST-01",name:"Roses",quantity:1,unit_price_idr:450000,line_total_idr:450000,available_quantity:1};
+  const opts = {
+    catalog:{ ...catalogWith([product()]), payments:{enabled:true,provider:"bca_transfer",methods:["transfer"],bank:"Mandiri"},
+      delivery:{mode:"map",fee:null,estimate:null,from:12000,shop:{lat:1.13,lng:104.03},promos:[{from:500000,off:20000}]} },
+    bag:[{sku:"ST-01",quantity:1}], orderPlan:{date:tomorrow(),timeWindow:"morning",fulfilment:"delivery"},
+    cartResponse: (body) => ({ ok:true,lines:[line],corrections:[],subtotal_idr:450000,delivery_estimate:null,quote:"q",
+      ...(body.delivery_point ? { delivery:{distance_km:8,saving:0,next:{more:50000,off:20000}},delivery_fee_idr:22000,total_idr:472000 }
+        : { delivery:{needs_point:true,from:12000,off:0,next:{more:50000,off:20000}},delivery_fee_idr:null,total_idr:null }) })
+  };
+  const bag = await renderPage("bag.html",opts), inBag = key => bag.document.querySelector("[" + key + "]");
+  assert.equal(inBag("data-cart-delivery").textContent,"From Rp12.000");
+  assert.equal(inBag("data-cart-total").textContent,"Rp450.000");
+  assert.match(inBag("data-cart-promo").textContent,/Add Rp50\.000 more for up to Rp20\.000 off delivery/);
+  assert.match(bag.document.querySelector(".bag-payment-options").textContent,/Mandiri transfer/);
+  assert.ok(!bag.document.querySelector('.bag-payment-options img[src*="bca"]'));
+  const page = await renderPage("checkout.html",{...opts,session:{"marvell-delivery-point":JSON.stringify({lat:1.0432,lng:103.9712})}});
+  assert.equal(page.document.querySelector("[data-summary-delivery]").textContent,"Rp22.000");
+  assert.equal(page.document.querySelector("[data-summary-total]").textContent,"Rp472.000");
+  const fresh = await renderPage("checkout.html",opts), {document} = fresh;
+  assert.equal(document.querySelector("[data-delivery-map]").hidden,false);
+  assert.equal(document.querySelector("[data-summary-delivery]").textContent,"Mark it on the map");
+  for (const [name,value] of [["customer_name","Sinta"],["phone","08123456789"],["email","s@example.com"],["delivery_address","Jl. A 1"]])
+    document.querySelector(`[name="${name}"]`).value = value;
+  document.querySelector("[data-checkout-form]").dispatchEvent(new fresh.window.Event("submit",{bubbles:true,cancelable:true}));
+  await new Promise(resolve => setTimeout(resolve,30));
+  assert.match(document.querySelector("[data-checkout-notice]").textContent,/Mark the delivery address on the map/);
+  assert.ok(!fresh.calls.some(call => call.target.includes("/api/checkout")));
 });
 
 test("a page has one masthead: nothing inside a page may be a second <header>", async () => {

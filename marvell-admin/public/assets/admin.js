@@ -689,6 +689,9 @@
     return "";
   }
 
+  // Opens where the customer put the pin, in whichever map app the phone uses.
+  const mapLink = (at) => `<a href="https://www.google.com/maps?q=${Number(at.lat)},${Number(at.lng)}" target="_blank" rel="noopener noreferrer">Buka di Google Maps</a>${at.km == null ? "" : ` (${Number(at.km).toLocaleString("id-ID")} km)`}`;
+  const mapFact = (at) => at ? `<div><dt>Titik antar</dt><dd>${mapLink(at)}</dd></div>` : "";
   function fact(label, value, cls = "") {
     if (value === null || value === undefined || value === "") return "";
     return `<div><dt>${esc(label)}</dt><dd${cls ? ` class="${cls}"` : ""}>${esc(value)}</dd></div>`;
@@ -749,7 +752,7 @@
         <section class="detail-section"><h3>Penerima &amp; Pengiriman</h3><dl class="facts">
           ${fact("Penerima", order.recipient_name, "is-strong")}${fact("Telepon penerima", order.recipient_phone)}
           ${fact("Tanggal", date(order.delivery_date))}${fact("Waktu", windowLabel(order.delivery_time_window))}
-          ${fact("Alamat", order.delivery_address)}${fact("Gedung/Unit", order.delivery_unit)}
+          ${fact("Alamat", order.delivery_address)}${fact("Gedung/Unit", order.delivery_unit)}${mapFact(order.delivery_point)}
           ${fact("Petunjuk", order.delivery_instructions)}
           ${manager && order.delivery_method === "delivery" ? fact("Petugas",
             order.delivery_staff?.find((s) => s.user_id === order.delivery_assignee)?.display_name || "Belum ditugaskan") : ""}</dl>
@@ -892,7 +895,7 @@
           ? `<span class="tag attention">Cek transfer</span> Pelanggan melapor sudah membayar, ${esc(new Date(o.payment_reported_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"}))} WIB`
           : "Menunggu pembayaran") : esc(status(o.status))}</p>
         ${review && pending && !late ? `<form data-bank="confirm_fee" data-id="${o.id}" data-high="${o.delivery_high_idr}" data-base="${o.subtotal_idr}" class="bca-grid">
-          <p>${esc(o.destination)} · ${money(o.delivery_low_idr)} – ${money(o.delivery_high_idr)}</p>
+          <p>${esc(o.destination)}${o.delivery_point ? ` · ${mapLink(o.delivery_point)}` : ""} · ${money(o.delivery_low_idr)} – ${money(o.delivery_high_idr)}</p>
           <p>Sebelum ${esc(new Date(until).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}))} WIB. Hubungi pembeli jika melebihi estimasi.</p>
           ${courier}
           ${input("Ongkir akhir (Rp)","delivery_fee_idr",'inputmode="numeric" pattern="[0-9]{1,8}" required')}

@@ -73,7 +73,8 @@ test("the migrations are numbered in the order they must run", () => {
       "20261224155137_qris_reconciliation.sql",
       "20261225000100_gosend_delivery_offer.sql",
       "20261226090000_shop_checkout.sql",
-      "20261226100000_order_mail_from_one_site.sql"
+      "20261226100000_order_mail_from_one_site.sql",
+      "20261226140000_delivery_map.sql"
     ],
     "a new migration needs a number and a place in this list"
   );

@@ -1854,6 +1854,7 @@
               paragraphs: [
                 "Kami dapat mengumpulkan detail kontak seperti nama, nomor telepon, alamat email, atau preferensi komunikasi.",
                 "Kami juga dapat mengumpulkan detail pesanan seperti jenis rangkaian, momen, catatan personalisasi, preferensi warna, informasi penerima, dan instruksi pengiriman.",
+                "Jika Anda memilih pengantaran, titik yang Anda tandai di peta disimpan bersama pesanan agar kurir dapat menemukannya.",
                 "Saat Anda menelusuri website, data teknis seperti perangkat, browser, halaman yang dikunjungi, klik, dan pengaturan preferensi di perangkat juga dapat tersimpan atau tercatat.",
                 "Ini mencakup preferensi yang disimpan di browser seperti bahasa, wishlist, penanda intro atau popup musiman, serta pengaturan tampilan tertentu."
               ]
@@ -1875,7 +1876,8 @@
               paragraphs: [
                 "Kami tidak menjual informasi pribadi.",
                 "Informasi hanya dapat dibagikan bila diperlukan untuk menyelesaikan atau mendukung pesanan Anda, misalnya kepada pihak pengiriman atau koordinasi acara atas permintaan Anda.",
-                "Layanan pihak ketiga seperti WhatsApp, Instagram, penyedia email, Google Analytics, Shopee, atau Tokopedia dapat memproses informasi sesuai kebijakan mereka sendiri saat Anda menggunakan layanan tersebut."
+                "Layanan pihak ketiga seperti WhatsApp, Instagram, penyedia email, Google Analytics, Shopee, atau Tokopedia dapat memproses informasi sesuai kebijakan mereka sendiri saat Anda menggunakan layanan tersebut.",
+                "Peta dan pencarian alamat saat checkout berasal dari OpenStreetMap, yang menerima teks pencarian Anda dan alamat IP perangkat yang membuka peta."
               ]
             },
             {
@@ -1951,6 +1953,7 @@
               paragraphs: [
                 "We may collect contact details such as your name, phone number, email address, or messaging preference.",
                 "We may also collect order-related details such as arrangement type, occasion, personalization notes, color preference, recipient information, and delivery instructions.",
+                "If you choose delivery, the place you mark on the map is kept with your order so the courier can find it.",
                 "When you browse the site, technical data such as device, browser, page visits, clicks, and on-device preference settings may also be stored or recorded.",
                 "This includes browser-side preferences such as language, wishlist items, intro or seasonal-popup dismissal state, and certain display settings."
               ]
@@ -1972,7 +1975,8 @@
               paragraphs: [
                 "We do not sell personal information.",
                 "Information may be shared only when needed to complete or support your order, such as with delivery support or event coordination at your request.",
-                "Third-party services such as WhatsApp, Instagram, Brevo (our newsletter and email provider), Google Analytics, Shopee, or Tokopedia may process information according to their own policies when you use those services."
+                "Third-party services such as WhatsApp, Instagram, Brevo (our newsletter and email provider), Google Analytics, Shopee, or Tokopedia may process information according to their own policies when you use those services.",
+                "The map and address search at checkout come from OpenStreetMap, which receives the address you search for and the IP address of the device showing the map."
               ]
             },
             {
@@ -2173,6 +2177,7 @@
               tocTitle: "Pengiriman",
               paragraphs: [
                 "Pengiriman tersedia di seluruh Batam.",
+                "Ongkir dihitung dari jarak butik kami ke alamat yang Anda tandai di peta, dan terlihat sebelum Anda membayar. Jika kami yang perlu menghitungnya, Anda membayar setelah kami konfirmasi.",
                 "Waktu pengiriman dapat berubah tergantung volume pesanan, jarak, ketersediaan kurir, dan waktu persiapan. Pengiriman di hari yang sama hanya mungkin jika sudah dikonfirmasi.",
                 "Jika penerima tidak tersedia, kami akan menghubungi pelanggan untuk menentukan langkah berikutnya. Setelah pesanan berhasil dikirim, tanggung jawab pengiriman kami dianggap selesai."
               ]
@@ -2252,6 +2257,7 @@
               tocTitle: "Delivery",
               paragraphs: [
                 "Delivery is available across Batam.",
+                "The delivery fee depends on the distance from our boutique to the address you mark on the map, and is shown before you pay. If we have to work it out for you, you pay only after we confirm it.",
                 "Delivery timing may vary depending on order volume, distance, courier availability, and preparation time. Same-day delivery is possible only when confirmed.",
                 "If the recipient is unavailable, we will contact the customer to decide the next step. Once the order has been successfully delivered, our delivery responsibility is considered fulfilled."
               ]

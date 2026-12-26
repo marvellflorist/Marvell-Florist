@@ -19,6 +19,7 @@
 <meta name="twitter:description" content="Complete your Marvell Florist order.">
 <script src="assets/site-language.js?v=20261213a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
+<script src="/assets/delivery-map.js?v=20261226a"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
 <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32">
@@ -31,6 +32,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/shop-pages.css?v=20261007a">
 <link rel="stylesheet" href="/assets/type.css?v=20260920f">
+<link rel="stylesheet" href="/assets/delivery-map.css?v=20261226a">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -159,6 +161,8 @@ header, header::before, header::after {
           </label>
         </div>
 
+        <div class="dm" data-delivery-map hidden></div>
+
         <div class="field" data-delivery-address-field hidden>
           <label class="field-label" for="co-address" data-label-address>Delivery address</label>
           <textarea class="field-textarea" id="co-address" name="delivery_address" maxlength="500"></textarea>
@@ -259,6 +263,7 @@ header, header::before, header::after {
         <span data-summary-total-label>Total</span>
         <span data-summary-total>—</span>
       </div>
+      <p class="summary-promo" data-summary-promo hidden></p>
       <button class="shop-btn is-full" type="submit" data-checkout-submit>Continue to payment</button>
       <p class="shop-lede" style="font-size:12px;line-height:1.65;" data-payment-note></p>
     </aside>
@@ -282,6 +287,7 @@ header, header::before, header::after {
   const requestId = crypto.randomUUID();
   let payments = { enabled: false };
   let submitting = false;
+  let terms = null, map = null, point = null, askShop = false, pricing = 0;
 
   const TRANSIENT_RETRY_DELAY_MS = 700;
 
@@ -295,12 +301,16 @@ header, header::before, header::after {
    * inventory and rate-limit errors are deliberate responses and must not be
    * repeated behind the shopper's back.
    */
+  /** The place on the map, when delivery is priced by distance. */
+  const byMap = () => terms?.mode === "map";
+  const place = () => byMap() ? { deliveryPoint: point, askShop } : {};
+
   async function validateBagWithTransientRetry(deliveryMethod) {
     let result = null;
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        result = await Shop.validateBag({ deliveryMethod });
+        result = await Shop.validateBag({ deliveryMethod, ...place() });
       } catch (_error) {
         result = {
           ok: false,
@@ -333,7 +343,7 @@ header, header::before, header::after {
     setText("[data-section-delivery]", t("Pickup or delivery", "Ambil sendiri atau diantar"));
     setText("[data-choice-pickup]", t("Pickup in Batam", "Ambil di Batam"));
     setText("[data-choice-delivery]", t("Delivery", "Pengantaran"));
-    setText("[data-label-address]", t("Delivery address", "Alamat pengantaran"));
+    setText("[data-label-address]", t("Full address, with the house number", "Alamat lengkap dengan nomor rumah"));
     setText("[data-label-date]", t("Date", "Tanggal"));
     setText("[data-label-window]", t("Time", "Waktu"));
     setText("[data-window-any]", t("Choose a time", "Pilih waktu"));
@@ -416,12 +426,16 @@ header, header::before, header::after {
     }).join("");
 
     setText("[data-summary-subtotal]", formatIdr(cart.subtotal_idr));
-    const estimate = cart.delivery_estimate;
+    const estimate = cart.delivery_estimate, spot = cart.delivery || {};
+    const open = cart.total_idr === null && !estimate;
     const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
     setText("[data-summary-delivery-label]", estimate ? t("Est. delivery", "Estimasi ongkir") : t("Delivery","Pengantaran"));
-    setText("[data-summary-total-label]", estimate ? t("Est. total","Estimasi total") : t("Total","Total"));
-    setText("[data-summary-delivery]", estimate ? range(0) : formatIdr(cart.delivery_fee_idr || 0));
-    setText("[data-summary-total]", estimate ? range(cart.subtotal_idr) : formatIdr(cart.total_idr));
+    setText("[data-summary-total-label]", estimate ? t("Est. total","Estimasi total") : open ? t("Before delivery","Belum termasuk ongkir") : t("Total","Total"));
+    setText("[data-summary-delivery]", estimate ? range(0) : spot.problem ? t("Not available there", "Belum menjangkau")
+      : spot.needs_point ? t("Mark it on the map", "Tandai di peta")
+      : cart.delivery_fee_idr ? formatIdr(cart.delivery_fee_idr) : chosenMethod() === "delivery" ? t("Free", "Gratis") : formatIdr(0));
+    setText("[data-summary-total]", estimate ? range(cart.subtotal_idr) : formatIdr(open ? cart.subtotal_idr : cart.total_idr));
+    renderPlace(spot);
     setText("[data-checkout-submit]", submitLabel());
     if (payments.provider === "snap_sandbox") {
       setText("[data-payment-note]", t("Midtrans sandbox. Use fictional details only. No funds will move.",
@@ -432,6 +446,58 @@ header, header::before, header::after {
       "We confirm the delivery fee to your address first, usually within this range. You pay after that.",
       "Kami pastikan dulu ongkir ke alamat Anda, biasanya dalam kisaran ini. Pembayaran dilakukan setelahnya."
     ) : paymentNote());
+  }
+
+  /** How far it is, what this order saves, and what a little more would. */
+  function renderPlace(spot) {
+    const promo = el("[data-summary-promo]");
+    promo.textContent = Shop.deliveryPromoLine(spot);
+    promo.hidden = !promo.textContent;
+    if (!map || askShop || !point) return;
+    const km = Shop.formatKm(spot.distance_km);
+    if (spot.problem) return map.say(t(`That is ${km} from us, outside our delivery area. Message us on WhatsApp and we will see what we can do.`,
+      `Jaraknya ${km}, di luar jangkauan kami. Hubungi kami lewat WhatsApp, kami bantu carikan cara.`), true);
+    map.say(cart.delivery_fee_idr ? t(`${km} from the shop. Delivery ${formatIdr(cart.delivery_fee_idr)}.`, `${km} dari toko. Ongkir ${formatIdr(cart.delivery_fee_idr)}.`)
+      : t(`${km} from the shop. Delivery is free.`, `${km} dari toko. Gratis ongkir.`));
+  }
+
+  const chosenMethod = () => form.querySelector('[name="delivery_method"]:checked')?.value || "pickup";
+
+  /** Prices the bag again. The newest answer wins if the pin keeps moving. */
+  async function reprice() {
+    const turn = ++pricing, button = el("[data-checkout-submit]");
+    button.disabled = true;
+    const answer = await validateBagWithTransientRetry(chosenMethod());
+    if (turn !== pricing) return;
+    button.disabled = false;
+    if (!answer?.ok) {
+      // Keep everything already typed; only this place has no price yet.
+      point = null;
+      cart = { ...cart, delivery: { needs_point: true }, delivery_estimate: null, delivery_fee_idr: null, total_idr: null };
+      renderSummary();
+      return map?.say(t("We could not price that place just now. Move the map a little to try again.", "Ongkir ke titik itu belum bisa dihitung. Geser peta sedikit untuk mencoba lagi."), true);
+    }
+    if (answer.corrections?.length) return refresh();
+    cart = answer;
+    renderSummary();
+  }
+
+  function showPlace() {
+    const area = el("[data-delivery-map]"), delivering = chosenMethod() === "delivery";
+    area.hidden = !(delivering && byMap());
+    if (area.hidden) return;
+    if (map) return map.show();
+    // Without the map the shop works the fee out, so an order is never stuck.
+    if (!window.MarvellDeliveryMap) { area.hidden = true; if (!askShop) { askShop = true; reprice(); } return; }
+    map = window.MarvellDeliveryMap.mount(area, { shop: terms.shop, start: point,
+      onPoint(next) {
+        if (point && point.lat === next.lat && point.lng === next.lng) return;
+        point = next;
+        try { window.sessionStorage.setItem("marvell-delivery-point", JSON.stringify(next)); } catch (_error) {}
+        reprice();
+      },
+      onAskShop(next) { askShop = next; reprice(); }
+    });
   }
 
   function showNotice(message, isError = true, corrections = []) {
@@ -494,6 +560,14 @@ header, header::before, header::after {
       markField("email");
       return t("Please enter a valid email address.", "Masukkan alamat email yang valid.");
     }
+    if (values.delivery_method === "delivery" && cart.delivery?.needs_point) {
+      setTimeout(() => map?.reveal());
+      return t("Mark the delivery address on the map.", "Tandai alamat pengantaran di peta.");
+    }
+    if (values.delivery_method === "delivery" && cart.delivery?.problem) {
+      setTimeout(() => map?.reveal());
+      return t("That address is outside our delivery area.", "Alamat itu di luar jangkauan pengantaran kami.");
+    }
     if (values.delivery_method === "delivery" && !values.delivery_address) {
       markField("delivery_address");
       return t("Please enter the delivery address.", "Masukkan alamat pengantaran.");
@@ -544,6 +618,7 @@ header, header::before, header::after {
       const result = await Shop.postJson("/api/checkout", {
         ...values,
         request_id: requestId, quote: cart.quote,
+        ...(byMap() ? { delivery_point: point, ask_shop: askShop } : {}),
         analytics_session_id: window.MarvellConsent?.sessionId?.() || "",
         items: Bag.read()
       });
@@ -696,6 +771,7 @@ header, header::before, header::after {
         const isDelivery = form.querySelector('[name="delivery_method"]:checked')?.value === "delivery";
         const field = el("[data-delivery-address-field]");
         field.hidden = !isDelivery;
+        showPlace();
         form.querySelector('[name="delivery_address"]').required = isDelivery;
         const choices = [...form.querySelectorAll('[name="delivery_method"]')];
         const button = el("[data-checkout-submit]");
@@ -736,6 +812,8 @@ header, header::before, header::after {
       catalog = await Shop.getCatalog({ force: true });
     }
     payments = catalog.payments || { enabled: false };
+    terms = catalog.delivery || null;
+    try { point = JSON.parse(window.sessionStorage.getItem("marvell-delivery-point") || "null"); } catch (_error) {}
 
     if (payments.enabled !== true) {
       loading.hidden = true;
@@ -772,6 +850,8 @@ header, header::before, header::after {
     el("[data-delivery-address-field]").hidden = !delivery;
     form.querySelector('[name="delivery_address"]').required = delivery;
 
+    showPlace();
+    renderSummary();
     bindDeliveryToggle();
     form.addEventListener("submit", handleSubmit);
   })();

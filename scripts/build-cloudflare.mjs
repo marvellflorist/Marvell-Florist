@@ -80,13 +80,13 @@ const kept = live ? `/assets/*.woff2
 /seasonal/*.js
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 ` : "";
-const common = referrer => `/*
+const common = (referrer, place = "") => `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: ${referrer}
   X-Frame-Options: DENY
-  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
+  Permissions-Policy: geolocation=(${place}), microphone=(), camera=(), payment=()
 `+(live ? "  Strict-Transport-Security: max-age=31536000\n" : "");
-writeFileSync(output+"/store/_headers",common("strict-origin-when-cross-origin")+`  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+writeFileSync(output+"/store/_headers",common("strict-origin-when-cross-origin","self")+`  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
 /order/*
   Cache-Control: private, no-store
   X-Robots-Tag: noindex, nofollow

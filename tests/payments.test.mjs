@@ -26,6 +26,7 @@ test("checkout opens only when there is a real way to pay", (t) => {
   set(t, { BANK_TRANSFERS_ENABLED: "true", BANK_NAME: "Mandiri", BANK_ACCOUNT_NUMBER: "1234567890123", BANK_ACCOUNT_NAME: "Siti Rahma" });
   const shown = bca.publicPaymentConfig();
   assert.deepEqual(shown.methods, ["transfer"]);
+  assert.equal(shown.bank, "Mandiri");
   assert.ok(!JSON.stringify(shown).includes("1234567890123"));
   assert.deepEqual(bca.transferDetails(order()), { bank: "Mandiri", account: "1234567890123", name: "Siti Rahma" });
   assert.equal(bca.transferDetails(order({ status: "paid" })), null);
@@ -39,9 +40,12 @@ test("checkout opens only when there is a real way to pay", (t) => {
 });
 
 test("a set delivery fee is final, and otherwise it stays a range", (t) => {
-  assert.deepEqual(bca.deliveryTerms(), { fee: null, estimate: { low: 10000, high: 20000 } });
+  assert.equal(bca.deliveryTerms().mode, "map");
+  set(t, { DELIVERY_MODE: "estimate" });
+  assert.deepEqual(bca.deliveryTerms(), { mode: "estimate", fee: null, estimate: { low: 10000, high: 20000 } });
   set(t, { DELIVERY_MODE: "flat", DELIVERY_FLAT_IDR: "20000" });
-  assert.deepEqual(bca.deliveryTerms(), { fee: 20000, estimate: null });
+  assert.equal(bca.deliveryTerms().fee, 20000);
+  assert.equal(bca.deliveryTerms().estimate, null);
   process.env.DELIVERY_FLAT_IDR = "free";
   assert.equal(bca.deliveryTerms().fee, null);
 });

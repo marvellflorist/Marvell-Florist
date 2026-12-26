@@ -405,6 +405,7 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
   display: inline-flex; width: 100%; height: 42px; align-items: center; justify-content: center;
   background: transparent;
 }
+.bag-payment-logo.is-text { width: auto; padding: 0 2px; font-size: 14px; }
 .bag-payment-logo img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
 .bag-payment-note { font-size: 11px; line-height: 1.55; color: rgba(0,0,0,.58); }
 .bag-reassurance-strip { margin-top: 4px; padding-top: 16px; border-top: 1px solid rgba(0, 0, 0, 0.12); }
@@ -608,6 +609,7 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
                     <span data-cart-total>—</span>
                   </div>
                 </div>
+                <p class="bag-service-note" data-cart-promo hidden></p>
                 <p class="bag-service-note" data-cart-note></p>
                 <div class="bag-bottom-cta">
                   <a class="bag-checkout-button" href="https://wa.me/6281275017456" data-cart-checkout>Consult via WhatsApp</a>
@@ -882,7 +884,7 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
     const pieces = cart.lines.map(({ name, sku, quantity }) => `${name} (${sku}) ×${quantity}`).join(", ");
     const message = t(`Hello, I would like to order: ${pieces}`, `Halo, saya ingin memesan: ${pieces}`);
     action.href = canCheckout ? "/checkout" : `https://wa.me/6281275017456?text=${encodeURIComponent(message)}`;
-    renderPaymentMethods(canCheckout ? catalog.payments.methods : null);
+    renderPaymentMethods(canCheckout ? catalog.payments.methods : null, catalog.payments?.bank);
     setMode("filled");
 
     const notice = el("[data-cart-notice]");
@@ -907,27 +909,38 @@ body > header, body > header::after { border: 0 !important; box-shadow: none !im
     const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
     el("[data-cart-delivery-label]").textContent = estimate ? t("Est. delivery", "Estimasi ongkir") : t("Delivery", "Pengantaran");
     const delivering = window.MarvellBag?.readOrderPlan?.()?.fulfilment === "delivery";
+    const spot = cart.delivery || {};
+    const open = !estimate && cart.total_idr === null;
     el("[data-cart-delivery]").textContent = estimate ? range(0)
       : !canCheckout ? t("Confirmed in consultation", "Dikonfirmasi saat konsultasi")
       : !delivering ? t("Collected in store", "Diambil di toko")
+      : spot.needs_point ? spot.from > 0 ? t(`From ${formatIdr(spot.from)}`, `Mulai ${formatIdr(spot.from)}`) : t("Free nearby", "Gratis di sekitar toko")
       : cart.delivery_fee_idr > 0 ? formatIdr(cart.delivery_fee_idr) : t("Free", "Gratis");
-    el("[data-cart-total-label]").textContent = estimate ? t("Est. total", "Estimasi total") : t("Total", "Total");
-    el("[data-cart-total]").textContent = estimate ? range(cart.subtotal_idr) : formatIdr(cart.total_idr);
+    el("[data-cart-total-label]").textContent = estimate ? t("Est. total", "Estimasi total") : open ? t("Before delivery", "Belum termasuk ongkir") : t("Total", "Total");
+    el("[data-cart-total]").textContent = estimate ? range(cart.subtotal_idr) : formatIdr(open ? cart.subtotal_idr : cart.total_idr);
+    const promo = el("[data-cart-promo]");
+    promo.textContent = Shop.deliveryPromoLine(spot);
+    promo.hidden = !promo.textContent;
   }
 
   /** Only the ways to pay that are switched on, never a promise of others. */
-  function renderPaymentMethods(methods) {
+  function renderPaymentMethods(methods, bank) {
     const section = el("[data-bag-payment-section]");
     section.hidden = !methods?.length;
     if (section.hidden) return;
     const online = methods.includes("midtrans");
+    // A logo only for the bank the money goes to.
+    const transfer = /^bca$/i.test(bank || "") ? ["bca", "BCA"]
+      : ["", bank ? t(`${bank} transfer`, `Transfer ${bank}`) : t("Bank transfer", "Transfer bank")];
     const logos = [
       ...(online || methods.includes("qris") ? [["qris", "QRIS"]] : []),
       ...(online ? [["gopay", "GoPay"]] : []),
-      ...(methods.includes("transfer") ? [["bca", "BCA"]] : [])
+      ...(methods.includes("transfer") ? [transfer] : [])
     ];
     el(".bag-payment-options").innerHTML = logos.map(([file, name]) =>
-      `<span class="bag-payment-logo"><img src="/assets/payment-logos/${file}.png" alt="${name}" loading="lazy" decoding="async"></span>`).join("");
+      file
+      ? `<span class="bag-payment-logo"><img src="/assets/payment-logos/${file}.png" alt="${escapeHtml(name)}" loading="lazy" decoding="async"></span>`
+      : `<span class="bag-payment-logo is-text">${escapeHtml(name)}</span>`).join("");
     el("[data-bag-payment-note]").textContent = online
       ? t("Pay on a secure page and your order is confirmed at once.", "Bayar di halaman aman dan pesanan Anda langsung terkonfirmasi.")
       : t("You will see the payment details after checkout. Check the account name before you send.", "Detail pembayaran muncul setelah checkout. Cocokkan nama rekening sebelum mengirim.");

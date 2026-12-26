@@ -11,7 +11,7 @@ const origin = "https://example.invalid";
 Object.assign(process.env, { SITE_ORIGIN: origin, SUPABASE_URL: origin,
   SUPABASE_ANON_KEY: "demo", SUPABASE_SERVICE_ROLE_KEY: "demo", BREVO_API_KEY: "demo",
   BCA_TRANSFERS_ENABLED: "false", BCA_ACCOUNT_NUMBER: "0000000000",
-  BCA_BENEFICIARY: "CV MARVELL FLORIST", DELIVERY_LOW_IDR:"10000", DELIVERY_HIGH_IDR:"20000", MARVELL_COMMERCE_TEST:"false" });
+  BCA_BENEFICIARY: "CV MARVELL FLORIST", DELIVERY_MODE:"estimate", DELIVERY_LOW_IDR:"10000", DELIVERY_HIGH_IDR:"20000", MARVELL_COMMERCE_TEST:"false" });
 
 test("account details only appear on valid pending invoices with explicit activation", () => {
   assert.equal(beneficiary(), null);

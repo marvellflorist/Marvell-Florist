@@ -1,4 +1,4 @@
-import { authorize, userClient, UUID } from "./_lib/admin-api.mjs";
+import { authorize, userClient, UUID, deliveryPoint } from "./_lib/admin-api.mjs";
 import { withCookies } from "./_lib/admin-auth.mjs";
 import { ok, fail, methodNotAllowed, readJsonBody, serverError } from "../../netlify/functions/_lib/http.mjs";
 import { cleanText, cleanEmail, cleanPhone, cleanIsoDate, cleanOrderNumber, ValidationError } from "../../netlify/functions/_lib/validate.mjs";
@@ -67,7 +67,7 @@ export default async function adminBca(request, context) {
     if (request.method === "GET") {
       const search = new URL(request.url).searchParams;
       let query = getServiceClient().from("orders")
-        .select("id, bca_method, bca_net_idr, courier_provider, courier_quote_idr, delivery_fee_idr, public_order_number, sales_channel, customer_name, phone, subtotal_idr, total_idr, status, transfer_due_at, delivery_date, delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at, payment_reported_at, delivery_address, delivery_unit, order_items(product_name_snapshot)")
+        .select("id, bca_method, bca_net_idr, courier_provider, courier_quote_idr, delivery_fee_idr, public_order_number, sales_channel, customer_name, phone, subtotal_idr, total_idr, status, transfer_due_at, delivery_date, delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at, payment_reported_at, delivery_address, delivery_unit, delivery_lat, delivery_lng, delivery_distance_km, order_items(product_name_snapshot)")
         .eq("payment_provider", "bca_transfer");
       if (search.get("ref")) query = query.eq("public_order_number", cleanOrderNumber(search.get("ref")));
       else if (owner && search.get("status") === "qris") query = query.eq("status","paid").eq("bca_method","qris").is("bca_net_idr", null);
@@ -90,9 +90,9 @@ export default async function adminBca(request, context) {
         if (result.error) throw result.error;
         for (const s of result.data) sessions.set(s.order_id,s);
       }
-      return reply(ok({ sandbox, orders: data.slice(0, 100).map(({delivery_address,delivery_unit,...o}) => ({
+      return reply(ok({ sandbox, orders: data.slice(0, 100).map(({delivery_address,delivery_unit,delivery_lat,delivery_lng,delivery_distance_km,...o}) => ({
         ...o, sandbox_status:sessions.get(o.id), online_status:online.get(o.id), ...(!owner ? { bca_net_idr: undefined } : {}), ...(o.delivery_review_until && !o.delivery_confirmed_at && o.status === "pending_payment"
-          ? { destination: [delivery_address,delivery_unit].filter(Boolean).join(", ") } : {})
+          ? { destination: [delivery_address,delivery_unit].filter(Boolean).join(", "), delivery_point: deliveryPoint({ delivery_lat, delivery_lng, delivery_distance_km }) } : {})
       })), more: data.length > 100, enabled: sandbox || publicPaymentConfig().enabled }));
     }
     const body = await readJsonBody(request, 8192);

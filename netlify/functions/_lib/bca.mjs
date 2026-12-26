@@ -2,6 +2,7 @@ import { env, config, isCommerceTestMode, isSupabaseConfigured } from "./env.mjs
 
 import { snapReady } from "./snap-sandbox.mjs";
 import { midtransReady } from "./midtrans.mjs";
+import { deliveryRates, deliveryPromos, distanceFee, shopPoint } from "./delivery.mjs";
 
 const onlineShop = () => isSupabaseConfigured() && /^https:\/\//.test(config.siteOrigin) && !isCommerceTestMode();
 
@@ -31,18 +32,35 @@ export function publicPaymentConfig() {
   if (staticQris() || (methods.includes("transfer") && env("BCA_QRIS_ONLINE_APPROVED") === "true")) methods.push("qris");
   const enabled = methods.length > 0;
   return { enabled, provider: enabled ? (methods[0] === "midtrans" ? "midtrans" : "bca_transfer") : null,
-    checkout_mode: enabled ? "invoice" : "consult", methods };
+    checkout_mode: enabled ? "invoice" : "consult", methods,
+    // The name only, for the logo beside the total. The number waits for an invoice.
+    ...(methods.includes("transfer") ? { bank: beneficiary().bank } : {}) };
 }
 
-/** One set fee makes the total final at checkout. Otherwise it is a range. */
+const flatFee = () => env("DELIVERY_FLAT_IDR");
+
+/** By distance on a map, unless the owner chose one fee or to quote each order. */
+export function deliveryMode() {
+  const mode = env("DELIVERY_MODE");
+  if (mode === "flat" && /^\d{1,7}$/.test(flatFee())) return "flat";
+  return mode === "estimate" || mode === "flat" ? "estimate" : "map";
+}
+
+/** What the shop says about delivery before there is an order. */
 export function deliveryTerms() {
-  const flat = env("DELIVERY_FLAT_IDR");
-  if (env("DELIVERY_MODE") === "flat" && /^\d{1,7}$/.test(flat)) return { fee: Number(flat), estimate: null };
-  return { fee: null, estimate: deliveryEstimate() };
+  const mode = deliveryMode();
+  if (mode === "flat") return { mode, fee: Number(flatFee()), estimate: null, promos: deliveryPromos() };
+  if (mode === "map") return { mode, fee: null, estimate: null, from: deliveryRates().min, shop: shopPoint(), promos: deliveryPromos() };
+  return { mode, fee: null, estimate: deliveryEstimate() };
 }
 
 // Only a guide for Batam deliveries. Never use these values to collect money.
 export function deliveryEstimate() {
+  if (deliveryMode() === "map") {
+    // Somebody who cannot find the address on the map. Most of Batam is within 15 km.
+    const rates = deliveryRates();
+    return { low: distanceFee(0, rates), high: distanceFee(Math.min(15, rates.max_km), rates) };
+  }
   const low = env("DELIVERY_LOW_IDR", "10000");
   const high = env("DELIVERY_HIGH_IDR", "20000");
   if (![low, high].every(x => /^\d{1,8}$/.test(x)) || Number(high) < Number(low))

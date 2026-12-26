@@ -11,13 +11,32 @@
 import { createHash } from "node:crypto";
 import { fetchCommerce } from "./commerce.mjs";
 import { loadProductNameMap, loadRetailProducts } from "./catalog.mjs";
-import { deliveryTerms } from "./bca.mjs";
+import { deliveryTerms, deliveryEstimate } from "./bca.mjs";
+import { deliveryTo, promoFor } from "./delivery.mjs";
+
+/**
+ * What delivery adds to this order. `fee` is final. Without one there is either
+ * a range the shop confirms later, a place still to be marked on the map, or a
+ * place the shop does not deliver to.
+ */
+function delivery(subtotal, { point, askShop }) {
+  const terms = deliveryTerms();
+  if (terms.mode === "estimate" || (terms.mode === "map" && askShop))
+    return { fee: null, estimate: deliveryEstimate() };
+  const { off, next } = promoFor(subtotal);
+  if (terms.mode === "flat") {
+    const saving = Math.min(terms.fee, off);
+    return { fee: terms.fee - saving, estimate: null, saving, next: terms.fee > saving ? next : null };
+  }
+  if (!point) return { fee: null, estimate: null, needs_point: true, from: Math.max(0, terms.from - off), off, next };
+  return { estimate: null, fee: null, ...deliveryTo(point, subtotal) };
+}
 
 /**
  * Prices the cart against live state.
  * Shared with the checkout endpoint so both agree on every number.
  */
-export async function priceCart(requestedLines, { deliveryMethod = "pickup" } = {}) {
+export async function priceCart(requestedLines, { deliveryMethod = "pickup", point = null, askShop = false } = {}) {
   const [commerce, nameMap, products] = await Promise.all([
     fetchCommerce(requestedLines.map((line) => line.sku)),
     loadProductNameMap(),
@@ -89,17 +108,18 @@ export async function priceCart(requestedLines, { deliveryMethod = "pickup" } = 
     });
   }
 
-  const terms = deliveryMethod === "delivery" && lines.length ? deliveryTerms() : { fee: 0, estimate: null };
-  const { fee, estimate } = terms;
+  const delivering = deliveryMethod === "delivery" && lines.length > 0;
+  const { fee, estimate, ...details } = delivering ? delivery(subtotal, { point, askShop }) : { fee: 0, estimate: null };
 
   return {
-    quote: createHash("sha256").update(JSON.stringify([deliveryMethod, estimate ?? fee,
+    quote: createHash("sha256").update(JSON.stringify([deliveryMethod, estimate ?? fee, delivering ? point : null,
       lines.map(({ sku, quantity, unit_price_idr }) => [sku, quantity, unit_price_idr])])).digest("hex"),
     lines,
     corrections,
     subtotal_idr: subtotal,
     delivery_estimate: estimate,
-    delivery_fee_idr: estimate ? null : fee,
-    total_idr: estimate ? null : subtotal + fee
+    delivery_fee_idr: fee,
+    ...(delivering ? { delivery: details } : {}),
+    total_idr: fee === null ? null : subtotal + fee
   };
 }

@@ -109,6 +109,15 @@ test("delivery is one step, and a Midtrans key is tried before it is kept", asyn
   const flat = await call("/api/admin/settings", { section: "delivery", values: { mode: "flat", flat: "20.000" } });
   assert.deepEqual([flat.status, flat.body.settings.delivery.mode, flat.body.settings.delivery.flat], [200, "flat", "20000"]);
   assert.equal((await call("/api/admin/settings", { section: "delivery", values: { mode: "estimate", low: "30000", high: "20000" } })).status, 400);
+  const map = await call("/api/admin/settings", { section: "delivery", values: { mode: "map", min: "15.000", min_km: "5", per_km: "3.000", max_km: "25",
+    promo_from_1: "300.000", promo_off_1: "10.000", promo_from_2: "", promo_off_2: "" } });
+  assert.equal(map.status, 200);
+  assert.deepEqual(map.body.settings.delivery.rates, { min: 15000, min_km: 5, per_km: 3000, max_km: 25 });
+  assert.deepEqual(map.body.settings.delivery.promos, [{ from: 300000, off: 10000 }]);
+  const none = await call("/api/admin/settings", { section: "delivery", values: { mode: "map", min: "15.000", min_km: "5", per_km: "3.000", max_km: "25" } });
+  assert.deepEqual(none.body.settings.delivery.promos, []);
+  for (const wrong of [{ max_km: "4" }, { min: "" }, { promo_from_1: "300.000", promo_off_1: "" }])
+    assert.equal((await call("/api/admin/settings", { section: "delivery", values: { mode: "map", min: "15.000", min_km: "5", per_km: "3.000", max_km: "25", ...wrong } })).status, 400);
   const midtrans = (key) => call("/api/admin/settings", { section: "midtrans", values: { enabled: true, key }, mfa_code: "123456" });
   assert.equal((await midtrans("SB-Mid-server-goodgoodgood")).status, 400);
   assert.equal((await midtrans("Mid-server-badbadbadbad")).status, 400);

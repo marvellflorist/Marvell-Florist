@@ -1672,3 +1672,7 @@ body.modal-open { overflow: hidden; }
   .is-compact .stat-label svg { display: none; }
   .is-compact .stat-value { margin-top: 4px; font-size: 24px; }
 }
+.set-card [data-mode][hidden] { display: none; }
+.set-sample { margin: -4px 0 16px; color: var(--text-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.set-sub { margin: 6px 0 4px; font-size: 14px; font-weight: 600; }
+.set-promo { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }

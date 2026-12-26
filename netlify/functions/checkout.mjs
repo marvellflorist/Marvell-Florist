@@ -16,6 +16,7 @@ import { config as appConfig, isSupabaseConfigured } from "./_lib/env.mjs";
 import { publicPaymentConfig } from "./_lib/bca.mjs";
 import { checkRateLimit } from "./_lib/ratelimit.mjs";
 import { priceCart } from "./_lib/pricing.mjs";
+import { readPoint } from "./_lib/delivery.mjs";
 import { subscribeContact } from "./_lib/brevo.mjs";
 import { dispatchPendingNotifications } from "./_lib/admin-notifications.mjs";
 import { newReceiptToken, receiptTokenHash } from "./_lib/receipt-tokens.mjs";
@@ -149,7 +150,9 @@ export default async (request, context) => {
 
     // Re-price from the database. Anything the browser sent about money is
     // ignored; this is the number the shopper will actually be charged.
-    const priced = await priceCart(requestedLines, { deliveryMethod: customer.delivery_method });
+    const where = { deliveryMethod: customer.delivery_method,
+      point: customer.delivery_method === "delivery" ? readPoint(body.delivery_point) : null, askShop: body.ask_shop === true };
+    const priced = await priceCart(requestedLines, where);
 
     if (!priced.lines.length) {
       return fail("empty_cart", "Nothing in your bag is still available.", 409, {
@@ -167,6 +170,11 @@ export default async (request, context) => {
       });
     }
 
+    if (priced.delivery?.needs_point)
+      return fail("invalid_input", "Mark the delivery address on the map.", 400, { field: "delivery_point" });
+    if (priced.delivery?.problem)
+      return fail("invalid_input", "That address is outside our delivery area. Please message us on WhatsApp.", 400, { field: "delivery_point" });
+
     const supabase = getServiceClient();
 
     if (priced.quote !== body.quote || priced.subtotal_idr <= 0)
@@ -176,10 +184,14 @@ export default async (request, context) => {
     const createArgs = {
       p_hash: receiptTokenHash(receiptToken),
       p_request: body.request_id,
-      p_customer: priced.delivery_estimate ? {
-        ...customer, delivery_low_idr: priced.delivery_estimate.low,
-        delivery_high_idr: priced.delivery_estimate.high
-      } : { ...customer, delivery_fee_final: customer.delivery_method === "delivery" },
+      p_customer: {
+        ...customer,
+        ...(where.point ? { delivery_lat: where.point.lat, delivery_lng: where.point.lng,
+          delivery_distance_km: priced.delivery?.distance_km ?? null } : {}),
+        ...(priced.delivery_estimate
+          ? { delivery_low_idr: priced.delivery_estimate.low, delivery_high_idr: priced.delivery_estimate.high }
+          : { delivery_fee_final: customer.delivery_method === "delivery", delivery_saving_idr: priced.delivery?.saving ?? 0 })
+      },
       p_items: priced.lines.map((line) => ({
         sku: line.sku,
         quantity: line.quantity,
@@ -199,18 +211,14 @@ export default async (request, context) => {
       const parsed = parsePostgresError(rpcError);
       if (parsed.code === "insufficient_stock" || parsed.code === "sku_unavailable") {
         // Lost a race with another shopper in the last few hundred ms.
-        const rechecked = await priceCart(requestedLines, {
-          deliveryMethod: customer.delivery_method
-        });
+        const rechecked = await priceCart(requestedLines, where);
         return fail("cart_changed", "One of your pieces has just sold out.", 409, {
           corrections: rechecked.corrections,
           cart: rechecked
         });
       }
       if (parsed.code === "price_changed") {
-        const rechecked = await priceCart(requestedLines, {
-          deliveryMethod: customer.delivery_method
-        });
+        const rechecked = await priceCart(requestedLines, where);
         return fail("cart_changed", "A price has changed since you last looked.", 409, {
           corrections: rechecked.corrections,
           cart: rechecked

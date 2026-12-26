@@ -7,7 +7,7 @@ import { authorize, UUID, publicOrder } from "./_lib/admin-api.mjs";
 const FIELDS = `id, public_order_number, status, payment_status, fulfillment_state,
   needs_attention, attention_reason, stock_exception, delivery_method, delivery_date,
   delivery_time_window, recipient_name, recipient_phone, delivery_address, delivery_unit,
-  delivery_instructions, delivery_assignee, card_message, card_sender, card_anonymous,
+  delivery_instructions, delivery_lat, delivery_lng, delivery_distance_km, delivery_assignee, card_message, card_sender, card_anonymous,
   card_printed_at, card_reprint_count, customer_name, email, phone, order_notes,
   subtotal_idr, delivery_fee_idr, total_idr, payment_reference, paid_at,
   acknowledged_at, created_at,

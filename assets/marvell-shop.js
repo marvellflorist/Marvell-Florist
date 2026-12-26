@@ -107,6 +107,11 @@
 
   /** What delivery in Batam costs, in one line. Null when the shop has not said. */
   function deliveryNote(terms) {
+    if (terms?.mode === "map") {
+      const best = terms.promos?.[0];
+      return t(`Batam only. From ${formatIdr(terms.from)}, by distance.`, `Khusus area Batam. Mulai ${formatIdr(terms.from)}, sesuai jarak.`) +
+        (best ? t(` ${formatIdr(best.off)} off delivery on orders from ${formatIdr(best.from)}.`, ` Potongan ongkir ${formatIdr(best.off)} mulai belanja ${formatIdr(best.from)}.`) : "");
+    }
     if (Number.isSafeInteger(terms?.fee)) {
       return terms.fee === 0 ? t("Batam only. Free.", "Khusus area Batam. Gratis.")
         : t(`Batam only. ${formatIdr(terms.fee)}.`, `Khusus area Batam. ${formatIdr(terms.fee)}.`);
@@ -117,6 +122,21 @@
         `Khusus area Batam. Biasanya ${range}, dikonfirmasi sebelum Anda membayar.`);
     }
     return null;
+  }
+
+  const formatKm = (km) => `${Number(km || 0).toLocaleString(t("en-GB", "id-ID"), { maximumFractionDigits: 1 })} km`;
+
+  /** What this order takes off delivery, and what the next step up would. */
+  function deliveryPromoLine(spot) {
+    if (!spot || spot.problem) return "";
+    const now = spot.needs_point ? spot.off : spot.saving;
+    const saved = now > 0 ? (spot.needs_point
+      ? t(`This order takes up to ${formatIdr(now)} off delivery.`, `Pesanan ini dapat potongan ongkir hingga ${formatIdr(now)}.`)
+      : t(`${formatIdr(now)} off delivery for this order.`, `Hemat ongkir ${formatIdr(now)} untuk pesanan ini.`)) : "";
+    const next = spot.next
+      ? t(`Add ${formatIdr(spot.next.more)} more for up to ${formatIdr(spot.next.off)} off delivery.`,
+        `Tambah ${formatIdr(spot.next.more)} lagi untuk potongan ongkir hingga ${formatIdr(spot.next.off)}.`) : "";
+    return [saved, next].filter(Boolean).join(" ");
   }
 
   // -- catalogue -----------------------------------------------------------
@@ -1467,12 +1487,13 @@
    * Asks the server what the bag is actually worth. The response is the only
    * source of prices and totals shown anywhere in the cart or checkout.
    */
-  async function validateBag({ deliveryMethod = "pickup" } = {}) {
+  async function validateBag({ deliveryMethod = "pickup", deliveryPoint = null, askShop = false } = {}) {
     const lines = readBag();
     if (!lines.length) {
       return { ok: true, lines: [], corrections: [], subtotal_idr: 0, delivery_fee_idr: 0, total_idr: 0 };
     }
-    return postJson("/api/cart/validate", { items: lines, delivery_method: deliveryMethod });
+    return postJson("/api/cart/validate", { items: lines, delivery_method: deliveryMethod,
+      ...(deliveryPoint ? { delivery_point: deliveryPoint } : {}), ...(askShop ? { ask_shop: true } : {}) });
   }
 
   /**
@@ -1655,6 +1676,8 @@
     getShopProducts,
     formatDay,
     deliveryNote,
+    deliveryPromoLine,
+    formatKm,
     findProductBySlug,
     findProductBySku,
     validateBag,
