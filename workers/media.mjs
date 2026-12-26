@@ -1,56 +1,72 @@
-// Safari plays a video only when the server answers byte ranges, and
-// Cloudflare's static assets always send the whole file.
-export async function serveMedia(request, assets) {
-  if (!["GET","HEAD"].includes(request.method)) return new Response("Method not allowed", {status:405,headers:{allow:"GET, HEAD"}});
-  const asked = request.headers.get("range");
-  const inner = new Headers(request.headers);
-  inner.delete("range");
-  if (asked) for (const name of ["if-none-match","if-modified-since"]) inner.delete(name);
-  const full = await assets.fetch(new Request(request.url, {headers:inner}));
-  const headers = new Headers(full.headers);
-  if (full.status !== 200) return full;
-  headers.set("accept-ranges","bytes");
-  const head = request.method === "HEAD";
-  if (!asked) return new Response(head ? null : full.body, {status:200,headers});
+/**
+ * Films, answered in byte ranges.
+ *
+ * Safari plays a video only when the server answers ranges, and Chrome needs
+ * them to loop. Cloudflare's static files always send the whole thing, and
+ * skipping through 24 MB in code costs far more processor time than the free
+ * plan allows. So the build also cuts each film into pieces, and a request is
+ * answered by handing over the pieces it covers. Only the first and last are
+ * ever touched here; the rest pass straight through.
+ */
+export const PART = 2 * 1024 * 1024;
 
-  let body = full.body, size = Number(full.headers.get("content-length"));
-  if (!size) {
-    const bytes = await full.arrayBuffer();
-    size = bytes.byteLength;
-    body = new Response(bytes).body;
-  }
-  const match = /^bytes=(\d*)-(\d*)$/.exec(asked.trim());
-  if (!match || (!match[1] && !match[2])) return new Response(head ? null : body, {status:200,headers});
-  let start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
-  let end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-  if (start >= size || start > end) {
-    await body.cancel();
-    return new Response(null, {status:416,headers:{"content-range":"bytes */"+size,"accept-ranges":"bytes"}});
-  }
-  headers.set("content-range", `bytes ${start}-${end}/${size}`);
-  headers.set("content-length", String(end - start + 1));
-  if (head) { await body.cancel(); return new Response(null, {status:206,headers}); }
-  return new Response(slice(body, start, end), {status:206,headers});
+const failed = (status, headers = {}) => new Response(null, { status, headers });
+
+/** Returns [start, end], null for the whole film, or false when out of bounds. */
+export function readRange(header, size) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header || "").trim());
+  if (!match || (!match[1] && !match[2])) return null;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return start >= size || start > end ? false : [start, end];
 }
 
-// Copy only the asked bytes, chunk by chunk, so the film is never held in memory.
-function slice(body, start, end) {
-  const length = end - start + 1;
-  const {readable, writable} = typeof FixedLengthStream === "function" ? new FixedLengthStream(length) : new TransformStream();
-  (async () => {
-    const reader = body.getReader(), writer = writable.getWriter();
-    let at = 0;
-    try {
-      while (at <= end) {
-        const {done, value} = await reader.read();
-        if (done) break;
-        const from = Math.max(start - at, 0), to = Math.min(end + 1 - at, value.byteLength);
-        if (to > from) await writer.write(value.subarray(from, to));
-        at += value.byteLength;
+export async function serveMedia(request, assets) {
+  if (!["GET", "HEAD"].includes(request.method)) return failed(405, { allow: "GET, HEAD" });
+  const url = new URL(request.url), at = url.origin + url.pathname;
+  const about = await assets.fetch(new Request(at + ".parts/info.json"));
+  // A film that was never cut is served whole, as any other file.
+  const info = about.status === 200 ? await about.json().catch(() => null) : null;
+  if (!(info?.size > 0) || info.part !== PART) return assets.fetch(request);
+
+  const headers = {
+    "content-type": "video/mp4", "accept-ranges": "bytes", etag: `"${info.hash}"`,
+    "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff"
+  };
+  if (request.headers.get("if-none-match")?.includes(headers.etag)) return failed(304, headers);
+  // If-Range: a film replaced halfway through a download starts again.
+  const same = [null, headers.etag].includes(request.headers.get("if-range"));
+  const range = same ? readRange(request.headers.get("range"), info.size) : null;
+  if (range === false) return failed(416, { "content-range": "bytes */" + info.size, "accept-ranges": "bytes" });
+  const [start, end] = range || [0, info.size - 1];
+  if (range) headers["content-range"] = `bytes ${start}-${end}/${info.size}`;
+  headers["content-length"] = String(end - start + 1);
+  const status = range ? 206 : 200;
+  if (request.method === "HEAD") return new Response(null, { status, headers });
+
+  const stream = typeof FixedLengthStream === "function" ? new FixedLengthStream(end - start + 1) : new TransformStream();
+  void send(assets, at, info.size, start, end, stream.writable);
+  return new Response(stream.readable, { status, headers });
+}
+
+async function send(assets, at, size, start, end, writable) {
+  try {
+    for (let i = Math.floor(start / PART); i <= Math.floor(end / PART); i++) {
+      const piece = await assets.fetch(new Request(`${at}.parts/${i}`));
+      if (piece.status !== 200) throw new Error("piece_missing");
+      const base = i * PART, last = Math.min(PART, size - base) - 1;
+      const from = Math.max(0, start - base), to = Math.min(last, end - base);
+      if (from === 0 && to === last) await piece.body.pipeTo(writable, { preventClose: true });
+      else {
+        const bytes = new Uint8Array(await piece.arrayBuffer(), from, to - from + 1);
+        const writer = writable.getWriter();
+        await writer.write(bytes);
+        writer.releaseLock();
       }
-      await writer.close();
-    } catch (error) { await writer.abort(error).catch(()=>{}); }
-    finally { await reader.cancel().catch(()=>{}); }
-  })();
-  return readable;
+    }
+    await writable.close();
+  } catch (error) {
+    // Usually the viewer moved on. Ending the stream is all there is to do.
+    await writable.abort(error).catch(() => {});
+  }
 }

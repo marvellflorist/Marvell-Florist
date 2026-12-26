@@ -3,33 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" as="image" href="assets/home-current-2200.webp" fetchpriority="high">
+<link rel="preload" as="image" href="/assets/five-skies/poster.webp" media="(min-width: 769px)" fetchpriority="high">
+<link rel="preload" as="image" href="/assets/five-skies/poster-phone.webp" media="(max-width: 768px)" fetchpriority="high">
 <script defer src="assets/marvell-icons.js?v=20260920e"></script>
 <script defer src="assets/site-language.js?v=20261213a"></script>
-<script>
-/* Netlify Identity invite, recovery and confirmation links land on the site
-   root carrying their token in the fragment — marvellflorist.com/#invite_token=…
-   — and something has to be here to receive one. With nothing listening, the
-   emailed invite cannot be accepted, no Identity user is ever created, and
-   /admin/ then has no account to sign in with.
-
-   The widget is fetched only when one of those tokens is actually in the URL,
-   so an ordinary visit to the home page loads nothing extra. */
-(function () {
-  var hash = window.location.hash || "";
-  if (!/(invite_token|recovery_token|confirmation_token|email_change_token)=/.test(hash)) return;
-  var script = document.createElement("script");
-  script.src = "https://identity.netlify.com/v1/netlify-identity-widget.js";
-  script.onload = function () {
-    if (!window.netlifyIdentity) return;
-    window.netlifyIdentity.on("login", function () {
-      window.location.href = "/admin/";
-    });
-    window.netlifyIdentity.open();
-  };
-  document.head.appendChild(script);
-})();
-</script>
 <script defer src="assets/header-template.js?v=20260923a"></script>
 <script id="embedded-gallery-json" type="application/json">{
   "categories": [

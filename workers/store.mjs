@@ -1,5 +1,6 @@
 import { snapReady, pollSandbox } from "../netlify/functions/_lib/snap-sandbox.mjs";
 import { getServiceClient } from "../netlify/functions/_lib/supabase.mjs";
+import { isSupabaseConfigured, isBrevoConfigured } from "../netlify/functions/_lib/env.mjs";
 import { router } from "./router.mjs";
 import { serveMedia } from "./media.mjs";
 import * as endpoint0 from "../netlify/functions/account-confirm.mjs";
@@ -20,16 +21,28 @@ import * as endpoint14 from "../netlify/functions/receipt-request.mjs";
 import cleanup from "../netlify/functions/reservations-cleanup.mjs";
 import notifications from "../netlify/functions/notification-reconcile.mjs";
 import analytics from "../netlify/functions/analytics-reconcile.mjs";
-const api = router([endpoint0, endpoint1, endpoint2, endpoint3, endpoint4, endpoint5, endpoint6, endpoint7, endpoint8, endpoint9, endpoint10, endpoint11, endpoint12, endpoint13, endpoint14], false);
+
+export const storeApi = router([endpoint0, endpoint1, endpoint2, endpoint3, endpoint4, endpoint5, endpoint6, endpoint7, endpoint8, endpoint9, endpoint10, endpoint11, endpoint12, endpoint13, endpoint14], false);
+
+/** The housekeeping that Netlify ran on a schedule. One name, one job. */
+export async function runJob(name) {
+  if (!isSupabaseConfigured()) return "not_configured";
+  if (name === "reservations") {
+    if (!(await cleanup()).ok) throw new Error("reservation_cleanup_failed");
+  } else if (name === "analytics") {
+    await analytics();
+  } else if (name === "notifications") {
+    if (snapReady()) await pollSandbox(getServiceClient());
+    else if (isBrevoConfigured()) await notifications();
+    else return "not_configured";
+  } else throw new Error("unknown_job");
+  return "done";
+}
+
+const crons = { "*/10 * * * *": "reservations", "*/5 * * * *": "notifications", "7,37 * * * *": "analytics" };
+
 export default {
   fetch: (request, env, ctx) => new URL(request.url).pathname.startsWith("/assets/")
-    ? serveMedia(request, env.ASSETS) : api(request, env, ctx),
-  async scheduled(event, env) {
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
-    if (event.cron === "*/10 * * * *") {
-      if (!(await cleanup()).ok) throw new Error("reservation_cleanup_failed");
-    } else if (event.cron === "7,37 * * * *") await analytics();
-    else if (snapReady()) await pollSandbox(getServiceClient());
-    else if (env.BREVO_API_KEY) await notifications();
-  }
+    ? serveMedia(request, env.ASSETS) : storeApi(request, env, ctx),
+  scheduled: event => runJob(crons[event.cron])
 };

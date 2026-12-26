@@ -1,6 +1,10 @@
-import { mkdirSync, rmSync, readdirSync, copyFileSync, writeFileSync, statSync } from "node:fs";
+import { mkdirSync, rmSync, readdirSync, copyFileSync, writeFileSync, statSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { PART } from "../workers/media.mjs";
 const output = "dist/marvell";
+// The real shop and staff site. Everything else is the static preview.
+const live = process.env.MARVELL_RELEASE === "live";
 rmSync(output, { recursive: true, force: true });
 function copy(file, destination) {
   if (statSync(file).size > 25 * 1024 * 1024) throw new Error("Resize asset before release: " + file);
@@ -17,7 +21,7 @@ function publicFiles(root, prefix, allowed) {
     copy(full, prefix + "/" + rel);
   }
 }
-for (const file of "five-skies about account animationloader bag checkout contact custom-arrangements faq featured gallery index journal journals order privacy-policy product services shop-product stories story terms-conditions wishlist".split(" "))
+for (const file of "404 five-skies about account animationloader bag checkout contact custom-arrangements faq featured gallery index journal journals order privacy-policy product services shop-product stories story terms-conditions wishlist".split(" "))
   copy(file + ".html", "store/" + file + ".html");
 for (const file of ["robots.txt","sitemap.xml","style.css","gallery-fallback-data.js","data/gallery.json"])
   copy(file,"store/" + file);
@@ -26,9 +30,20 @@ for (const name of ["five-skies","gallery","featured","stories","site-sections",
 const media = /\.(?:css|js|png|webp|jpe?g|avif|woff2?|ttf|otf|svg|gif|mp4|ico)$/i;
 for (const folder of ["assets","seasonal","email"]) publicFiles(folder,"store/" + folder,media);
 publicFiles("marvell-admin/public","admin",/\.(?:css|js|webp|woff2|png|html)$/i);
-// On the Pages preview, only videos go through functions/assets.
+// Only these addresses run code. Everything else is a plain file, which
+// Cloudflare serves without counting it against the daily allowance.
 const videos = readdirSync(output+"/store/assets",{recursive:true}).filter(f=>f.endsWith(".mp4")).map(f=>"/assets/"+f.replaceAll("\\","/"));
-writeFileSync(output+"/store/_routes.json",JSON.stringify({version:1,include:videos,exclude:[]}));
+const routes = include => JSON.stringify({version:1,include,exclude:[]});
+// Films are cut into pieces so a phone can ask for any stretch of one.
+for (const video of videos) {
+  const bytes = readFileSync(output+"/store"+video), folder = output+"/store"+video+".parts";
+  mkdirSync(folder);
+  for (let i=0;i*PART<bytes.length;i++) writeFileSync(folder+"/"+i,bytes.subarray(i*PART,(i+1)*PART));
+  writeFileSync(folder+"/info.json",JSON.stringify({size:bytes.length,part:PART,
+    hash:createHash("sha256").update(bytes).digest("hex").slice(0,16)}));
+}
+writeFileSync(output+"/store/_routes.json",routes(live ? ["/","/api/*","/content/*","/media/*",...videos] : videos));
+writeFileSync(output+"/admin/_routes.json",routes(["/api/*","/media/*"]));
 writeFileSync(output+"/store/_redirects", `/order/* /order 200
 /product/* /shop-product 200
 /shop /featured 301
@@ -40,26 +55,33 @@ writeFileSync(output+"/store/_redirects", `/order/* /order 200
 /cart.html /bag 301
 /my-marvell /account 301
 /my-marvell.html /account 301
-`);
+`+(live && process.env.ADMIN_SITE_ORIGIN ? `/admin ${process.env.ADMIN_SITE_ORIGIN} 302
+/admin/* ${process.env.ADMIN_SITE_ORIGIN} 302
+` : ""));
 writeFileSync(output+"/admin/_redirects", "/pesanan / 200\n/pesanan/* / 200\n");
-const common = `/*
+const common = referrer => `/*
   X-Content-Type-Options: nosniff
-  Referrer-Policy: no-referrer
+  Referrer-Policy: ${referrer}
   X-Frame-Options: DENY
   Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
-`;
-writeFileSync(output+"/store/_headers",common+`  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+`+(live ? "  Strict-Transport-Security: max-age=31536000\n" : "");
+writeFileSync(output+"/store/_headers",common("strict-origin-when-cross-origin")+`  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
 /order/*
   Cache-Control: private, no-store
   X-Robots-Tag: noindex, nofollow
-`);
-writeFileSync(output+"/admin/_headers",common+`  Cache-Control: private, no-store
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+`+(live ? `https://:project.pages.dev/*
   X-Robots-Tag: noindex, nofollow
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://marvellflorist.com; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex, nofollow
+` : ""));
+writeFileSync(output+"/admin/_headers",common("no-referrer")+`  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://marvellflorist.com${process.env.SITE_ORIGIN && process.env.SITE_ORIGIN!=="https://marvellflorist.com" ? " "+process.env.SITE_ORIGIN : ""}; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'
 `);
 
 import { compileCopy } from "./studio-copy.mjs";
-import { readFileSync } from "node:fs";
 const catalog = compileCopy(output+"/store/assets", JSON.parse(readFileSync("content/site-copy.json","utf8")).entries);
 publicFiles("assets/five-skies","admin/assets/five-skies",/\.webp$/i);
 const studioFiles = ["studio.js","studio.css","studio-fields.json"];

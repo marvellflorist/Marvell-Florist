@@ -15,13 +15,16 @@ import collections from "../../../content/collections.json" with { type: "json" 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { config, isCommerceTestMode } from "./env.mjs";
+import { savedContent } from "../../../workers/content.mjs";
 
 const CACHE_TTL_MS = 60_000;
 const cache = new Map();
 
 async function loadJson(relativePath) {
   if (process.env.MARVELL_WORKER === "1") {
-    return ({ "content/retail-products.json": retail, "content/collections.json": collections })[relativePath] ?? null;
+    const published = { "content/retail-products.json": retail, "content/collections.json": collections }[relativePath];
+    if (!published) return null;
+    return await savedContent(relativePath.slice(8, -5)) ?? published;
   }
   const cached = cache.get(relativePath);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;

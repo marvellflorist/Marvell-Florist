@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { config, isSupabaseConfigured } from "./env.mjs";
 
 let client = null;
+let clientFor = "";
 
 export function getServiceClient() {
   if (!isSupabaseConfigured()) {
@@ -17,11 +18,14 @@ export function getServiceClient() {
     error.publicCode = "not_configured";
     throw error;
   }
-  if (!client) {
+  // The key can be replaced in Settings while this process keeps running.
+  const current = `${config.supabaseUrl} ${config.supabaseServiceRoleKey}`;
+  if (!client || clientFor !== current) {
     client = createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { "x-marvell-source": "netlify-function" } }
+      global: { headers: { "x-marvell-source": "marvell-server" } }
     });
+    clientFor = current;
   }
   return client;
 }

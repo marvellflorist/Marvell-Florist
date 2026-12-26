@@ -196,20 +196,34 @@ test("a link that is not YouTube never becomes the YouTube mark",async()=>{
   }
 });
 test("Safari video requests get exact byte ranges",async()=>{
-  const {serveMedia}=await import("../workers/media.mjs");
-  const bytes=Uint8Array.from({length:1000},(_,i)=>i%251);
-  const assets={fetch:async()=>new Response(bytes,{headers:{"content-type":"video/mp4","content-length":"1000"}})};
-  const ask=range=>serveMedia(new Request("https://x.test/assets/a.mp4",{headers:range?{range}:{}}),assets);
-  for(const [range,from,to] of [["bytes=0-1",0,2],["bytes=500-",500,1000],["bytes=-10",990,1000],["bytes=990-5000",990,1000]]){
+  const {serveMedia,PART}=await import("../workers/media.mjs");
+  const size=PART*2+1000;
+  const bytes=Uint8Array.from({length:size},(_,i)=>i%251);
+  let asked=0;
+  const assets={fetch:async request=>{
+    asked++;
+    const part=/\/assets\/a\.mp4\.parts\/(.+)$/.exec(new URL(request.url).pathname)?.[1];
+    if (part==="info.json") return Response.json({size,part:PART,hash:"abc"});
+    return part ? new Response(bytes.slice(part*PART,(+part+1)*PART)) : new Response("missing",{status:404});
+  }};
+  const ask=(range,extra)=>serveMedia(new Request("https://x.test/assets/a.mp4",{headers:{...(range?{range}:{}),...extra}}),assets);
+  for(const [range,from,to] of [["bytes=0-1",0,2],["bytes=0-",0,size],["bytes=500-",500,size],["bytes=-10",size-10,size],
+    [`bytes=${PART-1}-${PART}`,PART-1,PART+1],[`bytes=${PART}-${PART*2-1}`,PART,PART*2],[`bytes=${size-10}-${size+50}`,size-10,size]]){
     const r=await ask(range);
     assert.equal(r.status,206);
-    assert.equal(r.headers.get("content-range"),`bytes ${from}-${to-1}/1000`);
+    assert.equal(r.headers.get("content-range"),`bytes ${from}-${to-1}/${size}`);
+    assert.equal(r.headers.get("content-length"),String(to-from));
     assert.deepEqual(new Uint8Array(await r.arrayBuffer()),bytes.slice(from,to));
   }
-  assert.equal((await ask("bytes=1000-")).status,416);
+  // Only the pieces a request covers are read.
+  asked=0;await (await ask(`bytes=${PART+5}-${PART+9}`)).arrayBuffer();
+  assert.equal(asked,2);
+  assert.equal((await ask(`bytes=${size}-`)).status,416);
   const whole=await ask();
   assert.equal(whole.status,200);
   assert.equal(whole.headers.get("accept-ranges"),"bytes");
+  assert.equal((await whole.arrayBuffer()).byteLength,size);
+  assert.equal((await ask("bytes=0-1",{"if-range":'"old film"'})).status,200);
 });
 test("Five Skies rejects untrusted media URLs and invalid pricing",()=>{
   for(const [key,value] of [["price_idr",0],["price_idr",-1],["price_idr",1.2],["price_idr","1000"],["still","https://external.example/image.jpg"],["detail","/assets/../other.jpg"]]){

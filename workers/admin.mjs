@@ -10,6 +10,8 @@ import * as endpoint7 from "../marvell-admin/functions/admin-bca.mjs";
 
 import * as endpoint8 from "../marvell-admin/functions/admin-content.mjs";
 
-export default {
-  fetch: router([endpoint0, endpoint1, endpoint2, endpoint3, endpoint4, endpoint5, endpoint6, endpoint7, endpoint8], true),
-};
+import * as setup from "./setup.mjs";
+
+export const adminApi = router([endpoint0, endpoint1, endpoint2, endpoint3, endpoint4, endpoint5, endpoint6, endpoint7, endpoint8, setup], true);
+
+export default { fetch: adminApi };
