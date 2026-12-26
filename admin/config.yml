@@ -538,8 +538,9 @@ collections:
           - {name: title, label: Title, widget: string}
           - {name: intro, label: Introduction, widget: text}
           - {name: introId, label: Introduction · ID, widget: text}
-          - {name: film, label: Header film, widget: file, required: false, hint: "Wide MP4 with its sound, under 25 MB"}
-          - {name: filmPhone, label: Header film · phone, widget: file, required: false, hint: "2:3 portrait MP4 with its sound, under 25 MB"}
+          - {name: film, label: Header film, widget: file, required: false, hint: "Wide MP4 with its sound"}
+          - {name: filmPhone, label: Header film · phone, widget: file, required: false, hint: "2:3 portrait MP4 with its sound"}
+          - {name: filmTitles, label: Seconds of titles inside the film, widget: number, required: false, min: 0, hint: "The page keeps its own title back until the film's titles are over."}
           - {name: youtube, label: YouTube link, widget: string, required: false, hint: "Shows the white YouTube mark on the film. Leave empty to hide it."}
           - {name: filmCredit, label: Music credit, widget: string, required: false, hint: "Required by the music licence while this film is on the site."}
           - {name: poster, label: Film cover, widget: image, required: false}

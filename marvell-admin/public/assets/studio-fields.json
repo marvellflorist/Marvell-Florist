@@ -1477,14 +1477,22 @@
       "label": "Header film",
       "widget": "file",
       "required": false,
-      "hint": "Wide MP4 with its sound, under 25 MB"
+      "hint": "Wide MP4 with its sound"
     },
     {
       "name": "filmPhone",
       "label": "Header film · phone",
       "widget": "file",
       "required": false,
-      "hint": "2:3 portrait MP4 with its sound, under 25 MB"
+      "hint": "2:3 portrait MP4 with its sound"
+    },
+    {
+      "name": "filmTitles",
+      "label": "Seconds of titles inside the film",
+      "widget": "number",
+      "required": false,
+      "min": 0,
+      "hint": "The page keeps its own title back until the film's titles are over."
     },
     {
       "name": "youtube",

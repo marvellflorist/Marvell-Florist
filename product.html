@@ -2018,6 +2018,7 @@ body.product-date-panel-open .product-date-panel {
         </div>
         <h1 id="product-title" class="product-detail-title">Produk</h1>
         <p id="product-price" class="product-detail-price" hidden></p>
+        <p id="product-flowers-line" class="product-flowers-line" aria-live="polite" hidden></p>
         <section class="product-quick-config" id="product-quick-config" aria-label="Quick configuration">
           <div class="product-order-trigger-shell">
             <button class="product-order-toggle" id="product-order-toggle" type="button" aria-expanded="false" aria-controls="product-order-popup">
@@ -2081,6 +2082,31 @@ body.product-date-panel-open .product-date-panel {
     <div class="product-order-popup-form">
       <div class="product-order-view-shell" id="product-order-view-shell">
         <section class="product-order-view product-order-view--main">
+          <!-- The Five Skies only: one set of photos, two kinds of flowers. -->
+          <div class="product-order-block product-order-block--static" id="product-flowers-section" hidden>
+            <div class="product-order-static-head">
+              <p class="product-order-static-label" id="product-flowers-label">Flowers</p>
+            </div>
+            <div class="product-order-static-options">
+              <div class="product-config-choice-set" role="group" aria-labelledby="product-flowers-label">
+                <button class="product-config-choice" type="button" data-product-flowers="fresh" aria-pressed="true">
+                  <span class="product-config-choice-radio" aria-hidden="true"></span>
+                  <span class="product-config-choice-copy product-config-choice-copy--inline">
+                    <span class="product-config-choice-label">Fresh flowers</span>
+                    <span class="product-config-choice-subtext"></span>
+                  </span>
+                </button>
+                <button class="product-config-choice" type="button" data-product-flowers="artificial" aria-pressed="false">
+                  <span class="product-config-choice-radio" aria-hidden="true"></span>
+                  <span class="product-config-choice-copy product-config-choice-copy--inline">
+                    <span class="product-config-choice-label">Artificial flowers</span>
+                    <span class="product-config-choice-subtext"></span>
+                  </span>
+                </button>
+              </div>
+              <p class="product-flowers-note" id="product-flowers-note" aria-live="polite" hidden></p>
+            </div>
+          </div>
           <div class="product-order-block product-date-picker" id="product-date-section">
             <button class="product-quick-toggle" id="product-date-toggle" type="button" aria-expanded="false" aria-controls="product-order-date-view">
               <span class="product-quick-toggle-copy">
@@ -2188,6 +2214,7 @@ body.product-date-panel-open .product-date-panel {
         </section>
       </div>
     </div>
+    <p class="product-order-need" id="product-order-need" aria-live="polite" hidden></p>
     <button class="product-order-apply is-disabled" id="product-order-apply" type="button" disabled>Apply</button>
   </div>
 </aside>
@@ -3201,6 +3228,16 @@ async function initDetail() {
   const productTimeAfternoonLabel = document.getElementById("product-time-afternoon-label");
   const productTimeAfternoonNote = document.getElementById("product-time-afternoon-note");
   const productNotesLabel = document.getElementById("product-notes-label");
+  const flowersSection = document.getElementById("product-flowers-section");
+  const flowersLabel = document.getElementById("product-flowers-label");
+  const flowersNote = document.getElementById("product-flowers-note");
+  const flowersLine = document.getElementById("product-flowers-line");
+  const flowerButtons = Array.from(document.querySelectorAll("[data-product-flowers]"));
+  const flowersSoldOut = new Set();
+  // The stock code behind the button, once the last choice has been looked up.
+  let flowersReady = Promise.resolve();
+  // True once the order details were applied, until the piece is in the bag.
+  let flowersSettled = false;
   const pickupAddressShort = "Ruko Kintamani, Jl. Raja H. Fisabilillah Blok C11";
   const pickupAddressFull = "Komp. Ruko Kintamani, Jl. Raja H. Fisabilillah Blok C11, Teluk Tering, Batam Kota, Batam City, Riau Islands 29444";
   const getCollapsedDescriptionHeight = () => {
@@ -3337,21 +3374,65 @@ async function initDetail() {
     && (!config.giftingEnabled || config.cardChoice !== "add-message" || Boolean(config.message.trim()))
   );
 
+  /** What the grey button is waiting for, in words. */
+  const paintOrderNeed = () => {
+    const line = document.getElementById("product-order-need");
+    if (!line) return;
+    const missing = !collectingOrderPlanForBag ? [] : [
+      !config.preferredDate && !preferredDateIsUnsure && pmText("date", "tanggal"),
+      !config.timeWindow && pmText("time", "waktu"),
+      !isFlowerBoardProduct && !config.deliveryMode && pmText("delivery or pickup", "antar atau ambil sendiri"),
+      config.giftingEnabled && config.cardChoice === "add-message" && !config.message.trim() && pmText("card message", "pesan kartu")
+    ].filter(Boolean);
+    line.hidden = !missing.length;
+    line.textContent = missing.length ? pmText("Still to choose: ", "Masih perlu diisi: ") + missing.join(", ") + "." : "";
+  };
+
   // Set while the bag is waiting on this panel: Apply then means "this order
   // is settled", not "keep what I have chosen".
   let collectingOrderPlanForBag = false;
   let resolveOrderPlanRequest = null;
 
   /** Ends the bag's wait, however the panel was left. */
-  function settleOrderPlanRequest() {
+  function settleOrderPlanRequest(answered = false) {
     collectingOrderPlanForBag = false;
     const resolve = resolveOrderPlanRequest;
     resolveOrderPlanRequest = null;
-    if (typeof resolve === "function") resolve();
+    if (typeof resolve === "function") resolve(answered);
   }
+
+  /** One plan serves the whole bag, so a second piece starts from its answers. */
+  const prefillOrderPlan = () => {
+    const saved = window.MarvellBag?.readOrderPlan?.();
+    if (!saved || config.preferredDate || preferredDateIsUnsure || config.timeWindow || config.deliveryMode) return;
+    config.preferredDate = saved.date || "";
+    preferredDateIsUnsure = saved.dateUnsure === true;
+    config.timeWindow = saved.timeWindow || "";
+    config.deliveryMode = isFlowerBoardProduct ? "" : saved.fulfilment || "";
+    if (!config.notes && saved.notes) {
+      config.notes = saved.notes;
+      if (notesField instanceof HTMLTextAreaElement) notesField.value = saved.notes;
+    }
+    updateQuickConfigUI();
+  };
+
+  /** When the bag is waiting, the button does what it says: adds, at this price. */
+  const paintOrderApply = () => {
+    if (!(orderApply instanceof HTMLButtonElement)) return;
+    orderApply.textContent = collectingOrderPlanForBag ? pmText("Add to Bag", "Tambah ke Tas") : pmText("Apply", "Terapkan");
+    const price = collectingOrderPlanForBag
+      ? document.querySelector("#product-bag-btn .product-action-price")?.textContent || "" : "";
+    if (!price) return;
+    const amount = document.createElement("span");
+    amount.className = "product-action-price";
+    amount.textContent = price;
+    orderApply.append(amount);
+  };
 
   const updateOrderApplyState = () => {
     if (!(orderApply instanceof HTMLButtonElement)) return;
+    paintOrderApply();
+    paintOrderNeed();
     const shouldEnable = collectingOrderPlanForBag ? hasCompleteOrderPlan() : hasOrderConfiguration();
     orderApply.disabled = !shouldEnable;
     orderApply.classList.toggle("is-disabled", !shouldEnable);
@@ -3418,7 +3499,7 @@ async function initDetail() {
       "Kartu pesan, tanggal pilihan, atau catatan dapat ditambahkan sebelum Anda melanjutkan ke WhatsApp. Setiap detail tetap opsional."
     );
     if (orderDateKicker instanceof HTMLElement) orderDateKicker.textContent = t("Dates", "Tanggal");
-    if (orderApply instanceof HTMLButtonElement) orderApply.textContent = t("Apply", "Terapkan");
+    paintOrderApply();
     if (productNotesLabel instanceof HTMLElement) productNotesLabel.textContent = t("Notes", "Catatan");
     const blankButton = document.getElementById("product-gifting-blank");
     const messageButton = document.getElementById("product-gifting-message");
@@ -3526,6 +3607,31 @@ async function initDetail() {
       }
     }
   };
+  const updateFlowers = () => {
+    if (!skies || !(flowersSection instanceof HTMLElement)) return;
+    const current = skies.choice();
+    flowersSection.hidden = false;
+    if (flowersLabel instanceof HTMLElement) flowersLabel.textContent = pmText("Flowers", "Bunga");
+    flowerButtons.forEach((button) => {
+      const kind = button.dataset.productFlowers;
+      const isOut = flowersSoldOut.has(kind);
+      button.classList.toggle("is-active", kind === current);
+      button.classList.toggle("is-unavailable", isOut);
+      button.disabled = isOut;
+      button.setAttribute("aria-pressed", kind === current ? "true" : "false");
+      button.querySelector(".product-config-choice-label").textContent = skies.label(kind);
+      button.querySelector(".product-config-choice-subtext").textContent = isOut
+        ? pmText("Sold out", "Habis") : skies.rupiah(skies.priceFor(matchedFeaturedItem, kind));
+    });
+    if (flowersNote instanceof HTMLElement) {
+      flowersNote.hidden = current !== "artificial";
+      flowersNote.textContent = flowersNote.hidden ? "" : skies.photoNote();
+    }
+    if (flowersLine instanceof HTMLElement) {
+      flowersLine.textContent = skies.otherNote(matchedFeaturedItem, current);
+      flowersLine.hidden = !flowersLine.textContent;
+    }
+  };
   const updateQuickConfigUI = () => {
     if (config.timeWindow === "morning" && isMorningTimeUnavailable()) {
       config.timeWindow = "";
@@ -3570,6 +3676,7 @@ async function initDetail() {
     if (messageFieldWrap instanceof HTMLElement) {
       messageFieldWrap.classList.toggle("is-visible", config.giftingEnabled && config.cardChoice === "add-message");
     }
+    updateFlowers();
     syncDateTriggerValue();
     syncShippingTriggerValue();
     syncTimeTriggerValue();
@@ -3598,14 +3705,15 @@ async function initDetail() {
   if (desktopMedia instanceof HTMLElement) {
     desktopMedia.innerHTML = safeMedia.map((entry, index) => `
       <div class="product-detail-stack-item ${index === 0 ? "product-detail-stack-item--primary" : "product-detail-stack-item--secondary"}">
-        <img class="product-detail-image" src="${escapeHtml(entry.image)}" alt="${escapeHtml(index === 0 ? title : `${title} image ${index + 1}`)}" loading="lazy" decoding="async" fetchpriority="auto" style="--product-detail-position:${escapeHtml(entry.scrollPosition || "left top")};">
+        <img class="product-detail-image" src="${escapeHtml(entry.image)}" alt="${escapeHtml(index === 0 ? title : `${title} image ${index + 1}`)}" loading="${index ? "lazy" : "eager"}" decoding="async" fetchpriority="${index ? "auto" : "high"}" style="--product-detail-position:${escapeHtml(entry.scrollPosition || "left top")};">
       </div>
     `).join("");
+    window.MarvellSkies?.onPhoto?.(desktopMedia.querySelector("img"), 0, 1, (dark) => document.body.classList.toggle("product-photo-dark", dark));
   }
   if (mobileTrack instanceof HTMLElement) {
     mobileTrack.innerHTML = safeMedia.map((entry, index) => `
       <div class="product-detail-mobile-slide ${index === 0 ? "product-detail-mobile-slide--primary" : "product-detail-mobile-slide--secondary"}" data-product-mobile-slide="${index}">
-        <img class="product-detail-image" src="${escapeHtml(entry.image)}" alt="${escapeHtml(index === 0 ? title : `${title} image ${index + 1}`)}" loading="lazy" decoding="async" fetchpriority="auto" style="--product-detail-position:${escapeHtml(entry.scrollPosition || "left top")};">
+        <img class="product-detail-image" src="${escapeHtml(entry.image)}" alt="${escapeHtml(index === 0 ? title : `${title} image ${index + 1}`)}" loading="${index ? "lazy" : "eager"}" decoding="async" fetchpriority="${index ? "auto" : "high"}" style="--product-detail-position:${escapeHtml(entry.scrollPosition || "left top")};">
       </div>
     `).join("");
     const primaryMobileImage = mobileTrack.querySelector(".product-detail-mobile-slide--primary .product-detail-image");
@@ -3717,6 +3825,7 @@ async function initDetail() {
     orderToggle.dataset.bound = "1";
     orderToggle.addEventListener("click", () => {
       const isOpen = document.body.classList.contains("product-order-popup-open");
+      if (!isOpen) prefillOrderPlan();
       setOrderPopupState(!isOpen, "manual");
     });
   }
@@ -3846,7 +3955,7 @@ async function initDetail() {
     orderApply.dataset.bound = "1";
     orderApply.addEventListener("click", () => {
       if (orderApply.disabled) return;
-      if (collectingOrderPlanForBag) {
+      const saveOrderPlan = () => {
         const saved = window.MarvellBag?.writeOrderPlan?.({
           date: config.preferredDate,
           dateUnsure: preferredDateIsUnsure,
@@ -3855,16 +3964,27 @@ async function initDetail() {
           fulfilment: isFlowerBoardProduct ? "delivery" : config.deliveryMode,
           notes: config.notes
         });
-        if (!saved) return;
-        hasReviewedOrderPlan = true;
-        if (config.giftingEnabled && config.cardChoice === "add-message") {
+        if (saved && config.giftingEnabled && config.cardChoice === "add-message") {
           try { window.sessionStorage.setItem("marvell-cart-gift-message", config.message.trim()); } catch (_error) {}
         }
-        settleOrderPlanRequest();
-        setOrderPopupState(false, "manual");
+        return Boolean(saved);
+      };
+      if (collectingOrderPlanForBag) {
+        if (!saveOrderPlan()) return;
+        hasReviewedOrderPlan = true;
+        const answered = () => {
+          settleOrderPlanRequest(true);
+          setOrderPopupState(false, "manual");
+        };
+        // The button carries the stock code of the flowers chosen a moment ago.
+        if (skies) void flowersReady.catch(() => {}).then(answered);
+        else answered();
         return;
       }
       hasReviewedOrderPlan = true;
+      // Settled before the bag asked: Add to Bag then adds at once.
+      const purchase = document.getElementById("product-purchase");
+      if (purchase && !purchase.hidden && hasCompleteOrderPlan()) flowersSettled = saveOrderPlan();
       setOrderPopupState(false, "manual");
       if (waBtn instanceof HTMLAnchorElement) {
         window.requestAnimationFrame(() => waBtn.focus());
@@ -3883,12 +4003,17 @@ async function initDetail() {
     window.MarvellBag?.registerOrderPlanCollector?.(() => new Promise((resolve) => {
       collectingOrderPlanForBag = true;
       resolveOrderPlanRequest = resolve;
+      prefillOrderPlan();
       updateOrderApplyState();
       setOrderPopupState(true, "bag");
       if (orderPopupClose instanceof HTMLButtonElement) {
         window.requestAnimationFrame(() => orderPopupClose.focus());
       }
-    }));
+    }), {
+      // Fresh or artificial is a question of its own, for every bouquet added.
+      asks: (button) => Boolean(skies) && button?.id === "product-bag-btn" && !flowersSettled
+    });
+    window.addEventListener("marvell:bag-change", () => { flowersSettled = false; });
   }
   if (orderPopupClose instanceof HTMLButtonElement && orderPopupClose.dataset.bound !== "1") {
     orderPopupClose.dataset.bound = "1";
@@ -4030,31 +4155,55 @@ async function initDetail() {
     galleryItems,
     featuredItems
   });
+  if (!skies) flowersSection?.remove();
   if (skies) {
     priceEl.setAttribute("aria-live","polite");
-    skies.mountChoice(document.getElementById("product-quick-config"),matchedFeaturedItem,kind => {
-      // Rebuild from the catalogue even when the visitor follows an old saved URL.
+    const saveBouquet = () => {
+      if (!saveBtn) return;
+      skies.syncFavorite(saveBtn,title,category,image,matchedFeaturedItem);
+      window.MarvellFavorites?.syncButtons?.(document);
+    };
+    // Fresh and artificial are two stock codes with their own price and stock.
+    const applyFlowers = (kind) => {
       const href = skies.withChoice(location.href,kind,matchedFeaturedItem);
-      if (href !== location.pathname + location.search + location.hash) {
-        history.replaceState(history.state,"",href);
-      }
+      if (href !== location.pathname + location.search + location.hash) history.replaceState(history.state,"",href);
       const amount = skyPrice();
       if (amount) {
         priceEl.textContent = amount;
         priceEl.hidden = false;
       }
-      if (saveBtn) {
-        skies.syncFavorite(saveBtn,title,category,image,matchedFeaturedItem,kind);
-        window.MarvellFavorites?.syncButtons?.(document);
-      }
-      // Fresh and artificial are two stock codes with their own price and stock.
-      void applyPurchaseMode({...matchedFeaturedItem, sku: skies.skuFor(matchedFeaturedItem,kind)}, { priceEl, waBtn });
-      const back = breadcrumbEl?.querySelector('a[href*="event=five-skies"]');
-      if (back) back.href = skies.withChoice(back.href,kind);
+      flowersReady = applyPurchaseMode({...matchedFeaturedItem, sku: skies.skuFor(matchedFeaturedItem,kind)}, { priceEl, waBtn });
+      void flowersReady.then(() => { saveBouquet(); updateOrderApplyState(); }).catch(() => {});
       updateQuickConfigUI();
-      showRelated();
-    });
-  } else showRelated();
+    };
+    flowerButtons.forEach((button) => button.addEventListener("click", () => applyFlowers(button.dataset.productFlowers)));
+    window.addEventListener("marvell-language-change", () => { updateQuickConfigCopy(); applyFlowers(skies.choice()); });
+    window.addEventListener("pageshow", (event) => { if (event.persisted) applyFlowers(skies.choice()); });
+    applyFlowers(skies.choice());
+    // A version that has run out cannot be chosen, and never stands as the default.
+    void (async () => {
+      const kinds = ["fresh","artificial"];
+      for (const kind of kinds) {
+        const product = await window.MarvellShop?.findProductBySku?.(skies.skuFor(matchedFeaturedItem,kind));
+        if (product?.availability === "sold_out") flowersSoldOut.add(kind);
+      }
+      const other = kinds.find((kind) => kind !== skies.choice() && !flowersSoldOut.has(kind));
+      if (flowersSoldOut.has(skies.choice()) && other) applyFlowers(other);
+      else updateFlowers();
+      // "Add to bag" on a saved bouquet comes here to ask which flowers.
+      const answerHash = () => {
+        if (location.hash !== "#order") return;
+        history.replaceState(history.state,"",location.pathname + location.search);
+        const bagBtn = document.getElementById("product-bag-btn");
+        if (bagBtn?.dataset.bagAdd) bagBtn.click();
+        else if (orderToggle instanceof HTMLButtonElement) orderToggle.click();
+      };
+      window.addEventListener("hashchange", answerHash);
+      await flowersReady;
+      answerHash();
+    })().catch(() => {});
+  }
+  showRelated();
 }
 
 function toFilterList(value) {
@@ -4127,10 +4276,10 @@ function buildFeaturedRelatedCard(item) {
   const href = `product.html?category=${encodeURIComponent(categoryName)}&title=${encodeURIComponent(title)}&image=${encodeURIComponent(image)}`;
   const skies = item.eventId === "five-skies" ? window.MarvellSkies : null;
   return {
-    href: skies ? skies.withChoice(href,skies.choice(),item) : href,
+    href: skies ? skies.withChoice(href,"fresh",item) : href,
     image,
     title,
-    price: formatRupiah(skies ? skies.priceFor(item,skies.choice()) : item.price)
+    price: formatRupiah(skies ? skies.priceFor(item) : item.price)
   };
 }
 

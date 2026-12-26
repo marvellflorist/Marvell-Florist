@@ -910,9 +910,7 @@ function getFeaturedPriceFilterStep(min, max) {
 function buildFeaturedPriceFilterConfig(eventConfig, items) {
   if (eventConfig?.enablePriceFilter === false) return null;
   const prices = items
-    .flatMap(item => eventConfig?.id === "five-skies"
-      ? [item.price, window.MarvellSkies.priceFor(item,"artificial")] : [item?.price])
-    .map(parseFeaturedNumericPrice)
+    .map(item => parseFeaturedNumericPrice(item?.price))
     .filter((value) => Number.isFinite(value));
   const explicitMin = Number.isFinite(Number(eventConfig?.priceMin)) && Number(eventConfig.priceMin) > 0
     ? Number(eventConfig.priceMin)
@@ -1417,10 +1415,6 @@ function initializeDedicatedFeaturedFilters(scopeRoot, eventConfig, eventProduct
       if (event.key === "Escape") setFiltersOpen(false);
     });
   }
-  if (eventConfig?.id === "five-skies") return kind => {
-    records.forEach(record => { record.price = window.MarvellSkies.priceFor(record.item,kind); });
-    applyFilters();
-  };
 }
 
 function renderFeaturedCard(eventTitle, eventKey, imagePath, productName, productIndex, productPrice = "") {
@@ -2616,8 +2610,8 @@ async function renderSeasonalPage() {
   scheduleFeaturedHashNavigation(target);
   initializeFeaturedFadeIn(target);
   if (isDedicatedFeaturedPage()) {
-    const updatePrices = initializeDedicatedFeaturedFilters(target, primaryEvent, renderedProducts);
-    if (primaryEvent.id==="five-skies") window.MarvellSkies.bindCollection(primaryEvent,target,updatePrices);
+    initializeDedicatedFeaturedFilters(target, primaryEvent, renderedProducts);
+    if (primaryEvent.id==="five-skies") window.MarvellSkies.bindCollection(primaryEvent,target);
   }
   else if (primaryEvent.id==="five-skies") window.MarvellSkies?.bindHome?.(primaryEvent,target);
   initializeFeaturedCardCarousels(target);

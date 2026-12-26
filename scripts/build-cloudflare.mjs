@@ -7,8 +7,15 @@ const output = "dist/marvell";
 // The real shop and staff site. Everything else is the static preview.
 const live = process.env.MARVELL_RELEASE === "live";
 rmSync(output, { recursive: true, force: true });
+// Cloudflare refuses single files over 25 MB. A film may be larger, because it
+// is released in pieces (below).
+const LIMIT = 25 * 1024 * 1024, films = new Map();
 function copy(file, destination) {
-  if (statSync(file).size > 25 * 1024 * 1024) throw new Error("Resize asset before release: " + file);
+  if (file.endsWith(".mp4")) films.set(destination, file);
+  if (statSync(file).size > LIMIT) {
+    if (file.endsWith(".mp4")) return;
+    throw new Error("Resize asset before release: " + file);
+  }
   const target = join(output, destination);
   mkdirSync(dirname(target), { recursive: true });
   copyFileSync(file, target);
@@ -33,12 +40,12 @@ for (const folder of ["assets","seasonal","email"]) publicFiles(folder,"store/" 
 publicFiles("marvell-admin/public","admin",/\.(?:css|js|webp|woff2|png|html)$/i);
 // Only these addresses run code. Everything else is a plain file, which
 // Cloudflare serves without counting it against the daily allowance.
-const videos = readdirSync(output+"/store/assets",{recursive:true}).filter(f=>f.endsWith(".mp4")).map(f=>"/assets/"+f.replaceAll("\\","/"));
+const videos = [...films.keys()].filter(f=>f.startsWith("store/assets/")).map(f=>f.slice(5));
 const routes = include => JSON.stringify({version:1,include,exclude:[]});
 // Films are cut into pieces so a phone can ask for any stretch of one.
 for (const video of videos) {
-  const bytes = readFileSync(output+"/store"+video), folder = output+"/store"+video+".parts";
-  mkdirSync(folder);
+  const bytes = readFileSync(films.get("store"+video)), folder = output+"/store"+video+".parts";
+  mkdirSync(folder,{recursive:true});
   for (let i=0;i*PART<bytes.length;i++) writeFileSync(folder+"/"+i,bytes.subarray(i*PART,(i+1)*PART));
   writeFileSync(folder+"/info.json",JSON.stringify({size:bytes.length,part:PART,
     hash:createHash("sha256").update(bytes).digest("hex").slice(0,16)}));

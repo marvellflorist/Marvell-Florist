@@ -3,7 +3,15 @@
 .featured-campaign-hero #cinema,#home #cinema{position:absolute;inset:0;pointer-events:none}
 #home #cinema{z-index:2}
 #home #cinema::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#0e0b08b8 0%,#0e0b0866 20%,#0e0b0800 48%)}
-#cinema video{display:block;width:100%;height:100%;object-fit:cover}
+#cinema video{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s ease}
+.film-on #cinema video{opacity:1}
+/* While the film shows its own titles, the page's title steps aside. */
+#home .home-hero-subtitle,#home #home-hero-title{transition:opacity .6s ease!important}
+#home.film-titles .home-hero-subtitle,#home.film-titles #home-hero-title{opacity:0!important}
+@media(min-width:769px){
+  .featured-campaign-hero .featured-title-block{transition:opacity .6s ease}
+  .featured-campaign-hero.film-titles .featured-title-block{opacity:0}
+}
 /* Pause, sound and YouTube, drawn like the About page's controls. The right
    corner belongs to the WhatsApp button. */
 #controls{position:absolute;left:clamp(8px,1.8vw,26px);bottom:clamp(8px,1.6vw,18px);z-index:26;display:flex;align-items:center;color:#f6efe6}
@@ -30,23 +38,38 @@
   #controls button,#controls a{width:30px}
 }
 @media(min-width:1100px){
-  .sky-flowers + [data-featured-grid],[data-featured-event-id="five-skies"] [data-featured-grid]{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+  #seasonal-events:has(>.campaign-intro) [data-featured-grid],[data-featured-event-id="five-skies"] [data-featured-grid]{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 }
 
-.sky-flowers {
-  display:flex; min-width:0; border:0; padding:0; margin:0;
-  gap:clamp(12px, 4vw, 28px); flex-wrap:wrap; align-items:center;
-  font:400 13px/1.4 "Inter Tight",sans-serif; color:#2f2923;
+/* The campaign's own words, under the film. A phone already has them there. */
+.campaign-intro{max-width:660px;margin:0 auto clamp(24px,3.4vw,42px);padding:0 20px;text-align:center;text-wrap:pretty}
+.campaign-caption{margin:0 0 14px;font:400 16px/1.7 "Inter Tight",sans-serif;color:#2f2923}
+.campaign-note{margin:0;font:400 12px/1.6 "Inter Tight",sans-serif;color:rgba(47,41,35,.68)}
+@media(min-width:769px){
+  body:has(.campaign-intro) #featured-lead{display:none}
 }
-#seasonal-events .sky-flowers { max-width:1280px; margin:0 auto 20px; justify-content:center; }
-.sky-flowers legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.sky-flowers label { display:flex; min-height:44px; align-items:center; gap:8px; cursor:pointer; }
-.sky-flowers input[type="radio"] {
-  appearance:none; width:15px; height:15px; margin:0; border:1px solid currentColor;
-  border-radius:50%; color:inherit; cursor:pointer; background:transparent; padding:3px;
+@media(max-width:768px){
+  .campaign-intro{margin-bottom:22px}
+  .campaign-caption{display:none}
+  body:has(.campaign-intro) #featured-lead{max-width:none;font-size:13px;line-height:1.65;color:rgba(47,41,35,.86);text-wrap:pretty}
 }
-.sky-flowers input[type="radio"]:checked { background:currentColor content-box; }
-.sky-flowers input:focus-visible { outline:1px solid currentColor; outline-offset:3px; }
-@media (forced-colors:active) { .sky-flowers input[type="radio"] { appearance:auto; } }
-.sky-flowers-note { flex-basis:100%; margin:2px 0 6px; max-width:52ch; font:400 12px/1.55 "Inter Tight",sans-serif; color:rgba(47,41,35,.68); }
-#seasonal-events .sky-flowers-note { margin-inline:auto; text-align:center; }
+
+/* Product page: which flowers, asked in the order details. */
+.product-flowers-line{margin:2px 0 0;max-width:48ch;font:400 12px/1.6 "Inter Tight",sans-serif;color:rgba(47,41,35,.72)}
+.product-flowers-note{margin:4px 0 8px;font:400 11px/1.6 "Inter Tight",sans-serif;color:rgba(47,41,35,.72)}
+[data-product-flowers].product-config-choice{min-height:42px;padding-right:0}
+[data-product-flowers] .product-config-choice-copy--inline{justify-content:space-between}
+[data-product-flowers] .product-config-choice-subtext{font-size:12px;color:inherit;font-variant-numeric:tabular-nums}
+.product-order-need{margin:0 0 8px;font:400 12px/1.5 "Inter Tight",sans-serif;color:rgba(47,41,35,.72)}
+.product-order-popup.is-date-view .product-order-need{opacity:0}
+.product-order-apply:has(.product-action-price){padding:0 20px;gap:14px}
+
+/* The heart, and the desktop header of a product page, sit on the photo. */
+.photo-dark .favorite-toggle,.photo-dark .favorite-toggle.is-saved{color:#fff}
+.photo-dark .favorite-toggle.is-saved svg{fill:#fff;stroke:#fff}
+@media(min-width:1025px){
+  body.product-header-hero-mode.product-photo-dark .menu-toggle,body.product-header-hero-mode.product-photo-dark .search-toggle{color:rgba(255,255,255,.94)!important;-webkit-text-fill-color:rgba(255,255,255,.94)}
+  body.product-header-hero-mode.product-photo-dark .menu-toggle .menu-icon svg{stroke:rgba(255,255,255,.94)}
+  /* The photo ends in the middle of the page, which is the middle of the name. */
+  body.product-header-hero-mode.product-photo-dark .header-logo-text{background:linear-gradient(90deg,rgba(255,255,255,.96) 50%,rgba(42,33,24,.82) 50%);-webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent}
+}

@@ -47,7 +47,8 @@
       heroImage:poster||products[0].src,
       poster,posterWide:data.poster,
       coverImage:byViewport(imagePath(data.coverPhone)&&data.coverPhone,imagePath(data.cover)&&data.cover)||poster||products[0].src,
-      film:data.film, filmPhone:data.filmPhone, youtube:data.youtube, filmCredit:data.filmCredit, lead:data.intro, leadId:data.introId, products,
+      warningText:choiceNote[0],warningTextId:choiceNote[1],
+      film:data.film, filmPhone:data.filmPhone, youtube:data.youtube, filmCredit:data.filmCredit, filmTitles:data.filmTitles, lead:data.intro, leadId:data.introId, products,
       footerImage:products.at(-1).src,footerSlogan:data.pieces.at(-1).caption,footerSloganId:data.pieces.at(-1).captionId
     };
   }
@@ -84,19 +85,19 @@
     } catch {return "";}
   };
 
-  // The film is the header. It starts silent; pause, sound and the YouTube
-  // mark sit together on the left, like the About page. The mark appears once
-  // Studio holds a link.
+  // The film is the header, from its first frame. It starts silent; pause,
+  // sound and the YouTube mark sit together on the left, like the About page.
+  // The mark appears once Studio holds a link.
   function mountFilm(event) {
     const film=$("#film"), cinema=$("#cinema"), controls=$("#controls"), play=$("#play"), sound=$("#sound"), youtube=$("#youtube");
     if (!film) return;
     const source=byViewport(filmPath(event.filmPhone)&&event.filmPhone,filmPath(event.film)&&event.film);
     if (!source) return;
-    const link=youtubeLink(event.youtube);
+    const link=youtubeLink(event.youtube), stage=cinema.parentElement;
     youtube.hidden=!link;
     if (link) youtube.href=link;
     const calm=!!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || !!navigator.connection?.saveData;
-    let stopped=calm;
+    let stopped=calm, visible=true, asking=false;
     const start=()=>film.play()?.catch?.(()=>{});
     function sync() {
       film.setAttribute("aria-label",event.title+" · "+t("Collection film","Film koleksi"));
@@ -106,6 +107,11 @@
       sound.setAttribute("aria-pressed",String(!film.muted));
       youtube.setAttribute("aria-label",t("Watch the film on YouTube","Tonton filmnya di YouTube"));
     }
+    // The film opens with its own titles, so the page keeps its title back until they are over.
+    const titles=Number(event.filmTitles)||0;
+    const titled=()=>stage.classList.toggle("film-titles",stage.classList.contains("film-on") && film.currentTime<titles);
+    film.addEventListener("playing",()=>{stage.classList.add("film-on");titled();});
+    film.addEventListener("timeupdate",titled);
     film.poster=event.poster||event.heroImage;
     film.muted=true;
     for(const type of ["play","pause","volumechange"]) film.addEventListener(type,sync);
@@ -115,7 +121,7 @@
       controls.hidden=false;
       sync();
     });
-    film.addEventListener("error",()=>{cinema.hidden=true;controls.hidden=true;});
+    film.addEventListener("error",()=>{cinema.hidden=true;controls.hidden=true;stage.classList.remove("film-on","film-titles");});
     play.onclick=e=>{
       e.stopPropagation();
       stopped=!film.paused;
@@ -130,12 +136,25 @@
     youtube.onclick=e=>e.stopPropagation();
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(entries=>{
-        if (!entries[0].isIntersecting) {if (!film.paused) film.pause();}
-        else if (!stopped && film.paused) start();
-      }).observe(cinema.parentElement);
+        visible=entries[0].isIntersecting;
+        if (!visible) {if (!film.paused) film.pause();}
+        else if (!stopped && !asking && film.paused) start();
+      }).observe(stage);
     }
+    // A first visit begins with the language and cookie questions. The film
+    // waits behind them, so nobody misses its opening.
+    function questions() {
+      if (!window.document) return;
+      const open=!!$(".mv-consent");
+      if (open===asking) return;
+      asking=open;
+      if (open) {if (!film.paused) film.pause();}
+      else if (!stopped && visible) {if (film.currentTime<titles+4) film.currentTime=0;start();}
+    }
+    new MutationObserver(questions).observe(document.body,{childList:true});
+    questions();
     sync();
-    film.autoplay=!calm;
+    film.autoplay=!calm && !asking;
     film.src=source;
   }
 
@@ -188,89 +207,121 @@
 
   // The wishlist keys entries by URL. Use the same URL from the grid and
   // detail page, regardless of language, redirects or a stale price parameter.
-  function syncFavorite(button, title, category, image, item, kind) {
+  function syncFavorite(button, title, category, image, item) {
     if (!button) return;
     const params = new URLSearchParams({category,title,image});
     if (draft) params.set("draft","1");
-    const href = withChoice("/product.html?"+params, kind);
+    const href = "/product.html?"+params;
     button.dataset.favoriteHref = href;
-    button.dataset.favoriteTitle = title+" · "+label(kind);
-    button.dataset.favoritePrice = rupiah(priceFor(item,kind));
-    if (skuFor(item,kind)) {
-      button.dataset.favoriteSku = skuFor(item,kind);
+    button.dataset.favoriteTitle = title;
+    button.dataset.favoritePrice = rupiah(priceFor(item));
+    if (skuFor(item)) {
+      button.dataset.favoriteSku = skuFor(item);
       button.dataset.favoritePurchaseMode = "direct";
     }
     button.dataset.favoriteId = window.MarvellFavorites?.buildItemId?.({href}) || "href:"+href;
   }
 
-  function mountChoice(before, item, refresh) {
-    const field = document.createElement("fieldset");
-    field.className = "sky-flowers";
-    field.innerHTML = '<legend></legend>' + ["fresh","artificial"].map(kind =>
-      '<label><input type="radio" name="sky-flowers" value="'+kind+'"><span></span></label>'
-    ).join("") + '<p class="sky-flowers-note" aria-live="polite" hidden></p>';
-    before.before(field);
-    const note = field.querySelector("p");
-    function sync() {
-      const current = choice();
-      field.querySelector("legend").textContent = t("Flower type","Jenis bunga");
-      field.querySelectorAll("input").forEach(input => {
-        input.checked = input.value === current;
-        input.nextElementSibling.textContent = label(input.value);
-      });
-      note.hidden = current !== "artificial";
-      note.textContent = note.hidden ? "" : t(
-        "Artificial flowers may differ from the photos in flower shapes, colours and arrangement. The photos show the fresh-flower version.",
-        "Bunga artifisial dapat berbeda dari foto dalam bentuk, warna, dan susunannya. Foto menampilkan versi bunga segar.");
-      refresh(current);
-    }
-    field.addEventListener("change", e => {
-      if (!e.target.checked) return;
-      history.replaceState(history.state, "", withChoice(location.href,e.target.value,item));
-      sync();
-    });
-    window.addEventListener("marvell-language-change",sync);
-    window.addEventListener("pageshow",e => { if (e.persisted) sync(); });
-    sync();
+  // Fresh and artificial share their photos, so the order details ask which one.
+  const choiceNote = ["Every bouquet is made in fresh or artificial flowers. You choose in the order details.",
+    "Setiap buket tersedia dalam bunga segar atau artifisial. Anda memilihnya di detail pesanan."];
+  const photoNote = () => t(
+    "Artificial flowers may differ from the photos in flower shapes, colours and arrangement. The photos show the fresh-flower version.",
+    "Bunga artifisial dapat berbeda dari foto dalam bentuk, warna, dan susunannya. Foto menampilkan versi bunga segar.");
+  function otherNote(item, kind) {
+    const other = rupiah(priceFor(item, kind === "artificial" ? "fresh" : "artificial"));
+    if (!other) return "";
+    return kind === "artificial"
+      ? t("Artificial flowers. Also made in fresh flowers for "+other+". Choose in the order details.",
+        "Bunga artifisial. Tersedia juga bunga segar seharga "+other+". Pilih di detail pesanan.")
+      : t("Fresh flowers. Also made in artificial flowers for "+other+". Choose in the order details.",
+        "Bunga segar. Tersedia juga bunga artifisial seharga "+other+". Pilih di detail pesanan.");
   }
 
-  function labelCards(event,target,kind="fresh") {
+  // White marks on a dark photo, dark marks on a light one.
+  function onPhoto(img, left, width, paint) {
+    if (!img) return;
+    const read=()=>{
+      let dark=false;
+      try {
+        const canvas=document.createElement("canvas"), size=img.naturalWidth && [canvas.width=8,canvas.height=2];
+        const pen=size && canvas.getContext("2d");
+        pen.drawImage(img,img.naturalWidth*left,0,img.naturalWidth*width,img.naturalHeight*.12,0,0,8,2);
+        const bytes=pen.getImageData(0,0,8,2).data;
+        let light=0;
+        for (let i=0;i<bytes.length;i+=4) light+=.2126*bytes[i]+.7152*bytes[i+1]+.0722*bytes[i+2];
+        dark=light/16<105;
+      } catch {}
+      paint(dark);
+    };
+    // A photo further down has no address yet, which also counts as complete.
+    if (img.complete && img.naturalWidth) read();
+    else img.addEventListener("load",read,{once:true});
+  }
+  // The heart sits on the photo, and each card has a second photo to swipe to.
+  function toneCards(target) {
+    target.querySelectorAll("[data-featured-card]").forEach(card=>{
+      const counter=card.querySelector("[data-featured-card-counter]"), slides=card.querySelectorAll("[data-featured-slide]");
+      const paint=()=>{
+        const shown=slides[(parseInt(counter?.textContent,10)||1)-1]?.querySelector("img");
+        onPhoto(shown,.8,.2,dark=>card.classList.toggle("photo-dark",dark));
+      };
+      if (counter) new MutationObserver(paint).observe(counter,{childList:true,characterData:true,subtree:true});
+      paint();
+    });
+  }
+
+  function labelCards(event,target) {
     target.querySelectorAll("[data-featured-card]").forEach(card=>{
       const row=event.products[Number(card.dataset.featuredIndex)];
       const name=t(row.name,row.nameId) || row.name;
-      const amount=rupiah(priceFor(row,kind));
+      const amount=rupiah(priceFor(row));
       (card.querySelector(".featured-product-name a") || card.querySelector(".featured-product-name")).textContent=name;
       card.querySelector(".featured-product-price").textContent=amount || t("Price on request","Harga sesuai permintaan");
       card.querySelectorAll(".featured-product-link, .featured-product-name a").forEach(link=>{
         if (link.classList.contains("featured-product-link")) link.setAttribute("aria-label",name);
-        link.href=withChoice(link.href,kind,row);
+        link.href=withChoice(link.href,"fresh",row);
       });
-      const save=card.querySelector("[data-favorite-toggle]");
-      syncFavorite(save,row.name,event.title,row.src,row,kind);
+      syncFavorite(card.querySelector("[data-favorite-toggle]"),row.name,event.title,row.src,row);
     });
+    window.MarvellFavorites?.syncButtons?.(target);
   }
   function bindHome(event,target) {
     creditFilm(event,target);
-    const sync=()=>{labelCards(event,target);window.MarvellFavorites?.syncButtons?.(target)};
+    const sync=()=>{
+      labelCards(event,target);
+      const note=target.querySelector(".featured-warning");
+      if (note) note.textContent=t(...choiceNote);
+    };
     window.addEventListener("marvell-language-change",sync);
     sync();
+    toneCards(target);
   }
-  function bindCollection(event,target,updatePrices) {
+  function bindCollection(event,target) {
     creditFilm(event,target);
-    mountChoice(target.querySelector("[data-featured-grid]"),undefined,kind => {
-      $("#featured-lead").textContent=t(event.lead,event.leadId);
-      labelCards(event,target,kind);
-      updatePrices?.(kind);
-      window.MarvellFavorites?.syncButtons?.(target);
+    const intro=document.createElement("div");
+    intro.className="campaign-intro";
+    intro.innerHTML='<p class="campaign-caption"></p><p class="campaign-note"></p>';
+    target.prepend(intro);
+    const sync=()=>{
+      const caption=t(event.lead,event.leadId);
+      $("#featured-lead").textContent=caption;
+      intro.firstChild.textContent=caption;
+      intro.lastChild.textContent=t(...choiceNote);
+      labelCards(event,target);
       const footer=target.querySelector(".featured-endcap-copy");
       if (footer) footer.textContent=t(event.footerSlogan,event.footerSloganId);
-    });
+    };
+    window.addEventListener("marvell-language-change",sync);
+    window.addEventListener("pageshow",e=>{if (e.persisted) sync();});
+    sync();
+    toneCards(target);
     const selected=event.products.findIndex(product=>"#"+product.slug===location.hash);
     if (selected>=0) {
       const card=target.querySelector('[data-featured-index="'+selected+'"]');
       requestAnimationFrame(()=>card?.scrollIntoView?.({block:"center"}));
     }
   }
-  window.MarvellSkies={extend,bindCollection,bindHome,mountFilm,draft,priceFor,skuFor,choice,label,withChoice,mountChoice,syncFavorite};
+  window.MarvellSkies={extend,bindCollection,bindHome,mountFilm,draft,priceFor,skuFor,choice,label,rupiah,photoNote,otherNote,withChoice,syncFavorite,onPhoto};
   mountHome();
 })();

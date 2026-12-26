@@ -154,7 +154,7 @@ test("the header is the film: silent at first, with pause, sound and an optional
     assert.equal(validContent("five-skies",data),true);
     const {w,$,film}=await preview(data,{reduce});
     try {
-      assert.match(film.src,/header(-phone)?\.mp4$/);
+      assert.match(film.src,/campaign(-phone)?\.mp4$/);
       assert.equal(film.muted,true);
       assert.equal(film.autoplay,!reduce);
       assert.ok(film.loop&&film.playsInline);
@@ -166,6 +166,13 @@ test("the header is the film: silent at first, with pause, sound and an optional
       if(reduce) assert.equal($("#youtube").href,data.youtube);
       if(film.paused) $("#play").click();
       assert.equal(film.paused,false);
+      // The page keeps its title back while the film shows its own.
+      const stage=$("#cinema").parentElement, at=seconds=>{Object.defineProperty(film,"currentTime",{value:seconds,writable:true,configurable:true});film.dispatchEvent(new w.Event("timeupdate"));};
+      assert.equal(stage.classList.contains("film-titles"),false);
+      at(3);film.dispatchEvent(new w.Event("playing"));
+      assert.ok(stage.classList.contains("film-titles")&&stage.classList.contains("film-on"));
+      at(data.filmTitles+.1);
+      assert.equal(stage.classList.contains("film-titles"),false);
       $("#play").click();
       assert.equal(film.paused,true);
       $("#sound").click();
@@ -285,38 +292,49 @@ test("Graduation and Five Skies keep bilingual copy on the product page and pric
       assert.equal(get("product-title").textContent,row.nameId||row.name);
       assert.equal(get("product-description-toggle").textContent,"Tampilkan lebih sedikit");
       if(!price) assert.equal(get("product-price").textContent,"Harga sesuai permintaan");
-      const switcher=win.document.querySelector(".sky-flowers");
+      const flowers=kind=>win.document.querySelector('[data-product-flowers="'+kind+'"]');
       if (row===archive) {
-        assert.equal(switcher,null);
+        assert.equal(get("product-flowers-section"),null);
+        assert.equal(get("product-flowers-line").hidden,true);
         assert.equal(get("product-price").textContent,"Rp330.000");
         continue;
       }
-      const expected="Rp"+Math.round(row.price_idr*0.8).toLocaleString("id-ID");
-      switcher.querySelector('[value="artificial"]').click();
-      assert.equal(get("product-price").textContent,expected);
-      assert.equal(get("product-save").dataset.favoritePrice,expected);
-      assert.equal(get("product-save").dataset.favoriteTitle,row.name+" · Bunga artifisial");
-      const savedUrl = new URL(get("product-save").dataset.favoriteHref,url);
-      assert.equal(savedUrl.pathname,"/product.html");
-      assert.equal(savedUrl.searchParams.has("price"),false);
-      assert.equal(new URL(get("product-save").dataset.favoriteHref,url).searchParams.get("flowers"),"artificial");
+      // One set of photos: the choice is a question in the order details.
+      const fresh="Rp"+price.toLocaleString("id-ID"), artificial="Rp"+Math.round(row.price_idr*0.8).toLocaleString("id-ID");
+      assert.ok(get("product-order-popup").contains(flowers("fresh")));
+      assert.equal(flowers("fresh").getAttribute("aria-pressed"),"true");
+      assert.equal(flowers("fresh").querySelector(".product-config-choice-subtext").textContent,fresh);
+      assert.equal(flowers("artificial").querySelector(".product-config-choice-subtext").textContent,artificial);
+      assert.ok(get("product-flowers-line").textContent.includes(artificial));
+      assert.equal(get("product-flowers-note").hidden,true);
+      flowers("artificial").click();
+      assert.equal(flowers("artificial").getAttribute("aria-pressed"),"true");
+      assert.equal(get("product-flowers-note").hidden,false);
+      assert.equal(get("product-price").textContent,artificial);
+      assert.ok(get("product-flowers-line").textContent.includes(fresh));
       const message=()=>new URL(get("product-whatsapp").href).searchParams.get("text");
-      assert.ok(message().includes(row.name+" · Bunga artifisial · "+expected));
+      assert.ok(message().includes(row.name+" · Bunga artifisial · "+artificial));
       assert.ok(message().includes("flowers=artificial"));
-      assert.equal(new URL(win.location.href).searchParams.get("price"),expected);
-      assert.ok(get("product-breadcrumb").querySelector('a[href*="flowers=artificial"]'));
+      assert.equal(new URL(win.location.href).searchParams.get("price"),artificial);
+      await frame();
+      // The wishlist keeps the bouquet, whichever flowers were looked at.
+      const saved=get("product-save").dataset, savedUrl=new URL(saved.favoriteHref,url);
+      assert.equal(saved.favoriteTitle,row.name);
+      assert.equal(saved.favoritePrice,fresh);
+      assert.equal(savedUrl.pathname,"/product.html");
+      assert.equal(savedUrl.searchParams.has("price")||savedUrl.searchParams.has("flowers"),false);
       win.MarvellLanguage.setLanguage("en");
       await frame();
-      assert.ok(message().includes("Artificial flowers · "+expected));
-      switcher.querySelector('[value="fresh"]').click();
-      assert.equal(get("product-price").textContent,"Rp"+price.toLocaleString("id-ID"));
+      assert.ok(message().includes("Artificial flowers · "+artificial));
+      flowers("fresh").click();
+      assert.equal(get("product-price").textContent,fresh);
       assert.ok(message().includes("Fresh flowers"));
       assert.equal(new URL(win.location.href).searchParams.has("flowers"),false);
     } finally {await settle(win);}
   }
 });
 
-test("Five Skies switches all five catalogue prices, links, saved prices and range filters together",async()=>{
+test("the collection shows one price per bouquet and leaves the flowers to the order details",async()=>{
   const data=read("five-skies");
   const {w,$}=await preview(data);
   try {
@@ -324,25 +342,80 @@ test("Five Skies switches all five catalogue prices, links, saved prices and ran
     const prices=()=>cards.map(card=>card.querySelector(".featured-product-price").textContent);
     assert.deepEqual(cards.map(c=>c.querySelector(".featured-product-name").textContent),["Dawn","Morning","Noon","Dusk","Evening"]);
     assert.deepEqual(prices(),["Rp450.000","Rp500.000","Rp450.000","Rp600.000","Rp550.000"]);
+    assert.equal($("#seasonal-events input[type=radio]"),null);
+    assert.equal($("#featured-lead").textContent,data.intro);
+    assert.equal($(".campaign-caption").textContent,data.intro);
+    assert.match($(".campaign-note").textContent,/fresh or artificial.*order details/);
     const max=$('input[data-range-bound="max"]');
-    max.value="420000";
+    max.value="460000";
     max.dispatchEvent(new w.Event("input",{bubbles:true}));
-    assert.equal(cards.filter(c=>!c.hidden).length,0);
-    $('.sky-flowers [value="artificial"]').click();
-    assert.deepEqual(prices(),["Rp360.000","Rp400.000","Rp360.000","Rp480.000","Rp440.000"]);
-    assert.equal(cards.filter(c=>!c.hidden).length,3);
+    assert.equal(cards.filter(c=>!c.hidden).length,2);
     for (const card of cards) {
       const link = new URL(card.querySelector(".featured-product-link").href);
-      assert.equal(link.searchParams.get("flowers"),"artificial");
+      assert.equal(link.searchParams.has("flowers"),false);
       const save=card.querySelector("[data-favorite-toggle]").dataset;
       assert.equal(save.favoritePrice,link.searchParams.get("price"));
-      assert.equal(save.favoriteTitle,link.searchParams.get("title")+" · Artificial flowers");
-      assert.equal(new URL(save.favoriteHref,w.location.href).searchParams.get("flowers"),"artificial");
+      assert.equal(save.favoriteTitle,link.searchParams.get("title"));
     }
     w.MarvellLanguage.setLanguage("id");
-    assert.match($(".sky-flowers").textContent,/Bunga artifisial/);
-    assert.equal(prices()[4],"Rp440.000");
-    $('.sky-flowers [value="fresh"]').click();
-    assert.equal(prices()[3],"Rp600.000");
+    assert.equal($(".campaign-caption").textContent,data.introId);
+    assert.match($(".campaign-note").textContent,/segar atau artifisial/);
   } finally { w.close(); }
+});
+
+test("adding a sky asks fresh or artificial every time, and puts that one in the bag",async()=>{
+  const skies=read("five-skies"), row=skies.pieces[0];
+  const url=new URL("https://marvell-florist-stage.pages.dev/product?lang=en");
+  url.searchParams.set("category","Five Skies Collection");
+  url.searchParams.set("title",row.name);
+  url.searchParams.set("image",row.image);
+  const listed=(sku,price,availability="in_stock")=>({sku,name:sku,collection_id:"five-skies",images:[],price_idr:price,purchasable:availability==="in_stock",in_stock:availability==="in_stock",listed:true,available_quantity:availability==="in_stock"?5:0,availability});
+  let freshState="in_stock";
+  const {window:win}=new JSDOM(file("product.html"),{url:url.href,runScripts:"outside-only",pretendToBeVisual:true});
+  try {
+    win.scrollTo=()=>{};
+    win.matchMedia=()=>({matches:false,addEventListener(){}});
+    win.fetch=async path=>{
+      const {pathname}=new URL(path,url);
+      if (pathname==="/api/catalog") return Response.json({ok:true,commerce_available:true,payments:{enabled:true,provider:"bca_transfer"},
+        products:[listed(row.sku,450000,freshState),listed(row.artificialSku,360000)],collections:[]});
+      return pathname.startsWith("/content/")?Response.json(JSON.parse(file(pathname.slice(1)))):Response.json({ok:false},{status:404});
+    };
+    for(const path of ["assets/site-language.js","assets/marvell-shop.js","assets/purchase-mode.js","assets/five-skies.js","assets/consultation-config.js","assets/bag.js"]) win.eval(file(path));
+    const script=[...win.document.scripts].find(s=>s.textContent.includes("async function initDetail()"));
+    await win.eval(script.textContent.replace("\ninitDetail();","\nconst detailsReady = initDetail();")+"\ndetailsReady;");
+    const get=id=>win.document.getElementById(id), wait=(ms=30)=>new Promise(done=>win.setTimeout(done,ms));
+    await wait();
+    const Bag=win.MarvellBag, bagButton=get("product-bag-btn"), apply=get("product-order-apply");
+    const flowers=kind=>win.document.querySelector('[data-product-flowers="'+kind+'"]');
+    const open=()=>win.document.body.classList.contains("product-order-popup-open");
+    assert.equal(get("product-purchase").hidden,false);
+    assert.equal(bagButton.dataset.bagAdd,row.sku);
+
+    bagButton.click();await wait();
+    assert.ok(open());
+    assert.match(apply.textContent,/^Add to Bag.*450\.000$/);
+    assert.equal(apply.disabled,true);
+    assert.equal(get("product-order-need").textContent,"Still to choose: date, time, delivery or pickup.");
+    win.document.querySelector("[data-product-date-option=unsure]").click();
+    win.document.querySelector("[data-product-time-window=afternoon]").click();
+    win.document.querySelector("[data-product-shipping-choice=pickup]").click();
+    flowers("artificial").click();await wait();
+    assert.match(apply.textContent,/360\.000$/);
+    assert.equal(apply.disabled,false);
+    assert.equal(get("product-order-need").hidden,true);
+    apply.click();await wait();
+    assert.equal(open(),false);
+    assert.equal(JSON.stringify(Bag.read().map(l=>[l.sku,l.quantity])),JSON.stringify([[row.artificialSku,1]]));
+
+    // The date is settled now, but the flowers are asked again. Closing adds nothing.
+    bagButton.click();await wait();
+    assert.ok(open());
+    assert.equal(apply.disabled,false);
+    get("product-order-popup-close").click();await wait();
+    assert.equal(Bag.read().length,1);
+    bagButton.click();await wait();
+    flowers("fresh").click();apply.click();await wait();
+    assert.equal(Bag.read().map(l=>l.sku).sort().join(),[row.sku,row.artificialSku].sort().join());
+  } finally {await settle(win);}
 });

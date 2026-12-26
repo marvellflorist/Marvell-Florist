@@ -434,6 +434,12 @@
       if (!item) return;
       bagProductFor(item).then((product) => {
         if (!product || !button.isConnected) return;
+        if (product.collection_id === "five-skies" && item.href) {
+          // Fresh or artificial is asked in the order details on its own page.
+          button.addEventListener("click", () => { window.location.href = item.href.split("#")[0] + "#order"; });
+          button.hidden = false;
+          return;
+        }
         button.dataset.bagAdd = product.sku;
         button.dataset.bagName = product.name || item.title || product.sku;
         button.dataset.bagImage = item.image || product.images?.[0]?.image || "";

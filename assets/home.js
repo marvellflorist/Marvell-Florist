@@ -2508,7 +2508,7 @@ const applySiteSectionsCopy = (payload = {}) => {
     const usesCanonicalHero = !heroImagePath;
     if (!usesCanonicalHero) {
       // The phone crop belongs to the film cover only.
-      if (resolvedHeroImage !== "/assets/five-skies/poster.webp")
+      if (resolvedHeroImage !== "/assets/five-skies/campaign-poster.webp")
         homeHeroBackgroundElement.parentElement?.querySelectorAll("source").forEach((source) => source.remove());
       homeHeroBackgroundElement.removeAttribute("srcset");
       homeHeroBackgroundElement.removeAttribute("sizes");

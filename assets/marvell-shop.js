@@ -1376,9 +1376,17 @@
    * add to the bag, which is correct — there is nothing there to add.
    */
   let orderPlanCollector = null;
+  // Some pieces have a question of their own, asked each time one is added.
+  let orderPlanAsks = null;
 
-  function registerOrderPlanCollector(collect) {
+  function registerOrderPlanCollector(collect, { asks } = {}) {
     orderPlanCollector = typeof collect === "function" ? collect : null;
+    orderPlanAsks = orderPlanCollector && typeof asks === "function" ? asks : null;
+  }
+
+  /** Whether this button has to open the order details before it adds. */
+  function orderPlanNeeded(button) {
+    return !orderPlanSettled() || orderPlanAsks?.(button) === true;
   }
 
   /** Whether this page can ask at all, as against having been told no. */
@@ -1387,11 +1395,11 @@
   }
 
   /** Resolves true once a plan is settled, false if the question was dropped. */
-  async function requestOrderPlan() {
-    if (orderPlanSettled()) return true;
+  async function requestOrderPlan(button) {
+    if (!orderPlanNeeded(button)) return true;
     if (!orderPlanCollector) return false;
     try {
-      await orderPlanCollector();
+      if (await orderPlanCollector() === false) return false;
     } catch (_error) {
       return false;
     }
@@ -1684,6 +1692,7 @@
     writeOrderPlan,
     clearOrderPlan,
     orderPlanSettled,
+    orderPlanNeeded,
     canCollectOrderPlan,
     registerOrderPlanCollector,
     requestOrderPlan,
