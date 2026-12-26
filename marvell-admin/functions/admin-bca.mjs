@@ -6,7 +6,8 @@ import { getServiceClient } from "../../netlify/functions/_lib/supabase.mjs";
 import { newReceiptToken, receiptTokenHash } from "../../netlify/functions/_lib/receipt-tokens.mjs";
 import { config as settings } from "../../netlify/functions/_lib/env.mjs";
 import { snapStage } from "../../netlify/functions/_lib/snap-sandbox.mjs";
-import { beneficiary } from "../../netlify/functions/_lib/bca.mjs";
+import { publicPaymentConfig } from "../../netlify/functions/_lib/bca.mjs";
+import { midtransReady } from "../../netlify/functions/_lib/midtrans.mjs";
 
 function rupiah(value, minimum = 0) {
   if (!/^\d{1,9}$/.test(String(value)) || Number(value) < minimum)
@@ -65,14 +66,22 @@ export default async function adminBca(request) {
     if (request.method === "GET") {
       const search = new URL(request.url).searchParams;
       let query = getServiceClient().from("orders")
-        .select("id, bca_method, bca_net_idr, courier_provider, courier_quote_idr, delivery_fee_idr, public_order_number, sales_channel, customer_name, phone, subtotal_idr, total_idr, status, transfer_due_at, delivery_date, delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at, delivery_address, delivery_unit, order_items(product_name_snapshot)")
+        .select("id, bca_method, bca_net_idr, courier_provider, courier_quote_idr, delivery_fee_idr, public_order_number, sales_channel, customer_name, phone, subtotal_idr, total_idr, status, transfer_due_at, delivery_date, delivery_low_idr, delivery_high_idr, delivery_review_until, delivery_confirmed_at, payment_reported_at, delivery_address, delivery_unit, order_items(product_name_snapshot)")
         .eq("payment_provider", "bca_transfer");
       if (search.get("ref")) query = query.eq("public_order_number", cleanOrderNumber(search.get("ref")));
       else if (owner && search.get("status") === "qris") query = query.eq("status","paid").eq("bca_method","qris").is("bca_net_idr", null);
       else if (owner && search.get("status") === "paid") query = query.eq("status","paid");
       else query = query.eq("status", search.get("status") === "expired" ? "expired" : "pending_payment");
-      const { data, error } = await query.order("created_at", { ascending: false }).limit(101);
+      // Transfers a customer has reported come first: somebody is waiting.
+      const { data, error } = await query.order("payment_reported_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false }).limit(101);
       if (error) throw error;
+      const online = new Map();
+      if (!sandbox && midtransReady() && data.length) {
+        const result = await getServiceClient().from("midtrans_payments").select("order_id,state").in("order_id", data.map(row=>row.id));
+        if (result.error) throw result.error;
+        for (const row of result.data) online.set(row.order_id, row.state);
+      }
       const sessions = new Map();
       if (sandbox && data.length) {
         const result = await getServiceClient().from("snap_sandbox_sessions")
@@ -81,17 +90,25 @@ export default async function adminBca(request) {
         for (const s of result.data) sessions.set(s.order_id,s);
       }
       return reply(ok({ sandbox, orders: data.slice(0, 100).map(({delivery_address,delivery_unit,...o}) => ({
-        ...o, sandbox_status:sessions.get(o.id), ...(!owner ? { bca_net_idr: undefined } : {}), ...(o.delivery_review_until && !o.delivery_confirmed_at && o.status === "pending_payment"
+        ...o, sandbox_status:sessions.get(o.id), online_status:online.get(o.id), ...(!owner ? { bca_net_idr: undefined } : {}), ...(o.delivery_review_until && !o.delivery_confirmed_at && o.status === "pending_payment"
           ? { destination: [delivery_address,delivery_unit].filter(Boolean).join(", ") } : {})
-      })), more: data.length > 100, enabled: sandbox || !!beneficiary() }));
+      })), more: data.length > 100, enabled: sandbox || publicPaymentConfig().enabled }));
     }
     const body = await readJsonBody(request, 8192);
     const { action, id } = body;
     if (!UUID.test(id) || !["create", "replace_link", "verify", "settle_qris", "confirm_fee", "cancel"].includes(action)) return deny();
     if (["verify","settle_qris"].includes(action) && !owner) return deny();
     if (sandbox && ["verify","settle_qris"].includes(action)) return deny();
-    if (action === "create" && !sandbox && !beneficiary())
-      return reply(fail("offline", "Rekening BCA belum diaktifkan.", 503));
+    if (action === "create" && !sandbox && !publicPaymentConfig().enabled)
+      return reply(fail("offline", "Aktifkan dulu cara membayar di Pengaturan.", 503));
+    // A bank does not always show a reference. The order's own id keeps the
+    // record unique without making anyone invent one.
+    if (action === "verify" && !String(body.reference || "").trim()) body.reference = "MANUAL" + id.replaceAll("-", "").toUpperCase();
+    if (action === "settle_qris" && !String(body.reference || "").trim()) {
+      const paid = await getServiceClient().from("orders").select("payment_reference").eq("id", id).maybeSingle();
+      if (paid.error) throw paid.error;
+      body.reference = paid.data?.payment_reference || "";
+    }
     const token = ["create", "replace_link"].includes(action) ? newReceiptToken() : null;
     const quote = ["confirm_fee", "create"].includes(action) ? courierData(body,owner) : {};
     Object.assign(body,quote);

@@ -6,6 +6,7 @@
  * account address, so it never leaves this file.
  */
 
+import { Buffer } from "node:buffer";
 import { config } from "../netlify/functions/_lib/env.mjs";
 
 const wait = () => AbortSignal.timeout(8000);
@@ -50,6 +51,21 @@ export async function checkBrevoKey(key, listId) {
       list: list.status === 200 ? { id: listId, name: String(list.body?.name || "").slice(0, 80) } : null,
       missing_senders: wanted.filter((email) => !active.has(email.toLowerCase()))
     };
+  } catch {
+    return { ok: false, code: "unreachable" };
+  }
+}
+
+/** An order that cannot exist: a good key answers "not found", a bad one is refused. */
+export async function checkMidtransKey(key) {
+  try {
+    const response = await fetch("https://api.midtrans.com/v2/marvell-key-check/status", {
+      headers: { accept: "application/json", authorization: "Basic " + Buffer.from(key + ":").toString("base64") }, signal: wait()
+    });
+    const body = await response.json().catch(() => ({}));
+    const code = String(body.status_code || response.status);
+    if (code === "404" || code === "200") return { ok: true };
+    return { ok: false, code: ["401", "403"].includes(code) ? "refused" : "unreachable" };
   } catch {
     return { ok: false, code: "unreachable" };
   }

@@ -3,6 +3,7 @@ import { getServiceClient } from "../netlify/functions/_lib/supabase.mjs";
 import { pollMidtrans } from "../netlify/functions/_lib/midtrans.mjs";
 import { isSupabaseConfigured, isBrevoConfigured } from "../netlify/functions/_lib/env.mjs";
 import { router } from "./router.mjs";
+import { releaseTexts } from "./release.mjs";
 import { serveMedia } from "./media.mjs";
 import * as endpoint0 from "../netlify/functions/account-confirm.mjs";
 import * as endpoint1 from "../netlify/functions/account-google.mjs";
@@ -34,6 +35,7 @@ export async function runJob(name) {
   } else if (name === "analytics") {
     await analytics();
   } else if (name === "notifications") {
+    await releaseTexts().catch(error => console.error("[jobs] release", error?.message || "error"));
     if (snapReady()) { await pollSandbox(getServiceClient()); return "done"; }
     // Payments first, so an order paid just now is also emailed just now.
     await pollMidtrans(getServiceClient()).catch(error => console.error("[jobs] midtrans", error?.code || "error"));

@@ -83,7 +83,25 @@ writeFileSync(output+"/admin/_headers",common("no-referrer")+`  Cache-Control: p
 `);
 
 import { compileCopy } from "./studio-copy.mjs";
-const catalog = compileCopy(output+"/store/assets", JSON.parse(readFileSync("content/site-copy.json","utf8")).entries);
+// Texts published in the admin live on the running shop, so ask it. A build
+// that cannot reach the shop stops, and the release before it stays up.
+async function publishedTexts() {
+  const own = live && process.env.CF_PAGES_URL ? new URL(process.env.CF_PAGES_URL).hostname.split(".").slice(1).join(".") : "";
+  if (!/^[a-z0-9-]+\.pages\.dev$/.test(own)) return null;
+  for (let attempt=1;;attempt++) {
+    try {
+      const answer = await fetch("https://"+own+"/content/site-copy.json",{signal:AbortSignal.timeout(15000)});
+      if (answer.headers.get("x-marvell-content")==="saved") return (await answer.json()).entries;
+      if (answer.status<500) return null;
+      throw new Error("status "+answer.status);
+    } catch (error) {
+      if (attempt===4) throw new Error("The published texts could not be read: "+error.message);
+      await new Promise(done=>setTimeout(done,attempt*3000));
+    }
+  }
+}
+const catalog = compileCopy(output+"/store/assets",
+  await publishedTexts() ?? JSON.parse(readFileSync("content/site-copy.json","utf8")).entries);
 publicFiles("assets/five-skies","admin/assets/five-skies",/\.webp$/i);
 const studioFiles = ["studio.js","studio.css","studio-fields.json"];
 copy("marvell-admin/public/assets/studio-fields.json","admin/assets/studio-fields.json");

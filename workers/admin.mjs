@@ -9,9 +9,10 @@ import * as endpoint6 from "../marvell-admin/functions/admin-stock.mjs";
 import * as endpoint7 from "../marvell-admin/functions/admin-bca.mjs";
 
 import * as endpoint8 from "../marvell-admin/functions/admin-content.mjs";
-
+import * as endpoint9 from "../marvell-admin/functions/admin-media.mjs";
+import * as endpoint10 from "../marvell-admin/functions/admin-settings.mjs";
 import * as setup from "./setup.mjs";
 
-export const adminApi = router([endpoint0, endpoint1, endpoint2, endpoint3, endpoint4, endpoint5, endpoint6, endpoint7, endpoint8, setup], true);
+export const adminApi = router([endpoint0, endpoint1, endpoint2, endpoint3, endpoint4, endpoint5, endpoint6, endpoint7, endpoint8, endpoint9, endpoint10, setup], true);
 
 export default { fetch: adminApi };

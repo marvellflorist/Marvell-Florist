@@ -1571,3 +1571,104 @@ body.modal-open { overflow: hidden; }
 .bca-buttons input {flex:1 1 180px}
 .bca-row p {overflow-wrap:anywhere}
 .bca-grid label[hidden] {display:none}
+
+/* ─── Every page from the phone ──────────────────────────────────────────── */
+
+.nav-sheet { display: none; }
+@media (max-width: 960px) {
+  .nav-sheet {
+    position: fixed;
+    z-index: 99;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(20, 18, 16, 0.42);
+    animation: mv-fade 0.18s var(--ease) both;
+  }
+  .nav-sheet[hidden] { display: none; }
+  .nav-sheet nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    padding: 18px 12px calc(84px + env(safe-area-inset-bottom));
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    background: var(--chrome);
+    color: var(--on-chrome);
+    animation: mv-pop 0.24s var(--ease-out) both;
+  }
+  .nav-sheet .nav-link { min-height: 48px; }
+  /* Below 16px an iPhone zooms the page in on every field that is tapped. */
+  input, select, textarea, .field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea { font-size: 16px; }
+}
+
+/* ─── Settings, products and the bill strip ──────────────────────────────── */
+
+[data-settings] { display: grid; gap: 14px; max-width: 780px; }
+[data-settings] .panel + .panel { margin-top: 0; }
+[data-settings] .notice { margin: 0; }
+.set-card > header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.set-card > header svg { width: 20px; height: 20px; color: var(--brand); }
+.set-card > header h2 { flex: 1; font: 300 24px/1.1 var(--font-display); letter-spacing: 0.01em; }
+.set-card form { margin-top: 16px; }
+.set-card .form-foot { justify-content: space-between; margin-top: 14px; }
+.set-card .set-code { flex: 0 1 190px; min-width: 150px; }
+.set-card details, .sell summary { font-size: 13.5px; }
+.set-card summary, .sell summary { padding: 6px 0; font-weight: 600; cursor: pointer; }
+.set-card details form + form { padding-top: 14px; border-top: 1px solid var(--line); }
+.set-error { margin: 12px 0; color: var(--alert); font-size: 13px; font-weight: 600; }
+.set-steps { display: grid; gap: 8px; padding-left: 19px; color: var(--text-soft); font-size: 13px; line-height: 1.55; }
+.set-copy { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.set-copy code { flex: 1; min-width: 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-3); color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+.set-links { display: grid; gap: 10px; margin-bottom: 14px; }
+.set-links p { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: center; margin: 0; }
+.set-links p > span:nth-child(2) { grid-row: 2; color: var(--text-soft); font-size: 12.5px; }
+.set-links .tag { grid-column: 2; grid-row: 1 / 3; max-width: 46vw; white-space: normal; }
+.set-photo { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.set-photo > div:first-child { display: grid; place-items: center; width: 104px; height: 104px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-faint); font-size: 12px; text-align: center; }
+.set-photo img { width: 100%; height: 100%; object-fit: contain; }
+
+.switch { display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.switch input {
+  flex: none;
+  width: 42px;
+  height: 25px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: var(--r-pill);
+  background: radial-gradient(circle at 12.5px 50%, #fff 9.5px, transparent 10px) var(--line-strong);
+  cursor: pointer;
+  transition: background-color 180ms var(--ease);
+}
+.switch input:checked { background: radial-gradient(circle at 29.5px 50%, #fff 9.5px, transparent 10px) var(--brand); }
+.switch input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.choices label { display: flex; gap: 11px; padding: 13px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--text-soft); font-size: 12.5px; cursor: pointer; }
+.choices label:has(input:checked) { border-color: var(--brand); background: var(--brand-tint); }
+.choices input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--brand); }
+.choices strong { display: block; color: var(--text); font-size: 13.5px; }
+
+.notice.waiting { align-items: center; }
+.notice.waiting span { flex: 1; font-weight: 600; }
+.link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 8px 0; color: var(--brand); font-size: 13px; font-weight: 600; }
+.link-btn svg { width: 15px; height: 15px; }
+
+.sell { margin-bottom: 14px; }
+.sell form { margin-top: 14px; }
+.sell-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; max-height: 330px; overflow-y: auto; }
+.sell-picks button { display: grid; justify-items: center; align-content: start; gap: 7px; padding: 10px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: 12px; line-height: 1.3; text-align: center; }
+.sell-picks button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-tint); }
+.sell-picks .thumb { width: 58px; height: 70px; }
+.sell-plus { display: grid; place-items: center; font-size: 26px; font-weight: 300; }
+.bca-grid label.check { display: flex; align-items: flex-start; }
+.bca-row .notice { margin: 0; }
+.list-card .tag-row { margin-bottom: 9px; }
+@media (max-width: 560px) {
+  .stat-grid.is-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .is-compact .stat { padding: 12px; }
+  .is-compact .stat-label { letter-spacing: 0.04em; text-transform: none; font-size: 11.5px; }
+  .is-compact .stat-label svg { display: none; }
+  .is-compact .stat-value { margin-top: 4px; font-size: 24px; }
+}

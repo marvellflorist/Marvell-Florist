@@ -43,6 +43,7 @@ export async function serveContent({ request, env, next }) {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "public, max-age=0, must-revalidate",
       "x-content-type-options": "nosniff",
+      "x-marvell-content": "saved",
       etag: `"${metadata?.sha || "live"}"`
     };
     if (request.headers.get("if-none-match")?.includes(headers.etag))

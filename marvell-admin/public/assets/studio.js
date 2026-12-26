@@ -1,12 +1,13 @@
 (() => {
   "use strict";
+  // Name in English, in Indonesian, and the page where the result shows.
   const sections = {
-    "five-skies":["Five Skies","Five Skies"],
-    "site-sections":["Home & gallery","Beranda & galeri"],
-    "site-copy":["EN / ID text","Teks EN / ID"],
-    gallery:["Portfolio","Portofolio"],featured:["Seasonal","Musiman"],
-    stories:["Journals","Jurnal"],collections:["Collections","Koleksi"],
-    "retail-products":["Products","Produk"],"retail-commerce":["Stock fallback","Stok cadangan"]
+    "five-skies":["Five Skies","Five Skies","/five-skies"],
+    "site-sections":["Home","Beranda","/"],
+    featured:["Seasonal","Musiman","/featured"],gallery:["Portfolio","Portofolio","/gallery"],
+    stories:["Journals","Jurnal","/journals"],
+    "site-copy":["EN / ID text","Teks EN / ID","/"],
+    "retail-products":["Product details","Detail produk","/featured"],collections:["Collections","Koleksi","/featured"]
   };
   const el = (tag, text, css) => {
     const node = document.createElement(tag);
@@ -26,36 +27,45 @@
     return response.json();
   };
   const stringify = JSON.stringify;
-  const safeImage = path=>typeof path==="string" && /^\/assets\/(?!.*\.\.)[\w./%()+, -]+\.(webp|png|jpe?g|avif|gif)$/i.test(path);
+  const uploaded = path=>typeof path==="string" && /^\/media\/[a-f0-9]{32}\.(webp|png|jpg)$/.test(path);
+  const safeImage = path=>uploaded(path) ||
+    (typeof path==="string" && /^\/assets\/(?!.*\.\.)[\w./%()+, -]+\.(webp|png|jpe?g|avif|gif)$/i.test(path));
   const memory = new Map();
 
-  async function mount(root,api) {
+  async function mount(root,api,{section="five-skies",find=""}={}) {
     root.classList.add("ms");
     const demo = !api;
     const base = demo ? "/studio/" : "/assets/";
-    let lang = demo?"en":"id", name="five-skies", data, initial, sha, schema, catalog, canStage;
+    let lang = demo?"en":"id", name=Object.hasOwn(sections,section)?section:"five-skies", data, initial, sha, schema, catalog;
+    let canPublish=false, saved=null, versions=[], shop="https://marvellflorist.com";
     let filter="", page=0, selected=0, saving=false, version=0;
     const t = (a,b)=>lang==="en"?a:b;
     const key = ()=>"marvell:studio:1:"+name;
     const read = ()=>demo ? localStorage.getItem(key()) : memory.get(name);
     const clear = ()=>demo ? localStorage.removeItem(key()) : memory.delete(name);
     const path = ()=>"/api/admin/content?name="+name;
-    const media = value=>safeImage(value) ? (demo||value.startsWith("/assets/five-skies/")?"":"https://marvellflorist.com")+value : "";
+    const media = value=>safeImage(value) ? (demo||uploaded(value)||value.startsWith("/assets/five-skies/")?"":shop)+value : "";
+    const when = at=>at ? new Intl.DateTimeFormat(lang==="en"?"en-GB":"id-ID",{timeZone:"Asia/Jakarta",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(at)) : t("The original","Versi awal");
     const status = el("span",null,"status");
     status.setAttribute("role","status");
     const body = el("div",null,"fields");
     const preview = el("aside",null,"preview");
-    let sync;
+    let sync, undo;
     function changed() {
       try {
-        if (stringify(data)===stringify(initial)) { clear(); status.textContent=t("Unchanged","Tanpa perubahan"); }
+        if (stringify(data)===stringify(initial)) {
+          clear();
+          status.textContent=saved?.at ? t("Live since ","Tampil sejak ")+when(saved.at) : t("Live","Sedang tampil");
+        }
         else {
           const saved=stringify({sha,data});
           if (demo) localStorage.setItem(key(),saved); else memory.set(name,saved);
-          status.textContent=demo?t("Saved on this device","Tersimpan di perangkat ini"):t("Draft in this tab","Draf di tab ini");
+          status.textContent=demo?t("Saved on this device","Tersimpan di perangkat ini"):t("Not published yet","Belum diterbitkan");
         }
       } catch {status.textContent=t("Storage unavailable. Export before leaving.","Ekspor sebelum keluar.");}
-      if (sync) sync.disabled=!canStage || saving || stringify(data)===stringify(initial);
+      const same=stringify(data)===stringify(initial);
+      if (sync) sync.disabled=!canPublish || saving || same;
+      if (undo) undo.hidden=same;
       drawPreview();
     }
     async function open(section) {
@@ -66,7 +76,8 @@
           await api("/api/admin/content?name="+section);
         if (version!==id) return;
         if (!response.data) throw Error("No content.");
-        name=section; initial=response.data; sha=response.sha; canStage=response.canStage===true;
+        name=section; initial=response.data; sha=response.sha; canPublish=response.live===true;
+        saved=response.saved||null; versions=response.versions||[]; if (response.shop) shop=response.shop;
         selected=page=0; filter="";
         let cached;
         try {cached=JSON.parse(read()||"null")} catch {}
@@ -76,9 +87,17 @@
           const pieces=data.pieces.map((row,i)=>({...initial.pieces[i],...row}));
           data={...initial,...data,pieces};
         }
-        if (cached && sha!==cached.sha) canStage=false;
+        if (cached && sha!==cached.sha) canPublish=false;
+        let target=find; find="";
+        if (target && name==="five-skies") {
+          selected=Math.max(0,data.pieces.findIndex(row=>[row.sku,row.artificialSku].includes(target)));
+          target=data.pieces[selected].name;
+        } else if (target) filter=target;
         draw();
-        if (cached && sha!==cached.sha) status.textContent=t("New version. Export draft before resetting.","Versi baru. Ekspor draf sebelum mengatur ulang.");
+        if (target) [...body.querySelectorAll("details")].filter(row=>row.querySelector("summary").textContent.includes(target))
+          .pop()?.scrollIntoView({block:"start"});
+        if (cached && sha!==cached.sha) status.textContent=t("Somebody published this section after you started. Undo your changes to continue.",
+          "Bagian ini diterbitkan orang lain setelah Anda mulai. Batalkan perubahan Anda untuk melanjutkan.");
       } catch(error) {
         root.replaceChildren(el("p",error.message),button(t("Go back","Kembali"),()=>open("five-skies")));
       }
@@ -89,38 +108,52 @@
       link.download=name+".json";link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),2000);
     }
-    async function stage() {
-      if (!canStage || saving || !confirm(t("Commit this section to Cloudflare staging?","Simpan bagian ini ke staging Cloudflare?"))) return;
+    async function send(body,done) {
+      if (saving) return;
       saving=true;root.inert=true;
       try {
-        const result=await api(path(),{method:"POST",body:{sha,data}});
-        sha=result.sha;initial=structuredClone(data);clear();
-        status.textContent=t("Committed to staging","Tersimpan di staging");
+        const result=await api(path(),{method:"POST",body:{sha,...body}});
+        clear();
+        data=result.data;initial=structuredClone(data);sha=result.sha;saved=result.saved;versions=result.versions||[];canPublish=true;
+        saving=false;
+        draw();
+        status.textContent=result.releasing===undefined ? done
+          : result.releasing ? t("Saved. These words appear in about ten minutes.","Tersimpan. Teks ini tampil dalam sekitar sepuluh menit.")
+          : t("Saved. These words appear with the next site update.","Tersimpan. Teks ini tampil pada pembaruan situs berikutnya.");
       } catch(error) {status.textContent=error.message;}
-      finally {saving=false;root.inert=false;sync.disabled=stringify(data)===stringify(initial);}
+      finally {saving=false;root.inert=false;sync.disabled=!canPublish || stringify(data)===stringify(initial);}
     }
+    const publish = ()=>send({data},t("Published. The website follows within two minutes.","Diterbitkan. Website mengikutinya dalam dua menit."));
+    const restore = index=>{
+      if (confirm(t("Put this version back on the website?","Tampilkan kembali versi ini di website?")))
+        send({restore:index},t("Restored. The website follows within two minutes.","Dikembalikan. Website mengikutinya dalam dua menit."));
+    };
     function draw() {
       root.lang=lang;
       const header=el("div",null,"head");
-      header.append(el("h2","Marvell Florist"),button(lang==="en"?"Bahasa Indonesia":"English",()=>{
-        lang=lang==="en"?"id":"en";draw();
-      }));
       const note=el("p",demo?t("Preview · Drafts stay in this browser. Export a copy before switching devices.","Pratinjau · Draf hanya tersimpan di browser ini. Ekspor sebelum berganti perangkat."):
-        canStage?t("Owner · Changes go to staging only.","Pemilik · Perubahan hanya ke staging."):
-        t("Drafts only · Export before closing this tab.","Hanya draf · Ekspor sebelum menutup tab."),"notice");
+        t("Choose a part, change it, then publish. You can always go back to an earlier version.","Pilih bagian, ubah, lalu terbitkan. Versi sebelumnya selalu bisa dikembalikan."),"notice");
+      header.append(note,button(lang==="en"?"Bahasa Indonesia":"English",()=>{
+        lang=lang==="en"?"id":"en";draw();
+      },"plain"));
       const nav=el("div",null,"nav");
       for (const [id,labels] of Object.entries(sections)) {
-        if (demo && id==="retail-commerce") continue;
-        const tab=button(t(...labels),()=>open(id));
+        const tab=button(t(labels[0],labels[1]),()=>open(id));
         tab.setAttribute("aria-pressed",String(id===name));nav.append(tab);
       }
       const tools=el("div",null,"tools");
-      const reset=button(t("Reset","Atur ulang"),()=>{
-        if (confirm(t("Discard this section’s draft?","Hapus draf bagian ini?"))) {clear();open(name);}
+      undo=button(t("Undo changes","Batalkan perubahan"),()=>{
+        if (confirm(t("Drop everything you changed in this section?","Buang semua perubahan Anda di bagian ini?"))) {clear();open(name);}
       });
-      tools.append(status,reset,button(t("Export JSON","Ekspor JSON"),download,"primary"));
+      tools.append(status,undo);
       sync=null;
-      if (canStage) {sync=button(t("Save to staging","Simpan ke staging"),stage,"primary");tools.append(sync);}
+      if (demo) tools.append(button(t("Export JSON","Ekspor JSON"),download,"primary"));
+      else {
+        const view=el("a",t("Open page","Buka halaman"),"view");
+        view.href=shop+sections[name][2];view.target="_blank";view.rel="noopener";
+        sync=button(t("Publish","Terbitkan"),publish,"primary");
+        tools.append(view,sync);
+      }
       const content=el("div",null,"content");
       const left=el("section",null,"form");
       const search=el("input");
@@ -128,8 +161,18 @@
       search.setAttribute("aria-label",search.placeholder);
       search.oninput=()=>{filter=search.value;page=0;drawFields();};
       left.append(search,body);
+      if (versions.length) {
+        const past=el("details",null,"past");
+        past.append(el("summary",t("Earlier versions","Versi sebelumnya")+" · "+versions.length));
+        versions.forEach((row,i)=>{
+          const line=el("div",null,"actions");
+          line.append(el("span",when(row.at)+(row.by?" · "+row.by:"")),button(t("Restore","Kembalikan"),()=>restore(i)));
+          past.append(line);
+        });
+        left.append(past);
+      }
       content.append(left,preview);
-      root.replaceChildren(header,note,nav,tools,content);
+      root.replaceChildren(header,nav,tools,content);
       drawFields();changed();
     }
     function drawPreview() {
@@ -143,25 +186,25 @@
           const b=button("0"+(i+1),()=>{selected=i;drawPreview();drawFields()});
           b.setAttribute("aria-pressed",String(i===selected));picks.append(b);
         });
-        preview.append(picks,el("p",data.title+" · "+t(data.intro,data.introId)));
+        preview.append(picks,el("p",data.title+" · "+t(data.intro,data.introId),"long"));
       } else if (name==="site-sections") {
         item=data.homeHero;image=item.image;title=t(item.heading,item.headingId||item.heading);
         description=t(item.ctaLabel,item.ctaLabelId||item.ctaLabel);
       } else if (name==="site-copy") {
-        preview.append(el("h3",String(data.entries.length)+" / "+catalog.length),el("p",t("Changed pairs. Only changed translations are exported. Shared phrases update wherever the same pair occurs.","Pasangan diubah. Ekspor hanya memuat perubahan. Frasa yang sama diperbarui di semua tempat.")));
+        preview.append(el("h3",String(data.entries.length)+" / "+catalog.length),el("p",t("Phrases changed. The same phrase changes everywhere it is used.","Frasa diubah. Frasa yang sama berubah di semua tempat.")));
         return;
       } else {
         const list=data.products||data.entries||data.events||data.categories||data.collections;
-        preview.append(el("h3",t(...sections[name])),el("p",list.length+t(" entries"," entri")));
-        if (name==="retail-commerce") preview.append(el("p",t("Use Products & Stock for live inventory.","Gunakan Produk & Stok untuk inventaris aktif.")));
+        preview.append(el("h3",t(sections[name][0],sections[name][1])),el("p",list.length+t(" entries"," entri")));
+        if (name==="retail-products") preview.append(el("p",t("Price and stock are on the Products & Stock page.","Harga dan stok ada di halaman Produk & Stok.")));
         return;
       }
       if (media(image)) {const img=el("img");img.alt=title;img.src=media(image);preview.append(img);}
-      preview.append(el("h3",title),el("p",description));
+      preview.append(el("h3",title),el("p",description,"long"));
       if (name==="five-skies") {
         const caption=t(item.caption,item.captionId);
         if (caption) preview.append(el("p",caption));
-        if (Number.isSafeInteger(item.price_idr) && item.price_idr>0) {
+        if (demo && Number.isSafeInteger(item.price_idr) && item.price_idr>0) {
           const rupiah = value => "Rp" + value.toLocaleString("id-ID");
           preview.append(el("p", t("Fresh flowers", "Bunga segar")+" · "+rupiah(item.price_idr)),
             el("p", t("Artificial flowers", "Bunga artifisial")+" · "+rupiah(Math.round(item.price_idr * 0.8))));
@@ -195,13 +238,26 @@
         if (input.tagName==="TEXTAREA") input.rows=Math.min(10,Math.max(2,Math.ceil(input.value.length/55)));
       }
       input.readOnly=locked;
-      label.append(input);
       let photo;
       if (f.widget==="image") {
         photo=el("img");photo.loading="lazy";photo.alt="";
         if (media(value)) photo.src=media(value);
-        label.append(photo);
       }
+      if (photo && !demo) {
+        // A group of buttons, not a label: tapping the picture must not open the picker.
+        const box=el("div",null,"field"), row=el("div",null,"photo"), problem=el("small");
+        const show=path=>{if (media(path)) photo.src=media(path); else photo.removeAttribute("src");set(path);changed();};
+        row.append(photo,window.MarvellPhoto.uploader({api,className:"",
+          label:value?t("Change photo","Ganti foto"):t("Add photo","Tambah foto"),
+          done:path=>{problem.textContent="";show(path);},failed:message=>{problem.textContent=message;}}));
+        if (value && f.required===false) row.append(button(t("Remove","Hapus"),()=>show("")));
+        box.append(el("span",f.label||f.name),row,problem);
+        if (f.hint) box.append(el("small",f.hint));
+        parent.append(box);
+        return;
+      }
+      label.append(input);
+      if (photo) label.append(photo);
       input.oninput=()=>{
         if (locked) return;
         const v=f.multiple?[...input.selectedOptions].map(x=>x.value):f.widget==="boolean"?input.checked:
@@ -216,6 +272,13 @@
     function fields(parent,record,definitions,touch=()=>{}) {
       for(const f of definitions) {
         const key=f.name, value=record[key];
+        // Films are part of a release, so they are not offered here.
+        if (!demo && f.widget==="file") continue;
+        if (!demo && ["slug","sku","artificialSku","price_idr"].includes(key) && name==="five-skies") continue;
+        if (!demo && key==="price" && record.sku) {
+          parent.append(el("small",t("The price is set on the Products & Stock page.","Harga diatur di halaman Produk & Stok.")));
+          continue;
+        }
         const assign=v=>{record[key]=v;touch();};
         if (f.widget==="object") {
           const group=el("details");group.open=name==="site-sections"||!!filter;
@@ -256,7 +319,7 @@
           }));
           parent.append(section);
         } else if (!filter || matches(f.label) || matches(value) || name!=="site-sections") {
-          control(parent,f,value,assign,name==="five-skies"&&key==="slug");
+          control(parent,f,value,assign,(name==="five-skies"&&key==="slug")||(["sku","slug"].includes(key)&&name==="retail-products"&&!!value));
         }
       }
     }
@@ -284,6 +347,7 @@
       }
     }
     try {
+      root.textContent=t("Opening…","Memuat…");
       [schema,catalog]=await Promise.all([json(base+"studio-fields.json"),json(base+"studio-copy.json")]);
       await open(name);
     } catch (error) {root.textContent=error.message;}

@@ -169,7 +169,10 @@ async function checkCatalogIntegrity() {
     )).join("\n");
 
     const skus = new Set(products.map((product) => product.sku));
-    const collectionIds = new Set(collections.map((collection) => collection.id));
+    // Five Skies and the seasonal collections have files of their own.
+    const seasonal = JSON.parse(await readFile(path.join(ROOT, "content/featured.json"), "utf8")).events || [];
+    const collectionIds = new Set(["five-skies", ...collections.map((collection) => collection.id),
+      ...seasonal.map((event) => event.id)]);
     const slugs = new Set();
 
     for (const product of products) {
