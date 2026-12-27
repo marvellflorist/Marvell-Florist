@@ -21,8 +21,23 @@ export function beneficiary() {
   return { bank: "BCA", account, name };
 }
 
-const staticQris = () => env("QRIS_ENABLED") === "true" && onlineShop() &&
-  /^\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)$/.test(env("QRIS_IMAGE")) && Boolean(env("QRIS_MERCHANT"));
+// The QRIS that BCA printed for the shop's counter, redrawn from the same code.
+// It is used until the owner saves another one, or switches QRIS off, in the admin.
+const COUNTER_QRIS = { merchant: "MARVELL FLORIST QR", image: "/assets/payment-logos/marvell-qris.png" };
+const QRIS_IMAGE = /^(?:\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)|\/assets\/payment-logos\/marvell-qris\.png)$/;
+
+export function shopQris() {
+  const chosen = env("QRIS_ENABLED");
+  if (!chosen) return { enabled: true, ...COUNTER_QRIS };
+  return { enabled: chosen === "true", merchant: env("QRIS_MERCHANT"), image: env("QRIS_IMAGE") };
+}
+
+/** Beside a bank transfer: both are confirmed by the shop, order by order. */
+function staticQris() {
+  const { enabled, merchant, image } = shopQris();
+  if (!enabled || !onlineShop() || !merchant || !QRIS_IMAGE.test(image)) return null;
+  return image === COUNTER_QRIS.image && !beneficiary() ? null : { merchant, image };
+}
 
 export function publicPaymentConfig() {
   if (snapReady()) return { enabled:true, provider:"snap_sandbox", checkout_mode:"invoice" };
@@ -81,12 +96,13 @@ export function transferDetails(row, now = Date.now()) {
   return payable(row, now) ? beneficiary() : null;
 }
 
-// Use only the bank-issued image, after approval for private online invoices.
-// Never encode a bank account or alter a merchant QR to simulate dynamic QRIS.
+// Bank Indonesia lets a shop share its QRIS for a payment at a distance. The code
+// must carry exactly what the bank issued: never encode a bank account in it or
+// write an amount into it. The customer types the amount, and the shop checks it.
 export function qrisDetails(row, now = Date.now()) {
   const withinLimit = Number.isSafeInteger(row.total_idr) && row.total_idr >= 1 && row.total_idr <= 10000000;
   if (staticQris()) return payable(row, now) && withinLimit
-    ? { merchant: env("QRIS_MERCHANT"), image: env("QRIS_IMAGE") } : null;
+    ? staticQris() : null;
   if (!transferDetails(row, now) || env("BCA_QRIS_ONLINE_APPROVED") !== "true" ||
       !withinLimit) return null;
   const png = env("BCA_QRIS_PNG_BASE64");

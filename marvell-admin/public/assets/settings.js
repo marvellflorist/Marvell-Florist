@@ -16,7 +16,9 @@
 
   async function mount(root, { api, toast, esc, icon }) {
     let settings = null, checked = null;
-    const image = (path) => /^\/media\/[a-f0-9]{32}\.(png|jpg|webp)$/.test(path || "") ? path : "";
+    // The counter QRIS ships with the shop, so the admin shows it from there.
+    const image = (path) => /^\/media\/[a-f0-9]{32}\.(png|jpg|webp)$/.test(path || "") ? path
+      : path === "/assets/payment-logos/marvell-qris.png" ? settings.shop + path : "";
     const state = (on, yes = "Aktif", no = "Belum aktif") => `<span class="tag ${on ? "ok" : ""}">${on ? yes : no}</span>`;
     const field = (label, name, value, { hint = "", attrs = "" } = {}) => `<label class="field"><span>${label}</span>
       <input name="${name}" value="${esc(value ?? "")}" ${attrs}>${hint ? `<small class="field-hint">${hint}</small>` : ""}</label>`;
@@ -47,7 +49,7 @@
         ${card("card", "QRIS", state(qris.enabled), `
           <p class="muted">Untuk gambar QRIS milik toko. Pelanggan memindai, mengisi nominalnya, lalu melapor sudah membayar.</p>
           <form data-section="qris" autocomplete="off">
-            <div class="set-photo"><div data-qris-preview>${image(qris.image) ? `<img src="${esc(qris.image)}" alt="QRIS">` : "<span>Belum ada gambar</span>"}</div><div data-qris-upload></div></div>
+            <div class="set-photo"><div data-qris-preview>${image(qris.image) ? `<img src="${esc(image(qris.image))}" alt="QRIS">` : "<span>Belum ada gambar</span>"}</div><div data-qris-upload></div></div>
             <input type="hidden" name="image" value="${esc(qris.image)}">
             ${field("Nama merchant", "merchant", qris.merchant, { attrs: "required", hint: "Nama yang tertulis di gambar QRIS." })}
             ${toggle(qris.enabled, "Tampilkan saat pembayaran")}${foot()}

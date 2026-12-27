@@ -15,7 +15,7 @@ import { sendTransactionalEmail, senders } from "../../netlify/functions/_lib/br
 import { authorize } from "./_lib/admin-api.mjs";
 import { sessionCookies, withCookies } from "./_lib/admin-auth.mjs";
 import { stepUp } from "./_lib/admin-stepup.mjs";
-import { deliveryMode } from "../../netlify/functions/_lib/bca.mjs";
+import { deliveryMode, shopQris } from "../../netlify/functions/_lib/bca.mjs";
 import { deliveryPromos, deliveryRates } from "../../netlify/functions/_lib/delivery.mjs";
 import { SETTINGS, SettingError, saveSettings } from "../../workers/settings.mjs";
 import { checkBrevoKey, checkMidtransKey, checkSupabaseKey } from "../../workers/connections.mjs";
@@ -31,7 +31,7 @@ export function currentSettings() {
     connections: { supabase: isSupabaseConfigured(), brevo: isBrevoConfigured() },
     bank: { enabled: env("BANK_TRANSFERS_ENABLED") === "true", bank: env("BANK_NAME", "BCA"),
       account: env("BANK_ACCOUNT_NUMBER"), name: env("BANK_ACCOUNT_NAME") },
-    qris: { enabled: env("QRIS_ENABLED") === "true", merchant: env("QRIS_MERCHANT"), image: env("QRIS_IMAGE") },
+    qris: shopQris(),
     delivery: { mode: deliveryMode(), rates: deliveryRates(), promos: deliveryPromos(), flat: env("DELIVERY_FLAT_IDR"),
       low: env("DELIVERY_LOW_IDR", "10000"), high: env("DELIVERY_HIGH_IDR", "20000") },
     midtrans: { enabled: env("MIDTRANS_ENABLED") === "true", key: Boolean(key), testing: key.startsWith("SB-") },

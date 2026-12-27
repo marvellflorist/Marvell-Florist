@@ -25,11 +25,15 @@ test("checkout opens only when there is a real way to pay", (t) => {
   assert.deepEqual(bca.publicPaymentConfig(), { enabled: false, provider: null, checkout_mode: "consult", methods: [] });
   set(t, { BANK_TRANSFERS_ENABLED: "true", BANK_NAME: "Mandiri", BANK_ACCOUNT_NUMBER: "1234567890123", BANK_ACCOUNT_NAME: "Siti Rahma" });
   const shown = bca.publicPaymentConfig();
-  assert.deepEqual(shown.methods, ["transfer"]);
+  assert.deepEqual(shown.methods, ["transfer", "qris"]);
   assert.equal(shown.bank, "Mandiri");
   assert.ok(!JSON.stringify(shown).includes("1234567890123"));
   assert.deepEqual(bca.transferDetails(order()), { bank: "Mandiri", account: "1234567890123", name: "Siti Rahma" });
   assert.equal(bca.transferDetails(order({ status: "paid" })), null);
+  // The QRIS from the counter is on until the owner says otherwise.
+  assert.deepEqual(bca.qrisDetails(order()), { merchant: "MARVELL FLORIST QR", image: "/assets/payment-logos/marvell-qris.png" });
+  set(t, { QRIS_ENABLED: "false" });
+  assert.deepEqual(bca.publicPaymentConfig().methods, ["transfer"]);
   assert.equal(bca.qrisDetails(order()), null);
   set(t, { QRIS_ENABLED: "true", QRIS_IMAGE: "/media/" + "a".repeat(32) + ".png", QRIS_MERCHANT: "Marvell Florist" });
   assert.deepEqual(bca.publicPaymentConfig().methods, ["transfer", "qris"]);
