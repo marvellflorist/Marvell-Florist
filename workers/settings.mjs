@@ -32,7 +32,7 @@ export const SETTINGS = {
   BANK_ACCOUNT_NUMBER: digits(8, 20),
   BANK_ACCOUNT_NAME: (value) => /^[\p{L}\p{N}][\p{L}\p{N} .,'&()/-]{1,79}$/u.test(value),
   QRIS_ENABLED: flag,
-  QRIS_IMAGE: (value) => /^(?:\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)|\/assets\/payment-logos\/marvell-qris\.png)$/.test(value),
+  QRIS_IMAGE: (value) => /^\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)$/.test(value),
   QRIS_MERCHANT: (value) => /^[\p{L}\p{N}][\p{L}\p{N} .,'&()/-]{1,59}$/u.test(value),
   DELIVERY_MODE: oneOf("map", "flat", "estimate"),
   DELIVERY_MIN_IDR: digits(1, 7),

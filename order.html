@@ -418,7 +418,7 @@ header, header::before, header::after {
       "Rangkaian Anda kami simpan sampai " + until + ". Mohon bayar satu kali.");
     if (order.online) renderOnline(order, box, msg);
     if (order.online && order.online.state !== "ready" && !["expired","failed","unavailable"].includes(order.online.state)) return;
-    if (order.qris && /^(?:data:image\/png;base64,|\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)$|\/assets\/payment-logos\/marvell-qris\.png$)/.test(order.qris.image || "")) renderQris(order, box);
+    if (order.qris && /^(?:data:image\/png;base64,|\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)$)/.test(order.qris.image || "")) renderQris(order, box);
     if (order.beneficiary) renderBank(order, box);
     if (order.qris || order.beneficiary) {
       const done = document.createElement("button");

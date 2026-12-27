@@ -149,7 +149,7 @@ test("only approved static QRIS is offered on an active, final invoice within th
   const old={...process.env};
   t.after(()=>{for(const k of Object.keys(process.env)) if(!(k in old)) delete process.env[k];Object.assign(process.env,old)});
   const row={status:"pending_payment",payment_provider:"bca_transfer",total_idr:875000,transfer_due_at:new Date(5000).toISOString()};
-  Object.assign(process.env,{BCA_BENEFICIARY:"MARVELL FLORIST CV",BCA_TRANSFERS_ENABLED:"true",QRIS_ENABLED:"false",BCA_QRIS_DISPLAY_NAME:"MARVELL FLORIST QR",BCA_QRIS_PNG_BASE64:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/w8AAgMBApVsMsQAAAAASUVORK5CYII="});
+  Object.assign(process.env,{BCA_BENEFICIARY:"MARVELL FLORIST CV",BCA_TRANSFERS_ENABLED:"true",BCA_QRIS_DISPLAY_NAME:"MARVELL FLORIST QR",BCA_QRIS_PNG_BASE64:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/w8AAgMBApVsMsQAAAAASUVORK5CYII="});
   assert.equal(qrisDetails(row,100),null);
   process.env.BCA_QRIS_ONLINE_APPROVED="true";
   assert.equal(qrisDetails(row,100).merchant,"MARVELL FLORIST QR");
