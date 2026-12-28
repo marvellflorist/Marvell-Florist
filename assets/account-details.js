@@ -118,6 +118,7 @@
     if (order.status === "cancelled") return t("Cancelled", "Dibatalkan");
     if (order.status === "expired") return t("Expired", "Kedaluwarsa");
     if (order.status === "refunded") return t("Refunded", "Dikembalikan");
+    if (order.delivery_estimate) return t("Awaiting delivery quote", "Menunggu konfirmasi ongkir");
     return t("Awaiting payment", "Menunggu pembayaran");
   }
 
@@ -144,10 +145,14 @@
       article.className = 'details-order';
       const top = document.createElement('div');
       top.className = 'details-order-top';
-      const number = document.createElement('span');
+      const number = document.createElement('a');
+      number.href = "/order/" + encodeURIComponent(order.order_number);
       number.textContent = order.order_number || '';
       const total = document.createElement('span');
-      total.textContent = formatMoney(order.total_idr);
+      total.textContent = order.delivery_estimate
+        ? "Est. " + formatMoney(order.subtotal_idr + order.delivery_estimate.low) + " – " +
+          formatMoney(order.subtotal_idr + order.delivery_estimate.high)
+        : formatMoney(order.total_idr);
       top.append(number, total);
       const meta = document.createElement('p');
       meta.className = 'details-order-meta';

@@ -283,7 +283,7 @@
       },
       {
         question: "What payment methods are available?",
-        answer: "We accept bank transfer, cash, and other available payment methods."
+        answer: "Your private invoice lists the available payment methods. Use QRIS only if it appears there. For other arrangements, please contact us on WhatsApp."
       },
       {
         question: "When is my order considered confirmed?",
@@ -325,7 +325,7 @@
       },
       {
         question: "Metode pembayaran apa yang tersedia?",
-        answer: "Kami menerima pembayaran melalui transfer bank, tunai, serta metode pembayaran lain yang tersedia."
+        answer: "Metode pembayaran tersedia di tagihan pribadi Anda. Gunakan QRIS hanya jika tercantum di sana. Untuk pilihan lain, hubungi kami melalui WhatsApp."
       },
       {
         question: "Kapan pesanan saya dianggap selesai dikonfirmasi?",
@@ -531,6 +531,7 @@
     ".language-switcher{display:inline-flex;align-items:center;gap:4px;margin-left:10px;pointer-events:auto;color:inherit;order:3;}",
     ".language-switcher__button{border:0;background:transparent;padding:0;font-family:\"Inter Tight\",sans-serif;font-size:11px;letter-spacing:.08em;color:currentColor;opacity:.54;cursor:pointer;transition:opacity .18s ease,color .18s ease;}",
     ".language-switcher__button.is-active{opacity:1;}",
+    ".mv-locale{display:flex;gap:16px;flex-wrap:wrap}.mv-locale button.language-switcher__button{font-size:13px;min-height:44px;letter-spacing:0}.mv-locale button.is-active{text-decoration:underline;text-underline-offset:5px}.mv-locale button:focus-visible{outline:1px solid currentColor}",
     ".language-switcher__button:hover,.language-switcher__button:focus-visible{opacity:.72;outline:none;}",
     ".language-switcher__divider{font-family:\"Inter Tight\",sans-serif;font-size:10px;color:currentColor;opacity:.34;}",
     "body.desktop-header-hero-mode .language-switcher{color:rgba(242,236,224,.96)!important;}",
@@ -538,8 +539,11 @@
   ].join("");
 
   const BUTTON_SYSTEM_STYLE_TEXT = `
-    :root{--mv-button-ink:#171513;--mv-button-paper:#fff;--mv-button-line:rgba(23,21,19,.28)}
+    :root{--mv-button-ink:#000;--mv-button-paper:#fff;--mv-button-line:rgba(0,0,0,.28)}
     :where(button,a,[role="button"]){-webkit-tap-highlight-color:transparent}
+    button, input, select, textarea, [role="button"], .mv-cta, .bag-empty-button,
+    .product-whatsapp-btn, .product-fresh-btn, .bag-add-btn, .bag-empty-link,
+    .mv-panel, .mv-consent-panel {box-shadow:none!important;text-shadow:none!important}
     :where(button,a,[role="button"]):focus-visible{outline:1px solid var(--mv-button-ink);outline-offset:3px}
     :where(.shop-btn,.mv-cta,.mv-cta--apply,.filters-apply,.bag-add-btn,.bag-checkout-button,.bag-empty-button,.product-bag-btn,.product-whatsapp-btn,.product-fresh-btn,.portfolio-request-btn,.portfolio-gateway-card-cta,.portfolio-gateway-intro-cta,.collection-cta){
       display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border:1px solid var(--mv-button-ink)!important;border-radius:0!important;background:var(--mv-button-ink)!important;color:var(--mv-button-paper)!important;font-family:"Inter Tight",sans-serif!important;font-size:11px!important;font-weight:500!important;letter-spacing:.13em!important;line-height:1.2!important;text-transform:uppercase!important;text-decoration:none!important;cursor:pointer;transition:transform .2s ease,background-color .2s ease,border-color .2s ease,color .2s ease,opacity .2s ease!important
@@ -560,15 +564,26 @@
     return SUPPORTED_LANGUAGES.has(text) ? text : "";
   }
 
+  function rememberLanguage(language) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, language);
+    } catch {
+      // Preferences still work when storage is blocked.
+    }
+  }
+
   function resolveInitialLanguage() {
-    const search = new URLSearchParams(window.location.search);
-    const fromQuery = normalizeLanguage(search.get("lang"));
+    const fromQuery = normalizeLanguage(new URLSearchParams(window.location.search).get("lang"));
     if (fromQuery) {
-      window.localStorage.setItem(STORAGE_KEY, fromQuery);
+      rememberLanguage(fromQuery);
       return fromQuery;
     }
-    const fromStorage = normalizeLanguage(window.localStorage.getItem(STORAGE_KEY));
-    if (fromStorage) return fromStorage;
+    try {
+      const fromStorage = normalizeLanguage(window.localStorage.getItem(STORAGE_KEY));
+      if (fromStorage) return fromStorage;
+    } catch {
+      // Use the browser language when storage is inaccessible.
+    }
     const browserLanguage = String(navigator.language || "").toLowerCase();
     return browserLanguage.startsWith("id") ? "id" : "en";
   }
@@ -685,8 +700,31 @@
     document.documentElement.lang = currentLanguage;
   }
 
+  const sectionBindings = {
+    "home-hero-subtitle":["homeHero","eyebrow"], "home-hero-title":["homeHero","heading"],
+    "home-hero-link":["homeHero","ctaLabel"], "portfolio-kicker":["homePortfolio","kicker"],
+    "portfolio-heading":["homePortfolio","heading"], "portfolio-lead":["homePortfolio","lead"],
+    "portfolio-request-note":["homePortfolio","requestNote"], "portfolio-request-btn":["homePortfolio","requestButtonLabel"],
+    "gallery-portfolio-note":["galleryPage","note"], "collection-hook-copy":["galleryPage","byRequestHook"],
+    "consult-collection":["galleryPage","consultButtonLabel"]
+  };
+  function sectionText(id) {
+    if (!Object.hasOwn(sectionBindings,id)) return "";
+    const [group, key] = sectionBindings[id];
+    const copy = window.__MARVELL_SITE_SECTIONS__?.[group];
+    return (currentLanguage==="id" && copy?.[key+"Id"]) || copy?.[key] || "";
+  }
+  function syncSections() {
+    for (const id of Object.keys(sectionBindings)) {
+      const value = sectionText(id);
+      if (value) setText(document.getElementById(id),value);
+    }
+  }
+  window.addEventListener("sitesectionsupdated",syncSections);
+
   function setText(node, value) {
     if (!(node instanceof HTMLElement) || typeof value !== "string") return;
+    value = sectionText(node.id) || value;
     if (node.textContent !== value) node.textContent = value;
   }
 
@@ -733,12 +771,18 @@
   function setLanguage(value) {
     const nextLanguage = normalizeLanguage(value);
     if (!nextLanguage) return false;
-    try { window.localStorage.setItem(STORAGE_KEY, nextLanguage); } catch (_error) { return false; }
+    rememberLanguage(nextLanguage);
+    const href = buildLocalizedHref(window.location.href, nextLanguage);
+    try {
+      window.history.replaceState(window.history.state, "", href);
+    } catch {
+      // Translation can still run if the browser rejects history updates.
+    }
     if (nextLanguage === currentLanguage) return true;
     currentLanguage = nextLanguage;
+    window.dispatchEvent(new CustomEvent("marvell-language-change"));
     document.documentElement.lang = currentLanguage;
-    applyPageTranslations();
-    scheduleTranslationPass();
+    observeTranslations();
     return true;
   }
 
@@ -753,7 +797,22 @@
   }
 
   function injectLanguageSwitcher() {
-    // Language choice lives with the footer's region controls on every page.
+    const menu = document.querySelector('#menu-panel .menu-main-secondary');
+    if (menu && !menu.querySelector(".mv-locale")) {
+      const options = document.createElement("div");
+      options.className = "mv-locale";
+      options.setAttribute("role","group");
+      options.setAttribute("aria-label","Language / Bahasa");
+      for (const [lang,label] of [["en","English"],["id","Bahasa Indonesia"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.lang = button.lang = lang;
+        button.className = "language-switcher__button";
+        button.textContent = label;
+        options.append(button);
+      }
+      menu.append(options);
+    }
     document.querySelectorAll(".header-bar .language-switcher, header nav .language-switcher").forEach((node) => node.remove());
     const trigger = document.querySelector(".footer-language-trigger");
     const popover = document.querySelector(".footer-language-popover");
@@ -779,11 +838,12 @@
       });
     }
     const current = document.querySelector("[data-footer-language-current]");
-    if (current) current.textContent = currentLanguage === "id" ? "Bahasa Indonesia" : "English";
+    setText(current, currentLanguage === "id" ? "Bahasa Indonesia" : "English");
 
     Array.from(document.querySelectorAll(".language-switcher__button")).forEach((button) => {
       if (!(button instanceof HTMLButtonElement)) return;
       button.classList.toggle("is-active", button.dataset.lang === currentLanguage);
+      button.setAttribute("aria-pressed",String(button.dataset.lang === currentLanguage));
       if (button.dataset.bound === "1") return;
       button.dataset.bound = "1";
       button.addEventListener("click", () => {
@@ -793,9 +853,9 @@
           if (trigger instanceof HTMLButtonElement) trigger.setAttribute("aria-expanded", "false");
           return;
         }
-        setLanguage(nextLanguage);
-        if (popover instanceof HTMLElement) popover.classList.remove("is-open");
-        if (trigger instanceof HTMLButtonElement) trigger.setAttribute("aria-expanded", "false");
+        // Reload the same content in the selected language so independently
+        // rendered sections (catalogue, account and newsletter) agree.
+        window.location.replace(buildLocalizedHref(window.location.href, nextLanguage));
       });
     });
   }
@@ -941,6 +1001,7 @@
       const reverseMap = {
         "Koleksi Ramadan & Idul Fitri": "Ramadan & Eid Collection",
         "Koleksi Valentine": "Valentine's Collection",
+        "Koleksi Five Skies": "Five Skies Collection",
         "Koleksi Wisuda": "Graduation Collection",
         "Koleksi Hari Ibu": "Mother's Day Collection",
         "Koleksi Tahun Baru Imlek": "Chinese New Year Collection",
@@ -954,6 +1015,7 @@
     const directMap = {
       "Ramadan & Eid Collection": "Koleksi Ramadan & Idul Fitri",
       "Valentine's Collection": "Koleksi Valentine",
+      "Five Skies Collection": "Koleksi Five Skies",
       "Graduation Collection": "Koleksi Wisuda",
       "Mother's Day Collection": "Koleksi Hari Ibu",
       "Chinese New Year Collection": "Koleksi Tahun Baru Imlek",
@@ -1108,13 +1170,13 @@
       if (!(button instanceof HTMLElement)) return;
       const raw = button.textContent || "";
       if (/Hubungi|Contact/i.test(raw)) {
-        button.innerHTML = `${t("Contact", "Hubungi")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`;
+        setHtml(button, `${t("Contact", "Hubungi")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`);
       } else if (/Tentang|About/i.test(raw)) {
-        button.innerHTML = `${t("About", "Tentang")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`;
+        setHtml(button, `${t("About", "Tentang")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`);
       } else if (/Kategori|Categories/i.test(raw)) {
-        button.innerHTML = `${t("Categories", "Kategori")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`;
+        setHtml(button, `${t("Categories", "Kategori")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`);
       } else if (/Legal Notices|Pemberitahuan Hukum/i.test(raw)) {
-        button.innerHTML = `${t("Legal Notices", "Pemberitahuan Hukum")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`;
+        setHtml(button, `${t("Legal Notices", "Pemberitahuan Hukum")} <span class="footer-accordion-icon" aria-hidden="true">+</span>`);
       }
     });
 
@@ -1279,7 +1341,7 @@
     if (productsTab instanceof HTMLElement) {
       const countMatch = (productsTab.textContent || "").match(/\((\d+)\)/);
       const count = countMatch ? countMatch[1] : "0";
-      productsTab.textContent = `${t("Products", "Produk")} (${count})`;
+      setText(productsTab, `${t("Products", "Produk")} (${count})`);
     }
     setSelectorText("#search-query-filter .search-query-filter-label", t("Filters", "Filter"));
     setSelectorText("#search-keywords-heading", t("Related Searches", "Pencarian Terkait"));
@@ -1288,17 +1350,17 @@
     if (featuredHeading instanceof HTMLElement) {
       const raw = featuredHeading.textContent || "";
       if (featuredHeading.dataset.seasonalManaged === "true") {
-        featuredHeading.textContent = localizeSeasonalCollectionLabel(featuredHeading.dataset.seasonalLabel || raw);
+        setText(featuredHeading, localizeSeasonalCollectionLabel(featuredHeading.dataset.seasonalLabel || raw));
       }
       if (featuredHeading.dataset.seasonalManaged !== "true" && !raw.trim()) {
-        featuredHeading.textContent = t("Featured Collection", "Koleksi Pilihan");
+        setText(featuredHeading, t("Featured Collection", "Koleksi Pilihan"));
       }
     }
     const searchSupport = document.querySelector(".search-support-note");
     if (searchSupport instanceof HTMLElement) {
-      searchSupport.innerHTML = currentLanguage === "id"
+      setHtml(searchSupport, currentLanguage === "id"
         ? 'Untuk info lebih lanjut, hubungi kami di <a href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp</a>.'
-        : 'For more information, contact us on <a href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp</a>.';
+        : 'For more information, contact us on <a href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">WhatsApp</a>.');
     }
     Array.from(document.querySelectorAll(".search-filter-group-title")).forEach((node) => {
       if (node instanceof HTMLElement) setText(node, localizeFilterLabel(node.textContent || ""));
@@ -1496,8 +1558,8 @@
         "Jawaban singkat untuk hal-hal yang paling sering ditanyakan sebelum memesan, mengatur pengiriman, atau meminta sesuatu yang lebih personal."
       ),
       summary: t(
-        "Every Marvell order begins with a conversation. These notes are here to make the process easier to understand before you message us.",
-        "Setiap pesanan di Marvell dimulai dari percakapan. Catatan ini dibuat agar prosesnya terasa lebih jelas sebelum Anda menghubungi kami."
+        "Most Marvell orders begin with a conversation. These notes are here to make the process easier to understand before you message us.",
+        "Sebagian besar pesanan di Marvell dimulai dari percakapan. Catatan ini dibuat agar prosesnya terasa lebih jelas sebelum Anda menghubungi kami."
       ),
       summaryAria: t("FAQ summary", "Ringkasan FAQ"),
       tocAria: t("FAQ contents", "Daftar isi FAQ"),
@@ -1509,7 +1571,7 @@
               title: "Bagaimana pesanan dimulai?",
               tocTitle: "Bagaimana pesanan dimulai",
               paragraphs: [
-                "Pesanan dimulai melalui konsultasi, biasanya lewat WhatsApp. Kami akan mengonfirmasi momen, jenis rangkaian, referensi, waktu, perkiraan harga, dan detail pengiriman sebelum apa pun disiapkan."
+                "Buket dengan tombol Tambah ke Tas bisa langsung dipesan di sini: pilih tanggal, diantar atau diambil, lalu bayar sesuai petunjuk saat checkout. Rangkaian lainnya dimulai dengan pesan, biasanya lewat WhatsApp. Kami akan mengonfirmasi momen, jenis rangkaian, referensi, waktu, perkiraan harga, dan detail pengiriman sebelum apa pun disiapkan."
               ]
             },
             {
@@ -1550,7 +1612,7 @@
               title: "Bagaimana sistem pembayarannya?",
               tocTitle: "Pembayaran",
               paragraphs: [
-                "Pembayaran diperlukan sebelum pesanan dikonfirmasi. Jika checkout online tersedia, pembayaran diproses secara aman oleh penyedia layanan pembayaran kami; pesanan yang diatur melalui konsultasi dibayar dengan metode yang kami sepakati bersama Anda. Produksi baru dimulai setelah pembayaran diterima."
+                "Kami mengonfirmasi pesanan setelah pembayaran diterima. Jika Anda menerima tagihan pribadi, periksa nama penerima dan totalnya. Bayar satu kali melalui QRIS jika tersedia atau pilih metode lain yang tertera. Jika belum ada tagihan, konfirmasikan detail pembayaran dengan kami melalui WhatsApp."
               ]
             },
             {
@@ -1583,7 +1645,7 @@
               title: "How do orders begin?",
               tocTitle: "How orders begin",
               paragraphs: [
-                "Orders begin through consultation, usually on WhatsApp. We confirm the occasion, arrangement type, reference, timing, approximate pricing, and delivery details before anything is prepared."
+                "Bouquets with an Add to Bag button can be ordered here: choose the date, delivery or pickup, then pay as shown at checkout. Everything else begins with a message, usually on WhatsApp. We confirm the occasion, arrangement type, reference, timing, approximate pricing, and delivery details before anything is prepared."
               ]
             },
             {
@@ -1624,7 +1686,7 @@
               title: "How is payment handled?",
               tocTitle: "Payment",
               paragraphs: [
-                "Payment is required before an order is confirmed. Where online checkout is available, payment is processed securely by our payment provider; orders arranged through consultation are paid through the method we agree with you. Production only begins once payment has been received."
+                "We confirm your order once payment arrives. If you receive a private invoice, check the recipient and total. Pay once using QRIS if shown or another listed method. For orders without an invoice, confirm the payment details with us on WhatsApp."
               ]
             },
             {
@@ -1792,6 +1854,7 @@
               paragraphs: [
                 "Kami dapat mengumpulkan detail kontak seperti nama, nomor telepon, alamat email, atau preferensi komunikasi.",
                 "Kami juga dapat mengumpulkan detail pesanan seperti jenis rangkaian, momen, catatan personalisasi, preferensi warna, informasi penerima, dan instruksi pengiriman.",
+                "Jika Anda memilih pengantaran, titik yang Anda tandai di peta disimpan bersama pesanan agar kurir dapat menemukannya.",
                 "Saat Anda menelusuri website, data teknis seperti perangkat, browser, halaman yang dikunjungi, klik, dan pengaturan preferensi di perangkat juga dapat tersimpan atau tercatat.",
                 "Ini mencakup preferensi yang disimpan di browser seperti bahasa, wishlist, penanda intro atau popup musiman, serta pengaturan tampilan tertentu."
               ]
@@ -1813,7 +1876,8 @@
               paragraphs: [
                 "Kami tidak menjual informasi pribadi.",
                 "Informasi hanya dapat dibagikan bila diperlukan untuk menyelesaikan atau mendukung pesanan Anda, misalnya kepada pihak pengiriman atau koordinasi acara atas permintaan Anda.",
-                "Layanan pihak ketiga seperti WhatsApp, Instagram, penyedia email, Google Analytics, Shopee, atau Tokopedia dapat memproses informasi sesuai kebijakan mereka sendiri saat Anda menggunakan layanan tersebut."
+                "Layanan pihak ketiga seperti WhatsApp, Instagram, penyedia email, Google Analytics, Shopee, atau Tokopedia dapat memproses informasi sesuai kebijakan mereka sendiri saat Anda menggunakan layanan tersebut.",
+                "Peta dan pencarian alamat saat checkout berasal dari OpenStreetMap, yang menerima teks pencarian Anda dan alamat IP perangkat yang membuka peta."
               ]
             },
             {
@@ -1889,6 +1953,7 @@
               paragraphs: [
                 "We may collect contact details such as your name, phone number, email address, or messaging preference.",
                 "We may also collect order-related details such as arrangement type, occasion, personalization notes, color preference, recipient information, and delivery instructions.",
+                "If you choose delivery, the place you mark on the map is kept with your order so the courier can find it.",
                 "When you browse the site, technical data such as device, browser, page visits, clicks, and on-device preference settings may also be stored or recorded.",
                 "This includes browser-side preferences such as language, wishlist items, intro or seasonal-popup dismissal state, and certain display settings."
               ]
@@ -1910,7 +1975,8 @@
               paragraphs: [
                 "We do not sell personal information.",
                 "Information may be shared only when needed to complete or support your order, such as with delivery support or event coordination at your request.",
-                "Third-party services such as WhatsApp, Instagram, Brevo (our newsletter and email provider), Google Analytics, Shopee, or Tokopedia may process information according to their own policies when you use those services."
+                "Third-party services such as WhatsApp, Instagram, Brevo (our newsletter and email provider), Google Analytics, Shopee, or Tokopedia may process information according to their own policies when you use those services.",
+                "The map and address search at checkout come from OpenStreetMap, which receives the address you search for and the IP address of the device showing the map."
               ]
             },
             {
@@ -2081,7 +2147,7 @@
               title: "Pesanan dan konfirmasi",
               tocTitle: "Pesanan dan konfirmasi",
               paragraphs: [
-                "Semua pesanan dimulai dari konsultasi. Desain, waktu, ketersediaan, kisaran harga, dan detail pengiriman dibahas terlebih dahulu sebelum rangkaian disiapkan.",
+                "Rangkaian dengan tombol Tambah ke Tas dijual di situs ini sesuai harga yang tertera. Pesanan lainnya dimulai dari konsultasi: desain, waktu, ketersediaan, kisaran harga, dan detail pengiriman dibahas terlebih dahulu sebelum rangkaian disiapkan.",
                 "Pesanan hanya dianggap terkonfirmasi setelah pembayaran diterima."
               ]
             },
@@ -2091,7 +2157,7 @@
               tocTitle: "Pembayaran",
               paragraphs: [
                 "Pembayaran penuh diperlukan untuk mengonfirmasi pesanan.",
-                "Jika checkout online tersedia, pembayaran diproses secara aman oleh penyedia layanan pembayaran kami. Pesanan yang diatur melalui konsultasi dibayar dengan metode yang disepakati saat konsultasi. Produksi baru dimulai setelah pembayaran selesai."
+                "Gunakan metode pembayaran yang disepakati bersama tim kami. Jika Anda menerima tagihan pribadi, pilih salah satu metode yang tertera dan periksa nama penerima serta totalnya sebelum membayar. Kami mulai menyiapkan pesanan setelah pembayaran diterima."
               ]
             },
             {
@@ -2111,6 +2177,7 @@
               tocTitle: "Pengiriman",
               paragraphs: [
                 "Pengiriman tersedia di seluruh Batam.",
+                "Ongkir dihitung dari jarak butik kami ke alamat yang Anda tandai di peta, dan terlihat sebelum Anda membayar. Jika kami yang perlu menghitungnya, Anda membayar setelah kami konfirmasi.",
                 "Waktu pengiriman dapat berubah tergantung volume pesanan, jarak, ketersediaan kurir, dan waktu persiapan. Pengiriman di hari yang sama hanya mungkin jika sudah dikonfirmasi.",
                 "Jika penerima tidak tersedia, kami akan menghubungi pelanggan untuk menentukan langkah berikutnya. Setelah pesanan berhasil dikirim, tanggung jawab pengiriman kami dianggap selesai."
               ]
@@ -2160,7 +2227,7 @@
               title: "Orders and confirmation",
               tocTitle: "Orders and confirmation",
               paragraphs: [
-                "All orders begin as a consultation. Design, timing, availability, approximate pricing, and delivery details are discussed before any arrangement is prepared.",
+                "Pieces with an Add to Bag button are sold on this website at the price shown. All other orders begin as a consultation: design, timing, availability, approximate pricing, and delivery details are discussed before any arrangement is prepared.",
                 "An order is only considered confirmed once payment has been received."
               ]
             },
@@ -2170,7 +2237,7 @@
               tocTitle: "Payment",
               paragraphs: [
                 "Full payment is required to confirm an order.",
-                "Where online checkout is available, payment is processed securely by our payment provider. Orders arranged through consultation are paid through the method agreed during consultation. Production begins only after payment is completed."
+                "Use the payment method agreed with our team. If we send you a private invoice, choose one of the options shown there and check the recipient and total before paying. We start preparing your order once we receive payment."
               ]
             },
             {
@@ -2190,6 +2257,7 @@
               tocTitle: "Delivery",
               paragraphs: [
                 "Delivery is available across Batam.",
+                "The delivery fee depends on the distance from our boutique to the address you mark on the map, and is shown before you pay. If we have to work it out for you, you pay only after we confirm it.",
                 "Delivery timing may vary depending on order volume, distance, courier availability, and preparation time. Same-day delivery is possible only when confirmed.",
                 "If the recipient is unavailable, we will contact the customer to decide the next step. Once the order has been successfully delivered, our delivery responsibility is considered fulfilled."
               ]
@@ -2240,9 +2308,9 @@
       ? `<h1>Syarat &amp; Ketentuan</h1>
       <p>Di Marvell Florist, setiap rangkaian disiapkan dengan perhatian dan ketelitian. Ketentuan berikut menjelaskan bagaimana pesanan kami tangani agar kedua belah pihak memiliki kejelasan.</p>
       <div class="divider"></div>
-      <section class="section"><h2>Pesanan &amp; Konfirmasi</h2><p>Semua pesanan dimulai dari konsultasi. Detail seperti desain, ketersediaan, dan pengiriman dibahas sebelum rangkaian disiapkan.</p><p>Pesanan hanya dianggap terkonfirmasi setelah pembayaran diterima. Kami tidak memulai produksi tanpa konfirmasi.</p></section>
+      <section class="section"><h2>Pesanan &amp; Konfirmasi</h2><p>Rangkaian dengan tombol Tambah ke Tas dijual di situs ini sesuai harga yang tertera. Pesanan lainnya dimulai dari konsultasi. Detail seperti desain, ketersediaan, dan pengiriman dibahas sebelum rangkaian disiapkan.</p><p>Pesanan hanya dianggap terkonfirmasi setelah pembayaran diterima. Kami tidak memulai produksi tanpa konfirmasi.</p></section>
       <div class="divider"></div>
-      <section class="section"><h2>Pembayaran</h2><p>Pembayaran penuh diperlukan untuk mengonfirmasi pesanan.</p><p>Pembayaran dapat dilakukan melalui transfer atau tunai, sesuai kesepakatan. Pesanan diproses setelah pembayaran selesai.</p></section>
+      <section class="section"><h2>Pembayaran</h2><p>Pembayaran penuh diperlukan untuk mengonfirmasi pesanan.</p><p>Gunakan metode pembayaran yang disepakati bersama tim kami. Jika Anda menerima tagihan pribadi, pilih salah satu metode yang tertera dan periksa nama penerima serta totalnya sebelum membayar. Kami mulai menyiapkan pesanan setelah pembayaran diterima.</p></section>
       <div class="divider"></div>
       <section class="section"><h2>Kustomisasi &amp; Kesesuaian Produk</h2><p>Setiap rangkaian dibuat secara khusus.</p><p>Pelanggan dapat meminta warna, gaya, atau referensi tertentu. Namun, reproduksi yang persis sama tidak dapat dijamin karena perbedaan ketersediaan bunga, material, dan musim.</p><p>Penggantian bunga atau material dapat dilakukan bila diperlukan, sambil tetap menjaga tampilan dan kualitas keseluruhan rangkaian.</p></section>
       <div class="divider"></div>
@@ -2258,9 +2326,9 @@
       : `<h1>Terms &amp; Conditions</h1>
       <p>At Marvell Florist, every arrangement is prepared with care and attention. The following terms outline how orders are handled to ensure clarity for both sides.</p>
       <div class="divider"></div>
-      <section class="section"><h2>Orders &amp; Confirmation</h2><p>All orders begin as a consultation. Details such as design, availability, and delivery are discussed before any arrangement is prepared.</p><p>An order is only considered confirmed once payment has been received. We do not proceed with production without confirmation.</p></section>
+      <section class="section"><h2>Orders &amp; Confirmation</h2><p>Pieces with an Add to Bag button are sold on this website at the price shown. All other orders begin as a consultation. Details such as design, availability, and delivery are discussed before any arrangement is prepared.</p><p>An order is only considered confirmed once payment has been received. We do not proceed with production without confirmation.</p></section>
       <div class="divider"></div>
-      <section class="section"><h2>Payment</h2><p>Full payment is required to confirm an order.</p><p>Payments can be made via transfer or cash, depending on the arrangement discussed. Orders are processed only after payment is completed.</p></section>
+      <section class="section"><h2>Payment</h2><p>Full payment is required to confirm an order.</p><p>Use the payment method agreed with our team. If we send you a private invoice, choose one of the options shown there and check the recipient and total before paying. We start preparing your order once we receive payment.</p></section>
       <div class="divider"></div>
       <section class="section"><h2>Customization &amp; Product Accuracy</h2><p>Each arrangement is custom-made.</p><p>Customers may request specific colors, styles, or references. However, exact replication of any image cannot be guaranteed due to differences in flower availability, materials, and seasonality.</p><p>Substitutions may be made when necessary, while maintaining the overall look and quality of the arrangement.</p></section>
       <div class="divider"></div>
@@ -2293,13 +2361,13 @@
     setSelectorText("#filters-panel h3", t("Filters", "Filter"));
 
     const heroTitle = document.getElementById("hero-title");
-    if (heroTitle instanceof HTMLElement) heroTitle.textContent = localizeCategory(heroTitle.textContent);
+    if (heroTitle instanceof HTMLElement) setText(heroTitle, localizeCategory(heroTitle.textContent));
     const metaTitle = document.getElementById("meta-title");
-    if (metaTitle instanceof HTMLElement) metaTitle.textContent = localizeCategory(metaTitle.textContent);
+    if (metaTitle instanceof HTMLElement) setText(metaTitle, localizeCategory(metaTitle.textContent));
     const heroSubtitle = document.getElementById("hero-subtitle");
-    if (heroSubtitle instanceof HTMLElement) heroSubtitle.textContent = localizeCategorySubtitle(heroTitle ? heroTitle.textContent : heroSubtitle.textContent);
+    if (heroSubtitle instanceof HTMLElement) setText(heroSubtitle, localizeCategorySubtitle(heroTitle ? heroTitle.textContent : heroSubtitle.textContent));
     const metaSubtitle = document.getElementById("meta-subtitle");
-    if (metaSubtitle instanceof HTMLElement) metaSubtitle.textContent = localizeCategorySubtitle(metaTitle ? metaTitle.textContent : metaSubtitle.textContent);
+    if (metaSubtitle instanceof HTMLElement) setText(metaSubtitle, localizeCategorySubtitle(metaTitle ? metaTitle.textContent : metaSubtitle.textContent));
 
     Array.from(document.querySelectorAll("#category-nav-list a, #mobile-category-list a, #footer-categories a")).forEach((link) => {
       if (!(link instanceof HTMLAnchorElement)) return;
@@ -2308,7 +2376,7 @@
       const check = link.querySelector(".mobile-category-check");
       if (check) {
         const text = localized;
-        link.innerHTML = `${text}${link.classList.contains("is-active") ? '<span class="mobile-category-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></span>' : ""}`;
+        setHtml(link, `${text}${link.classList.contains("is-active") ? '<span class="mobile-category-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></span>' : ""}`);
       } else {
         setText(link, localized);
       }
@@ -2420,23 +2488,23 @@
       setSelectorText("#featured-kicker", t("Seasonal Collection", "Koleksi Musiman"));
     }
     if (seasonalCollectionKicker instanceof HTMLElement) {
-      seasonalCollectionKicker.textContent = t("Seasonal Collection", "Koleksi Musiman");
+      setText(seasonalCollectionKicker, t("Seasonal Collection", "Koleksi Musiman"));
     }
     if (!(seasonalCollectionCurrent instanceof HTMLElement) || seasonalCollectionCurrent.dataset.seasonalManaged !== "true") {
       if (seasonalCollectionLabel instanceof HTMLElement) {
-        seasonalCollectionLabel.textContent = t("Collections", "Koleksi");
+        setText(seasonalCollectionLabel, t("Collections", "Koleksi"));
       } else {
         setSelectorText("#featured-collection-current", t("Collections", "Koleksi"));
       }
     } else {
       const localizedLabel = localizeSeasonalCollectionLabel(seasonalCollectionCurrent.dataset.seasonalLabel || seasonalCollectionCurrent.textContent || "");
-      if (seasonalCollectionLabel instanceof HTMLElement) seasonalCollectionLabel.textContent = localizedLabel;
-      else seasonalCollectionCurrent.textContent = localizedLabel;
+      if (seasonalCollectionLabel instanceof HTMLElement) setText(seasonalCollectionLabel, localizedLabel);
+      else setText(seasonalCollectionCurrent, localizedLabel);
     }
     if (!(seasonalTitle instanceof HTMLElement) || seasonalTitle.dataset.seasonalManaged !== "true") {
       setSelectorText("#featured-title", t("Collections", "Koleksi"));
     } else {
-      seasonalTitle.textContent = localizeSeasonalCollectionLabel(seasonalTitle.dataset.seasonalLabel || seasonalTitle.textContent || "");
+      setText(seasonalTitle, localizeSeasonalCollectionLabel(seasonalTitle.dataset.seasonalLabel || seasonalTitle.textContent || ""));
     }
     if (!(seasonalLead instanceof HTMLElement) || seasonalLead.dataset.seasonalManaged !== "true") {
       setSelectorText("#featured-lead", t("The active campaign collection is shown below.", "Koleksi kampanye aktif ditampilkan di bawah ini."));
@@ -2855,11 +2923,13 @@
     if (pageName === "custom") translateCustomPage();
     if (pageName === "stories") translateStoriesPage();
     if (pageName === "story") translateStoryPage();
+    syncSections();
     translateFooter(document);
     decorateInternalLinks();
     Array.from(document.querySelectorAll(".language-switcher__button")).forEach((button) => {
       if (!(button instanceof HTMLButtonElement)) return;
       button.classList.toggle("is-active", button.dataset.lang === currentLanguage);
+      button.setAttribute("aria-pressed",String(button.dataset.lang === currentLanguage));
     });
   }
 
@@ -3544,7 +3614,7 @@
     translationScheduled = true;
     window.requestAnimationFrame(() => {
       translationScheduled = false;
-      applyPageTranslations();
+      observeTranslations();
     });
   }
 
@@ -3678,12 +3748,22 @@
     document.head.appendChild(style);
   }
 
+  let translationObserver;
+  const translationOptions = { childList: true, subtree: true, characterData: true };
+
+  function observeTranslations() {
+    translationObserver?.disconnect();
+    try {
+      applyPageTranslations();
+    } finally {
+      translationObserver?.observe(document.body, translationOptions);
+    }
+  }
+
   function startObserver() {
     if (!(document.body instanceof HTMLElement) || typeof MutationObserver !== "function") return;
-    const observer = new MutationObserver(() => {
-      scheduleTranslationPass();
-    });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    translationObserver = new MutationObserver(scheduleTranslationPass);
+    translationObserver.observe(document.body, translationOptions);
   }
 
   window.MarvellLanguage = {
@@ -3703,7 +3783,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     initializeAnalytics();
     const consentScript = document.createElement("script");
-    consentScript.src = "/assets/consent.js?v=20260926a";
+    consentScript.src = "/assets/consent.js?v=20261213a";
     document.head.appendChild(consentScript);
     bindWhatsAppTracking();
     bindTouchButtonFallback();

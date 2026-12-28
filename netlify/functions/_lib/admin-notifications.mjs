@@ -2,6 +2,7 @@ import { getServiceClient } from "./supabase.mjs";
 import { sendTransactionalEmail, senders } from "./brevo.mjs";
 import { newReceiptToken, saveReceiptToken } from "./receipt-tokens.mjs";
 import { config } from "./env.mjs";
+import { placedEmail, paidEmail, totalEmail, unpaidAlert } from "./order-email.mjs";
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -38,10 +39,30 @@ function nextAttempt(attempts) {
   return new Date(Date.now() + Math.min(60, 2 ** Math.min(attempts, 6)) * 60_000).toISOString();
 }
 
-/** Called immediately by the verified webhook and by a scheduled recovery job. */
+const UNPAID = ["order_placed", "payment_reported"];
+const ORDER = "public_order_number, status, customer_name, email, delivery_method, delivery_date, delivery_time_window, stock_exception, subtotal_idr, delivery_fee_idr, total_idr, transfer_due_at, delivery_review_until, delivery_confirmed_at, order_items(product_name_snapshot, quantity, line_total_idr)";
+
+async function customerLink(db, orderId, reference) {
+  const token = newReceiptToken();
+  await saveReceiptToken(db, orderId, token);
+  return `${new URL(config.siteOrigin).origin}/order/${encodeURIComponent(reference)}#receipt=${token}`;
+}
+
+/** The delivery fee is set, so the customer can pay now. They have half an hour. */
+export async function emailFinalTotal(orderId) {
+  const db = getServiceClient();
+  const { data: order, error } = await db.from("orders").select(ORDER).eq("id", orderId).single();
+  if (error) throw error;
+  if (order.status !== "pending_payment" || !order.email) return;
+  const mail = totalEmail(order, await customerLink(db, orderId, order.public_order_number));
+  await sendTransactionalEmail({ to: order.email, sender: senders.order, replyTo: senders.inquiry, ...mail,
+    signal: AbortSignal.timeout(8000) });
+}
+
+/** Called immediately after an order changes, and by a scheduled recovery job. */
 export async function dispatchPendingNotifications({ orderId = null, limit = 10 } = {}) {
   const db = getServiceClient();
-  const { data: claims, error: claimError } = await db.rpc("claim_notification_outbox", {
+  const { data: claims, error: claimError } = await db.rpc("claim_order_mail", {
     p_order_id: orderId, p_limit: limit
   });
   if (claimError) throw claimError;
@@ -54,9 +75,17 @@ export async function dispatchPendingNotifications({ orderId = null, limit = 10 
         .select("id, order_id, event_type").eq("id", claim.notification_id).single();
       if (noticeError) throw noticeError;
       const { data: order, error: orderError } = await db.from("orders")
-        .select("public_order_number, email, delivery_method, delivery_date, delivery_time_window, stock_exception")
-        .eq("id", notice.order_id).single();
+        .select(ORDER).eq("id", notice.order_id).single();
       if (orderError) throw orderError;
+      // "Please pay" must never arrive after the order was paid or closed.
+      const stale = UNPAID.includes(notice.event_type) && order.status !== "pending_payment";
+      if (stale) {
+        const { error: skipError } = await db.from("notification_outbox")
+          .update({ state: "sent", sent_at: new Date().toISOString(), lease_until: null, last_error_code: "no_longer_needed" })
+          .eq("id", claim.id).eq("state", "sending");
+        if (skipError) throw skipError;
+        return;
+      }
       let recipient = process.env.MARVELL_ADMIN_ALERT_EMAIL || "";
       if (claim.recipient_kind === "customer") {
         recipient = order.email;
@@ -71,14 +100,12 @@ export async function dispatchPendingNotifications({ orderId = null, limit = 10 
       }
       let mail;
       if (claim.recipient_kind === "customer") {
-        const token = newReceiptToken();
-        await saveReceiptToken(db, notice.order_id, token);
-        const link = `${new URL(config.siteOrigin).origin}/order/${encodeURIComponent(order.public_order_number)}#receipt=${token}`;
-        mail = {
-          subject: `Marvell Florist — payment received for ${order.public_order_number}`,
-          text: `Your payment has been received. We will confirm fulfillment details with you. View your order: ${link}`,
-          html: `<main><p>Your payment has been received. We will confirm fulfillment details with you.</p><p><a href="${escapeHtml(link)}">View your order</a></p></main>`
-        };
+        const link = await customerLink(db, notice.order_id, order.public_order_number);
+        mail = notice.event_type === "order_placed" ? placedEmail(order, link) : paidEmail(order, link);
+        mail.replyTo = senders.inquiry;
+      } else if (UNPAID.includes(notice.event_type)) {
+        mail = unpaidAlert(order, notice.event_type, adminOrigin());
+        if (claim.event_key.startsWith("escalate:")) mail.subject = `Belum diperiksa: ${mail.subject}`;
       } else {
         mail = paidOrderEmail({
           reference: order.public_order_number,

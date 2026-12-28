@@ -911,6 +911,9 @@
   function orderState(order) {
     const paid = order.payment_status === "settlement" || order.payment_status === "capture" || order.status === "paid";
     if (paid) return { label: t("Paid", "Lunas"), paid: true };
+    if (order.delivery_estimate && order.status === "pending_payment") return {
+      label: t("Awaiting delivery quote","Menunggu konfirmasi ongkir"), paid:false
+    };
     if (order.status === "cancelled") return { label: t("Cancelled", "Dibatalkan"), paid: false };
     if (order.status === "expired") return { label: t("Expired", "Kedaluwarsa"), paid: false };
     if (order.status === "refunded") return { label: t("Refunded", "Dikembalikan"), paid: false };
@@ -929,8 +932,10 @@
     return `
       <article class="account-order">
         <div class="account-order-top">
-          <span class="account-order-number">${escapeHtml(order.order_number)}</span>
-          <span class="account-order-total">${escapeHtml(formatMoney(order.total_idr))}</span>
+          <a class="account-order-number" href="/order/${encodeURIComponent(order.order_number)}">${escapeHtml(order.order_number)}</a>
+          <span class="account-order-total">${order.delivery_estimate ? escapeHtml("Est. " +
+            formatMoney(order.subtotal_idr + order.delivery_estimate.low) + " – " +
+            formatMoney(order.subtotal_idr + order.delivery_estimate.high)) : escapeHtml(formatMoney(order.total_idr))}</span>
         </div>
         <span class="account-order-state" data-paid="${state_.paid ? "true" : "false"}">${escapeHtml(state_.label)}</span>
         <ul class="account-order-items">${items}</ul>

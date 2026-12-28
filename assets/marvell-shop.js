@@ -96,6 +96,49 @@
     return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
   }
 
+  /** "2026-12-27" as a day somebody can recognise: Sunday, 27 December 2026. */
+  function formatDay(value) {
+    const day = /^\d{4}-\d{2}-\d{2}/.exec(String(value || ""))?.[0];
+    if (!day) return String(value || "");
+    return new Intl.DateTimeFormat(t("en-GB", "id-ID"), {
+      weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC"
+    }).format(new Date(`${day}T00:00:00Z`));
+  }
+
+  /** What delivery in Batam costs, in one line. Null when the shop has not said. */
+  function deliveryNote(terms) {
+    if (terms?.mode === "map") {
+      const best = terms.promos?.[0];
+      return t(`Batam only. From ${formatIdr(terms.from)}, by distance.`, `Khusus area Batam. Mulai ${formatIdr(terms.from)}, sesuai jarak.`) +
+        (best ? t(` ${formatIdr(best.off)} off delivery on orders from ${formatIdr(best.from)}.`, ` Potongan ongkir ${formatIdr(best.off)} mulai belanja ${formatIdr(best.from)}.`) : "");
+    }
+    if (Number.isSafeInteger(terms?.fee)) {
+      return terms.fee === 0 ? t("Batam only. Free.", "Khusus area Batam. Gratis.")
+        : t(`Batam only. ${formatIdr(terms.fee)}.`, `Khusus area Batam. ${formatIdr(terms.fee)}.`);
+    }
+    if (terms?.estimate) {
+      const range = `${formatIdr(terms.estimate.low)}–${formatIdr(terms.estimate.high)}`;
+      return t(`Batam only. Usually ${range}, confirmed before you pay.`,
+        `Khusus area Batam. Biasanya ${range}, dikonfirmasi sebelum Anda membayar.`);
+    }
+    return null;
+  }
+
+  const formatKm = (km) => `${Number(km || 0).toLocaleString(t("en-GB", "id-ID"), { maximumFractionDigits: 1 })} km`;
+
+  /** What this order takes off delivery, and what the next step up would. */
+  function deliveryPromoLine(spot) {
+    if (!spot || spot.problem) return "";
+    const now = spot.needs_point ? spot.off : spot.saving;
+    const saved = now > 0 ? (spot.needs_point
+      ? t(`This order takes up to ${formatIdr(now)} off delivery.`, `Pesanan ini dapat potongan ongkir hingga ${formatIdr(now)}.`)
+      : t(`${formatIdr(now)} off delivery for this order.`, `Hemat ongkir ${formatIdr(now)} untuk pesanan ini.`)) : "";
+    const next = spot.next
+      ? t(`Add ${formatIdr(spot.next.more)} more for up to ${formatIdr(spot.next.off)} off delivery.`,
+        `Tambah ${formatIdr(spot.next.more)} lagi untuk potongan ongkir hingga ${formatIdr(spot.next.off)}.`) : "";
+    return [saved, next].filter(Boolean).join(" ");
+  }
+
   // -- catalogue -----------------------------------------------------------
 
   /**
@@ -121,6 +164,7 @@
           collections: Array.isArray(data.collections) ? data.collections : [],
           products: Array.isArray(data.products) ? data.products : [],
           payments: data.payments || { enabled: false },
+          delivery: data.delivery || null,
           commerceAvailable: data.commerce_available === true,
           placeholder: data.placeholder === true
         };
@@ -1352,9 +1396,17 @@
    * add to the bag, which is correct — there is nothing there to add.
    */
   let orderPlanCollector = null;
+  // Some pieces have a question of their own, asked each time one is added.
+  let orderPlanAsks = null;
 
-  function registerOrderPlanCollector(collect) {
+  function registerOrderPlanCollector(collect, { asks } = {}) {
     orderPlanCollector = typeof collect === "function" ? collect : null;
+    orderPlanAsks = orderPlanCollector && typeof asks === "function" ? asks : null;
+  }
+
+  /** Whether this button has to open the order details before it adds. */
+  function orderPlanNeeded(button) {
+    return !orderPlanSettled() || orderPlanAsks?.(button) === true;
   }
 
   /** Whether this page can ask at all, as against having been told no. */
@@ -1363,11 +1415,11 @@
   }
 
   /** Resolves true once a plan is settled, false if the question was dropped. */
-  async function requestOrderPlan() {
-    if (orderPlanSettled()) return true;
+  async function requestOrderPlan(button) {
+    if (!orderPlanNeeded(button)) return true;
     if (!orderPlanCollector) return false;
     try {
-      await orderPlanCollector();
+      if (await orderPlanCollector() === false) return false;
     } catch (_error) {
       return false;
     }
@@ -1435,12 +1487,13 @@
    * Asks the server what the bag is actually worth. The response is the only
    * source of prices and totals shown anywhere in the cart or checkout.
    */
-  async function validateBag({ deliveryMethod = "pickup" } = {}) {
+  async function validateBag({ deliveryMethod = "pickup", deliveryPoint = null, askShop = false } = {}) {
     const lines = readBag();
     if (!lines.length) {
       return { ok: true, lines: [], corrections: [], subtotal_idr: 0, delivery_fee_idr: 0, total_idr: 0 };
     }
-    return postJson("/api/cart/validate", { items: lines, delivery_method: deliveryMethod });
+    return postJson("/api/cart/validate", { items: lines, delivery_method: deliveryMethod,
+      ...(deliveryPoint ? { delivery_point: deliveryPoint } : {}), ...(askShop ? { ask_shop: true } : {}) });
   }
 
   /**
@@ -1621,6 +1674,10 @@
     formatIdr,
     getCatalog,
     getShopProducts,
+    formatDay,
+    deliveryNote,
+    deliveryPromoLine,
+    formatKm,
     findProductBySlug,
     findProductBySku,
     validateBag,
@@ -1658,6 +1715,7 @@
     writeOrderPlan,
     clearOrderPlan,
     orderPlanSettled,
+    orderPlanNeeded,
     canCollectOrderPlan,
     registerOrderPlanCollector,
     requestOrderPlan,

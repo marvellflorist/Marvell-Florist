@@ -15,7 +15,7 @@
   const state = {
     staff: null, auth: "loading", email: "", factors: [], enrollment: null,
     page: "home", queue: "open", orders: [], ordersTruncated: false, order: null,
-    notices: [], noticeCount: 0, stock: [], sales: null,
+    notices: [], noticeCount: 0, stock: [], collections: [], sales: null, edit: null,
     message: "", pendingPrint: null, salesPeriod: "today",
     loading: false, filter: ""
   };
@@ -79,7 +79,9 @@
     flower: () => svg('<circle cx="12" cy="12" r="2.2"/><path d="M12 9.8a2.85 2.85 0 1 1 0-5.7 2.85 2.85 0 0 1 0 5.7ZM12 14.2a2.85 2.85 0 1 0 0 5.7 2.85 2.85 0 0 0 0-5.7ZM9.8 12a2.85 2.85 0 1 1-5.7 0 2.85 2.85 0 0 1 5.7 0ZM14.2 12a2.85 2.85 0 1 0 5.7 0 2.85 2.85 0 0 0-5.7 0Z"/>'),
     money: () => svg('<rect x="2.75" y="5.75" width="18.5" height="12.5" rx=".5"/><circle cx="12" cy="12" r="2.75"/><path d="M6.25 12h.06M17.7 12h.06"/>'),
     user: () => svg('<circle cx="12" cy="8.25" r="3.75"/><path d="M4.75 20.25a7.25 7.25 0 0 1 14.5 0"/>'),
-    menu: () => svg('<path d="M3.5 7h17M3.5 12h17M3.5 17h17"/>')
+    menu: () => svg('<path d="M3.5 7h17M3.5 12h17M3.5 17h17"/>'),
+    website: () => svg('<rect x="3.5" y="4.75" width="17" height="14.5" rx=".5"/><path d="M3.5 8.75h17M6.25 6.75h.06M8.5 6.75h.06"/>'),
+    settings: () => svg('<path d="M4 7.5h9.5M17.5 7.5H20M4 16.5h2.5M10.5 16.5H20"/><circle cx="15.5" cy="7.5" r="2"/><circle cx="8.5" cy="16.5" r="2"/>')
   };
 
   /* ─── Formatting ───────────────────────────────────────────────────────── */
@@ -109,6 +111,8 @@
 
   const imageUrl = (value) => {
     const raw = String(value || "");
+    // Uploads and the Five Skies photos are on this site as well as the shop.
+    if (/^\/(?:media\/[a-f0-9]{32}\.(?:webp|png|jpg)|assets\/five-skies\/[a-z0-9_.-]+\.webp)$/.test(raw)) return raw;
     if (/^\/assets\/[a-z0-9/_().%-]+$/i.test(raw)) return `https://marvellflorist.com${raw}`;
     if (/^https:\/\/marvellflorist\.com\/assets\/[a-z0-9/_().%-]+$/i.test(raw)) return raw;
     return "";
@@ -121,10 +125,10 @@
 
   /* ─── API ──────────────────────────────────────────────────────────────── */
 
-  async function api(path, { method = "GET", body } = {}) {
+  async function api(path, { method = "GET", body, file } = {}) {
     const response = await fetch(path, { method, credentials: "same-origin",
-      headers: body ? { "content-type": "application/json" } : {},
-      ...(body ? { body: JSON.stringify(body) } : {}) });
+      headers: file ? { "content-type": file.type } : body ? { "content-type": "application/json" } : {},
+      ...(file ? { body: file } : body ? { body: JSON.stringify(body) } : {}) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.ok === false) {
       const error = new Error(data.message || "Layanan sedang terganggu.");
@@ -174,6 +178,7 @@
         closeModal(null);
         return;
       }
+      if (target.closest("[data-modal-extra]")) { closeModal({ extra: true }); return; }
       const step = target.closest("[data-step]");
       if (step) {
         const input = modalForm.querySelector(`[name="${step.dataset.stepTarget}"]`);
@@ -237,7 +242,7 @@
    * Resolves with a values object, or null when dismissed.
    */
   function openModal({ title, message, tone = "brand", glyph = "info", fields = [],
-    confirmLabel = "Lanjutkan", cancelLabel = "Batal", danger = false, wide = false }) {
+    confirmLabel = "Lanjutkan", cancelLabel = "Batal", danger = false, wide = false, extra = "" }) {
     if (modalResolve) closeModal(null);
     lastFocused = document.activeElement;
 
@@ -284,7 +289,7 @@
         <div><h2 id="mv-modal-title">${esc(title)}</h2>
         ${message ? `<p>${esc(message)}</p>` : ""}</div>
       </div>
-      <div class="modal-body">${body}</div>
+      <div class="modal-body">${body}${extra ? `<button type="button" class="link-btn" data-modal-extra>${esc(extra)}${I.chevronRight()}</button>` : ""}</div>
       <div class="modal-foot">
         <button type="button" class="secondary" data-modal-cancel>${esc(cancelLabel)}</button>
         <button type="submit" class="${danger ? "danger-btn" : "primary"}">${esc(confirmLabel)}</button>
@@ -541,16 +546,18 @@
 
   function navItems() {
     const role = state.staff.role;
+    const runs = ["owner", "store_admin"].includes(role);
     const items = [{ key: "home", label: "Beranda", glyph: "home" },
       { key: "orders", label: "Pesanan", glyph: "orders" }];
-    if (role !== "delivery") items.push({ key: "cards", label: "Kartu Ucapan", glyph: "card" });
+    if (runs) items.push({ key: "bca", label: "Pembayaran", glyph: "money" });
+    if (role !== "delivery") items.push({ key: "stock", label: "Produk", glyph: "stock" });
     if (role !== "florist") items.push({ key: "delivery", label: "Pengiriman", glyph: "delivery" });
-    if (["owner", "store_admin", "florist"].includes(role)) items.push({ key: "stock", label: "Produk & Stok", glyph: "stock" });
-    if (["owner", "store_admin"].includes(role)) {
-      items.push({ key: "sales", label: "Penjualan", glyph: "sales" },
-        { key: "notices", label: "Notifikasi", glyph: "notices", count: state.noticeCount });
-    }
-    if (role === "owner") items.push({ key: "staff", label: "Staf", glyph: "staff" });
+    if (role !== "delivery") items.push({ key: "cards", label: "Kartu Ucapan", glyph: "card" });
+    if (runs) items.push({ key: "sales", label: "Penjualan", glyph: "sales" },
+      { key: "notices", label: "Notifikasi", glyph: "notices", count: state.noticeCount });
+    if (role === "owner") items.push({ key: "studio", label: "Website", glyph: "website" },
+      { key: "settings", label: "Pengaturan", glyph: "settings" },
+      { key: "staff", label: "Staf", glyph: "staff" });
     items.push({ key: "account", label: "Akun", glyph: "account" });
     return items;
   }
@@ -611,7 +618,10 @@
         </header>
         <div class="main-body view-enter">${content}</div>
       </main></div>
-      <nav class="mobile-nav" aria-label="Navigasi ponsel">${items.slice(0, 4).map(navButton).join("")}</nav>`;
+      <div class="nav-sheet" id="mv-nav-sheet" hidden><nav aria-label="Semua halaman">${items.map(navButton).join("")}</nav></div>
+      <nav class="mobile-nav" aria-label="Navigasi ponsel">${items.slice(0, 4).map(navButton).join("")}
+        <button class="nav-link${items.slice(4).some((item) => item.key === state.page) ? " active" : ""}" data-action="nav-sheet"
+          aria-expanded="false" aria-controls="mv-nav-sheet">${I.menu()}<span>Menu</span></button></nav>`;
     afterRender();
   }
 
@@ -679,6 +689,9 @@
     return "";
   }
 
+  // Opens where the customer put the pin, in whichever map app the phone uses.
+  const mapLink = (at) => `<a href="https://www.google.com/maps?q=${Number(at.lat)},${Number(at.lng)}" target="_blank" rel="noopener noreferrer">Buka di Google Maps</a>${at.km == null ? "" : ` (${Number(at.km).toLocaleString("id-ID")} km)`}`;
+  const mapFact = (at) => at ? `<div><dt>Titik antar</dt><dd>${mapLink(at)}</dd></div>` : "";
   function fact(label, value, cls = "") {
     if (value === null || value === undefined || value === "") return "";
     return `<div><dt>${esc(label)}</dt><dd${cls ? ` class="${cls}"` : ""}>${esc(value)}</dd></div>`;
@@ -739,7 +752,7 @@
         <section class="detail-section"><h3>Penerima &amp; Pengiriman</h3><dl class="facts">
           ${fact("Penerima", order.recipient_name, "is-strong")}${fact("Telepon penerima", order.recipient_phone)}
           ${fact("Tanggal", date(order.delivery_date))}${fact("Waktu", windowLabel(order.delivery_time_window))}
-          ${fact("Alamat", order.delivery_address)}${fact("Gedung/Unit", order.delivery_unit)}
+          ${fact("Alamat", order.delivery_address)}${fact("Gedung/Unit", order.delivery_unit)}${mapFact(order.delivery_point)}
           ${fact("Petunjuk", order.delivery_instructions)}
           ${manager && order.delivery_method === "delivery" ? fact("Petugas",
             order.delivery_staff?.find((s) => s.user_id === order.delivery_assignee)?.display_name || "Belum ditugaskan") : ""}</dl>
@@ -775,6 +788,16 @@
     </article>`;
   }
 
+  /** Bills are not in the queue until they are paid, so Beranda points at them. */
+  function waitingStrip() {
+    const reported = state.notices.filter((notice) => notice.event_type === "payment_reported").length;
+    const placed = state.notices.filter((notice) => notice.event_type === "order_placed").length;
+    if (!["owner", "store_admin"].includes(state.staff.role) || !(reported || placed)) return "";
+    const parts = [reported ? `${reported} transfer perlu dicek` : "", placed ? `${placed} pesanan belum dibayar` : ""].filter(Boolean);
+    return `<div class="notice waiting${reported ? " is-warn" : ""}">${I.money()}<span>${parts.join(" · ")}</span>
+      <button class="secondary btn-sm" data-page="bca">Buka</button></div>`;
+  }
+
   function queueView() {
     const role = state.staff.role;
     const title = state.page === "home" ? "Beranda"
@@ -804,6 +827,7 @@
           <input id="queue-filter" type="search" placeholder="Cari pesanan…"
             aria-label="Saring pesanan" value="${esc(state.filter)}"></div>
       </div>
+      ${state.page === "home" ? waitingStrip() : ""}
       ${state.ordersTruncated ? `<p class="notice">${I.info()}<span>Daftar menampilkan 100 pesanan pertama. Saring antrian untuk melihat lainnya.</span></p>` : ""}
       <div class="work-grid">
         <section aria-label="Daftar pesanan">
@@ -818,6 +842,128 @@
 
   /* ─── Other pages ──────────────────────────────────────────────────────── */
 
+  function paymentView() {
+    if (state.loading) return shell(skeletonList(3), "Pembayaran", "Memuat…");
+    const { orders = [], more, enabled, sandbox } = state.bank || {};
+    const owner = state.staff.role === "owner";
+    const input = (label, name, attrs = "required") =>
+      `<label>${label}<input name="${name}" ${attrs}></label>`;
+    const courier = `<label>Dasar ongkir<select name="courier_provider">
+      <option value="">Tarif sendiri</option><option value="maxim">Maxim</option>
+      <option value="gosend">GoSend</option><option value="other">Kurir lain</option></select></label>
+      <label hidden>Tarif dari aplikasi (Rp)<input name="courier_quote_idr" inputmode="numeric" pattern="[0-9]{1,8}" disabled></label>
+      ${owner ? `<label hidden>Promo ongkir<select name="delivery_promo" disabled>
+        <option value="">Tanpa subsidi</option>
+        <option value="half">50% hingga Rp10.000</option>
+        <option value="gosend" disabled>GoSend hingga Rp20.000 · min. Rp500.000</option>
+      </select></label>` : ""}
+      <output aria-live="polite" data-courier-summary></output>`;
+    const receipts = orders.filter(o => o.status === "paid" && o.bca_method);
+    const sum = fn => money(receipts.reduce((a,o)=>a+fn(o),0));
+    const totals = owner && receipts.length ? `<section class="panel"><h2>Penerimaan dari ${receipts.length} pesanan yang tampil</h2>
+      <p>Bruto ${sum(o=>o.total_idr)} · QRIS ${sum(o=>o.bca_method==="qris"?o.total_idr:0)} · Transfer ${sum(o=>o.bca_method==="transfer"?o.total_idr:0)}</p>
+      <p>Masuk rekening ${sum(o=>o.bca_net_idr||0)} · Potongan ${sum(o=>o.bca_net_idr==null?0:o.total_idr-o.bca_net_idr)} · QRIS belum dicocokkan ${sum(o=>o.bca_net_idr==null?o.total_idr:0)}</p>
+      <p>Ongkir pembeli ${sum(o=>o.delivery_fee_idr||0)} · Subsidi ${sum(o=>o.courier_quote_idr==null?0:o.courier_quote_idr-o.delivery_fee_idr)}</p></section>` : "";
+    const create = `<details class="panel"><summary>Buat tagihan khusus</summary>
+      <p class="muted">Satu paket sesuai kesepakatan. Periksa ketersediaan sendiri. Stok katalog tidak berkurang. Tagihan berlaku 24 jam.</p>
+      <form data-bank="create" data-id="${crypto.randomUUID()}" class="bca-grid">
+        <label>Asal pesanan<select name="channel"><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="store">Toko</option></select></label>
+        ${input("Nama pemesan","customer_name")}${input("WhatsApp pemesan","phone",'type="tel" required')}
+        ${input("Email pemesan (opsional)","email",'type="email"')}
+        ${input("Rincian paket","description",'maxlength="180" required')}
+        ${input("Harga paket (Rp)","subtotal_idr",'inputmode="numeric" pattern="[0-9]{1,9}" required')}
+        <label>Metode<select name="delivery_method"><option value="pickup">Ambil di toko</option><option value="delivery">Antar</option></select></label>
+        ${courier}
+        ${input("Ongkir (Rp)","delivery_fee_idr",'inputmode="numeric" pattern="[0-9]{1,9}" value="0" required')}
+        ${input("Tanggal","delivery_date",`type="date" min="${jakartaDay()}" required`)}
+        <label>Waktu<select name="delivery_time_window"><option value="morning">Pagi</option><option value="afternoon">Siang</option></select></label>
+        ${input("Penerima (wajib untuk antar)","recipient_name","")}${input("Telepon penerima","recipient_phone",'type="tel"')}
+        ${input("Alamat pengiriman","delivery_address","")}${input("Kartu ucapan","card_message","")}
+        ${input("Catatan internal","order_notes","")}
+        <button type="submit" class="primary">Buat tagihan</button>
+      </form></details>`;
+    const rows = orders.map(o => {
+      const pending = o.status === "pending_payment";
+      const review = o.delivery_review_until && !o.delivery_confirmed_at;
+      const until = review ? o.delivery_review_until : o.transfer_due_at;
+      const late = o.status === "expired" || (pending && Date.parse(until) <= Date.now());
+      return `<section class="panel bca-row">
+        <h2>${esc(o.public_order_number)} · ${review ? "Subtotal " + money(o.subtotal_idr) : money(o.total_idr)}</h2>
+        <p>${esc(o.customer_name)} · +${esc(o.phone)} · ${esc({ website: "Website", whatsapp: "WhatsApp", instagram: "Instagram", store: "Toko" }[o.sales_channel] || o.sales_channel)} · ${esc(date(o.delivery_date))}</p>
+        <p>${esc(o.order_items.map(i=>i.product_name_snapshot).join(", "))}</p>
+        <p class="muted">${late ? "Kedaluwarsa. Cek ketersediaan kembali." : pending ? (review ? "Konfirmasi ongkir" : o.payment_reported_at
+          ? `<span class="tag attention">Cek transfer</span> Pelanggan melapor sudah membayar, ${esc(new Date(o.payment_reported_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"}))} WIB`
+          : "Menunggu pembayaran") : esc(status(o.status))}</p>
+        ${review && pending && !late ? `<form data-bank="confirm_fee" data-id="${o.id}" data-high="${o.delivery_high_idr}" data-base="${o.subtotal_idr}" class="bca-grid">
+          <p>${esc(o.destination)}${o.delivery_point ? ` · ${mapLink(o.delivery_point)}` : ""} · ${money(o.delivery_low_idr)} – ${money(o.delivery_high_idr)}</p>
+          <p>Sebelum ${esc(new Date(until).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}))} WIB. Hubungi pembeli jika melebihi estimasi.</p>
+          ${courier}
+          ${input("Ongkir akhir (Rp)","delivery_fee_idr",'inputmode="numeric" pattern="[0-9]{1,8}" required')}
+          <label><input type="checkbox" name="customer_agreed"> Pembeli menyetujui ongkir di atas estimasi (jika berlaku).</label>
+          <button type="submit" class="primary">Tetapkan ongkir</button>
+        </form>` : ""}
+        ${sandbox && o.sandbox_status ? '<p>Simulasi Midtrans · ' + esc(o.sandbox_status.state) + ' · ' + esc(o.sandbox_status.channel || '—') + ' · ' + money(o.sandbox_status.gross_idr) + '</p>' : ''}
+        ${!sandbox && owner && !review && (pending || o.status === "expired") ? `<details${o.payment_reported_at && pending ? " open" : ""}><summary>Konfirmasi pembayaran</summary>
+          <form data-bank="verify" data-id="${o.id}" class="bca-grid">
+            <input type="hidden" name="received_idr" value="${esc(o.total_idr)}">
+            <label>Dibayar lewat<select name="method" required><option value="transfer">Transfer bank</option><option value="qris">QRIS</option></select></label>
+            ${input("Nomor referensi bank (jika ada)","reference",'maxlength="80" autocomplete="off"')}
+            <label class="check"><input type="checkbox" required> Dana ${money(o.total_idr)} sudah masuk di rekening atau aplikasi merchant.</label>
+            <button type="submit" class="primary">Konfirmasi lunas</button>
+          </form></details>` : ""}
+        ${o.courier_provider ? `<p>${esc(o.courier_provider)} · Tarif ${money(o.courier_quote_idr)} · Pembeli ${money(o.delivery_fee_idr)} · Subsidi ${money(o.courier_quote_idr-o.delivery_fee_idr)}</p>` : ""}
+        ${o.online_status ? `<p>Midtrans · ${esc({open:"Halaman pembayaran dibuka",pending:"Menunggu dana masuk",review:"Perlu diperiksa di dashboard Midtrans",creating:"Sedang dibuka",expired:"Waktu habis",failed:"Dibatalkan"}[o.online_status] || o.online_status)}</p>` : ""}
+        ${o.bca_method ? `<p>${o.bca_method==="qris"?"QRIS":"Transfer bank"} ${owner && o.bca_net_idr!=null?"· Neto "+money(o.bca_net_idr):""}</p>` : ""}
+        ${owner && o.status==="paid" && o.bca_method==="qris" && o.bca_net_idr==null ? `<details><summary>Cocokkan settlement QRIS</summary>
+          <form data-bank="settle_qris" data-id="${o.id}" class="bca-grid">
+          <p>Masukkan satu transaksi dari laporan BCA, bukan total harian.</p>
+          ${input("Referensi transaksi (jika ada)","reference",'maxlength="80"')}
+          ${input("Bruto (Rp)","gross_idr",'required inputmode="numeric" pattern="[0-9]{1,9}"')}
+          ${input("Neto diterima (Rp)","net_idr",'required inputmode="numeric" pattern="[0-9]{1,9}"')}
+          <button type="submit" class="primary">Catat settlement</button></form></details>` : ""}
+        <div class="bca-buttons">
+          <button class="secondary" data-bank-action="replace_link" data-id="${o.id}">Ganti tautan pribadi</button>
+          ${pending ? `<button class="secondary" data-bank-action="cancel" data-id="${o.id}">Batalkan tagihan</button>` : ""}
+          ${o.status === "paid" ? `<button class="primary" data-order-id="${o.id}">Buka pesanan</button>` : ""}
+        </div></section>`;
+    }).join("");
+    shell(`<div class="bca-row">
+      ${sandbox ? '<p class="notice">Uji coba Midtrans. Gunakan data fiktif dan jangan kirim tautan ke pelanggan. Simulasi tidak masuk ke penjualan.</p>' : ''}
+      ${state.bankLink ? `<section class="panel"><h2>${esc(state.bankLink.order_number)}</h2>
+        <p>Kirim hanya ke pemesan lewat chat pribadi. Tautan berlaku 30 hari. Salin sebelum meninggalkan halaman ini.</p>
+        <input aria-label="Tautan pribadi" readonly value="${esc(state.bankLink.link)}">
+        <button class="primary" data-copy-link>Salin tautan</button></section>` : ""}
+      ${enabled ? create : `<p class="notice">${I.info()}<span>Belum ada cara membayar yang aktif, jadi pelanggan masih diarahkan ke WhatsApp.</span></p>${owner ? '<div class="bca-buttons"><button class="primary" data-page="settings">Atur pembayaran</button></div>' : ""}`}
+      <form data-bank="search" class="bca-buttons"><input aria-label="Nomor pesanan" placeholder="MV-XXXX-XXXX" name="ref" value="${esc(state.bankRef || "")}">
+        <button type="submit" class="secondary">Cari</button>
+        <button type="button" class="secondary" data-bank-list="pending">Menunggu</button>
+        <button type="button" class="secondary" data-bank-list="expired">Kedaluwarsa</button>
+        ${owner ? '<button type="button" class="secondary" data-bank-list="paid">Lunas</button><button type="button" class="secondary" data-bank-list="qris">Cek settlement QRIS</button>' : ""}</form>
+      ${totals}
+      ${more ? '<p>100 tagihan terbaru. Cari nomor pesanan untuk tagihan lainnya.</p>' : ""}
+      ${rows || '<p class="muted">Tidak ada tagihan yang cocok.</p>'}</div>`,
+      "Pembayaran", "Konfirmasi hanya jika dananya sudah terlihat masuk. Bukti transfer saja tidak cukup.");
+  }
+
+  async function bankAction(action, id, values = {}) {
+    if (state.savingBank) return;
+    if (action === "settle_qris" && !confirm("Catat dana neto " + money(Number(values.net_idr)) + " dan potongan " + money(Number(values.gross_idr)-Number(values.net_idr)) + "? Periksa kembali laporan BCA.")) return;
+    if (action === "cancel" && !confirm("Batalkan tagihan yang belum dibayar dan lepas reservasi stok?")) return;
+    if (action === "replace_link" && !confirm("Nonaktifkan semua tautan lama dan buat tautan baru?")) return;
+    state.savingBank = true;
+    try {
+      const result = await api("/api/admin/bca", { method: "POST", body: { ...values, action, id } });
+      if (state.page !== "bca" || state.auth !== "ready") return;
+      state.bankLink = result.link ? result : null;
+      state.bankRef = result.order_number;
+      toast(action === "verify" ? "Pembayaran dicatat." : action === "confirm_fee"
+        ? "Ongkir dikunci. Totalnya dikirim ke email pembeli." : "Tagihan diperbarui.", "ok");
+      await loadNoticeCount();
+      await loadPage();
+    } finally { state.savingBank = false; }
+  }
+
+
   function stockView() {
     if (state.loading) { shell(skeletonList(5), "Produk & Stok", "Memuat…"); return; }
     const manager = ["owner", "store_admin"].includes(state.staff.role);
@@ -828,18 +974,19 @@
       const pct = total > 0 ? Math.round((available / total) * 100) : 0;
       const tone = available === 0 ? "is-out" : pct <= 25 ? "is-low" : "";
       return `<div class="stock-row">${thumb(product.image, "thumb-sm")}
-        <div class="stock-body"><strong>${esc(product.name)}</strong><small>${esc(product.sku)}</small>
+        <div class="stock-body"><strong>${esc(product.name)}</strong><small>${esc(product.sku)}${product.active === false
+            ? ' · <span class="tag">Disembunyikan</span>' : product.purchasable === false ? ' · <span class="tag">Tidak dijual online</span>' : ""}</small>
           <div class="stock-numbers"><span>Tersedia <b>${esc(available)}</b></span>
           <span>Stok fisik <b>${esc(total)}</b></span><span>Dipesan <b>${esc(product.reserved_quantity)}</b></span>
           ${product.price_idr ? `<span>${money(product.price_idr)}</span>` : ""}</div>
           <div class="meter"><span class="meter-fill ${tone}" data-pct="${pct}"></span></div>
         </div>
-        ${editable ? `<button class="secondary btn-sm" data-stock-sku="${esc(product.sku)}">${I.edit()}<span>Ubah Stok</span></button>` : ""}
+        ${editable ? `<button class="secondary btn-sm" data-stock-sku="${esc(product.sku)}">${I.edit()}<span>Ubah</span></button>` : ""}
       </div>`;
     }).join("");
 
     const outOfStock = state.stock.filter((p) => Number(p.available_quantity || 0) === 0).length;
-    const summary = state.stock.length ? `<div class="stat-grid">
+    const summary = state.stock.length ? `<div class="stat-grid is-compact">
       <div class="stat"><span class="stat-label">${I.stock()}Produk aktif</span>
         <div class="stat-value">${state.stock.filter((p) => p.active !== false).length}</div></div>
       <div class="stat${outOfStock ? " is-alert" : ""}"><span class="stat-label">${I.alert()}Stok habis</span>
@@ -848,9 +995,12 @@
         <div class="stat-value">${state.stock.reduce((sum, p) => sum + Number(p.reserved_quantity || 0), 0)}</div></div>
     </div>` : "";
 
-    shell(`${summary}<div class="stock-list stagger">${rows
+    shell(`${summary}${state.collections.length ? "<div data-sell></div>" : ""}<div class="stock-list stagger">${rows
       || emptyState("stock", "Belum ada produk", "Katalog belum memuat produk yang dapat dikelola.")}</div>`,
-      "Produk & Stok", "Jumlah tersedia sudah dikurangi reservasi pesanan.");
+      "Produk & Stok", "Harga dan stok di sini adalah yang dipakai website.");
+    const sell = app.querySelector("[data-sell]");
+    if (sell) window.MarvellSell.mount(sell, { api, toast, esc, collections: state.collections,
+      photo: (path) => thumb(path, "thumb-sm"), done: () => loadPage().catch((error) => toast(error.message, "error")) });
   }
 
   function rankPanel(title, rows, key) {
@@ -873,7 +1023,7 @@
       </select></label>` : "";
 
     if (state.loading) {
-      shell(skeletonStats(), "Penjualan", "Ringkasan pesanan online yang sudah lunas; bukan laporan akuntansi.", periodSelect);
+      shell(skeletonStats(), "Penjualan", "Ringkasan pesanan yang sudah lunas.", periodSelect);
       return;
     }
     const s = state.sales || {};
@@ -893,31 +1043,42 @@
           <p class="stat-note">${esc(s.units_per_order ?? 0)} unit per pesanan</p></div>` : ""}
       </div>
       ${s.truncated ? `<p class="notice">${I.alert()}<span>Data melebihi 5.000 pesanan. Ringkasan ini belum lengkap.</span></p>` : ""}
-      ${owner ? `<section class="panel"><h2>Rincian Pesanan Online</h2>
+      ${owner ? `<section class="panel"><h2>Rincian Pesanan</h2>
         <dl class="facts">
           ${fact("Penjualan produk", money(s.product_sales_idr))}
           ${fact("Biaya pengiriman", money(s.delivery_income_idr))}
           ${fact("Dana dikembalikan", `${s.refunded_orders || 0} pesanan`)}
         </dl>
         <p class="stat-note">Nilai pengembalian parsial dan biaya pembayaran belum tersedia.</p></section>
+        ${rankPanel("Asal pesanan", s.order_channels, "name")}
         ${rankPanel("Produk", s.products, "name")}
         ${s.attribution_available
           ? `${rankPanel("Kanal", s.channels, "name")}${rankPanel("Kampanye", s.campaigns, "name")}`
           : `<section class="panel"><h2>Kanal &amp; Kampanye</h2><p class="muted">Data kanal dan kampanye belum tersedia.</p></section>`}` : ""}`;
-    shell(content, "Penjualan", "Ringkasan pesanan online yang sudah lunas; bukan laporan akuntansi.", periodSelect);
+    shell(content, "Penjualan", "Ringkasan pesanan yang sudah lunas.", periodSelect);
   }
 
   function noticesView() {
     if (state.loading) { shell(skeletonList(3), "Notifikasi", "Memuat…"); return; }
+    const kinds = {
+      paid_order: ["brand", "Pesanan baru", "Sudah dibayar dan menunggu konfirmasi toko."],
+      paid_stock_exception: ["attention", "Perlu tindakan", "Sudah dibayar, tetapi stoknya sudah dilepas. Periksa sebelum menyiapkan."],
+      payment_reported: ["attention", "Cek transfer", "Pelanggan melapor sudah membayar. Periksa rekening, lalu konfirmasi."],
+      order_placed: ["", "Belum dibayar", "Pesanan masuk dan menunggu pembayaran atau ongkir."]
+    };
     const content = state.notices.length
       ? `<div class="simple-list stagger">${state.notices.map((notice) => {
-          const attention = notice.event_type === "paid_stock_exception";
+          const [tone, label, text] = kinds[notice.event_type] || kinds.paid_order;
+          const unpaid = ["order_placed", "payment_reported"].includes(notice.event_type);
           return `<div class="list-card"><div class="tag-row">
-            <span class="tag ${attention ? "attention" : "brand"}">${attention ? "Perlu Tindakan" : "Pesanan Baru"}</span>
-            ${notice.escalated_at ? `<span class="tag warn">Dieskalasi</span>` : ""}
-            <span class="tag">${esc(new Date(notice.created_at).toLocaleString("id-ID"))}</span></div>
-            <p>Pembayaran telah dikonfirmasi. Pesanan belum diakui.</p>
-            <div class="actions"><button class="secondary btn-sm" data-order-id="${esc(notice.order_id)}"><span>Buka Pesanan</span>${I.chevronRight()}</button></div>
+            <span class="tag ${tone}">${label}</span>
+            ${notice.escalated_at ? `<span class="tag warn">Sudah diingatkan</span>` : ""}
+            <span class="tag">${esc(new Date(notice.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta",
+              day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span></div>
+            <p>${notice.reference ? `<strong>${esc(notice.reference)}</strong> · ${esc(notice.customer_name)} · ${money(notice.total_idr)}<br>` : ""}${text}</p>
+            <div class="actions">${unpaid && notice.reference
+              ? `<button class="secondary btn-sm" data-bill="${esc(notice.reference)}"><span>Buka tagihan</span>${I.chevronRight()}</button>`
+              : `<button class="secondary btn-sm" data-order-id="${esc(notice.order_id)}"><span>Buka pesanan</span>${I.chevronRight()}</button>`}</div>
           </div>`;
         }).join("")}</div>`
       : emptyState("check", "Semua sudah ditangani", "Tidak ada notifikasi yang menunggu tindakan.");
@@ -1000,6 +1161,17 @@
   function render() {
     if (state.auth !== "ready") return authView();
     if (["home", "orders", "cards", "delivery"].includes(state.page)) return queueView();
+    if (state.page === "studio" && state.staff.role === "owner") {
+      shell('<div data-studio></div>', "Website");
+      if (!state.loading) { window.MarvellStudio.mount(app.querySelector("[data-studio]"), api, state.edit || {}); state.edit = null; }
+      return;
+    }
+    if (state.page === "settings" && state.staff.role === "owner") {
+      shell('<div data-settings></div>', "Pengaturan", "Cara pelanggan membayar, ongkir, dan layanan yang terhubung.");
+      if (!state.loading) window.MarvellSettings.mount(app.querySelector("[data-settings]"), { api, toast, esc, money, icon: I });
+      return;
+    }
+    if (state.page === "bca") return paymentView();
     if (state.page === "stock") return stockView();
     if (state.page === "sales") return salesView();
     if (state.page === "notices") return noticesView();
@@ -1054,11 +1226,18 @@
     }
   }
 
+  /** An order that was placed and then reported as paid is one thing to do, not two. */
+  function openNotices(rows) {
+    const reported = new Set(rows.filter((row) => row.event_type === "payment_reported").map((row) => row.order_id));
+    return rows.filter((row) => row.event_type !== "order_placed" || !reported.has(row.order_id));
+  }
+
   async function loadNoticeCount() {
     if (!["owner", "store_admin"].includes(state.staff?.role)) return;
     try {
       const data = await api("/api/admin/notifications");
-      state.noticeCount = (data.notifications || []).length;
+      state.notices = openNotices(data.notifications || []);
+      state.noticeCount = state.notices.length;
     } catch (_error) {
       // A badge is not worth surfacing an error for.
     }
@@ -1086,10 +1265,18 @@
         state.loading = false;
         await loadQueue();
       } else {
-        if (state.page === "stock") state.stock = (await api("/api/admin/stock")).products || [];
+        if (state.page === "bca") {
+          state.bank = null;
+          state.bank = await api("/api/admin/bca?" + new URLSearchParams({ref: state.bankRef || "", status: state.bankList || ""}));
+        }
+        if (state.page === "stock") {
+          const data = await api("/api/admin/stock");
+          state.stock = data.products || [];
+          state.collections = data.collections || [];
+        }
         if (state.page === "sales") state.sales = await api(`/api/admin/sales?period=${state.salesPeriod}`);
         if (state.page === "notices") {
-          state.notices = (await api("/api/admin/notifications")).notifications || [];
+          state.notices = openNotices((await api("/api/admin/notifications")).notifications || []);
           state.noticeCount = state.notices.length;
         }
         state.loading = false;
@@ -1114,10 +1301,16 @@
     state.auth = "ready";
     state.message = "";
     if (location.pathname.startsWith("/pesanan")) state.page = "orders";
+    // Links in the order emails open the one bill they are about.
+    const bill = new URL(location.href).searchParams.get("tagihan");
+    if (/^MV-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/.test(bill || "") && ["owner", "store_admin"].includes(state.staff.role)) {
+      state.page = "bca"; state.bankRef = bill;
+      history.replaceState({}, "", "/");
+    }
     if (state.staff.role === "delivery") state.queue = "ready";
     else state.queue = "open";
+    await loadNoticeCount();
     await loadPage();
-    loadNoticeCount().then(paintNoticeBadge);
   }
 
   async function startEnrollment(target) {
@@ -1133,12 +1326,15 @@
     }
   }
 
-  async function changePage(page) {
+  async function changePage(page, bill = "") {
+    state.bankLink = null; state.bankRef = bill; state.bankList = ""; state.bank = null;
     state.page = page;
+    state.edit = page === "studio" ? state.edit : null;
     state.order = null;
     state.filter = "";
     state.message = "";
     history.pushState({}, "", "/");
+    window.scrollTo(0, 0);
     if (page === "home") state.queue = state.staff.role === "delivery" ? "ready" : "open";
     if (page === "orders") state.queue = state.staff.role === "delivery" ? "ready"
       : state.staff.role === "florist" ? "preparing" : "new";
@@ -1201,16 +1397,78 @@
 
   /* ─── Events ───────────────────────────────────────────────────────────── */
 
+  function refreshQuote(form) {
+    const f = form.elements;
+    const pickup = f.delivery_method?.value === "pickup";
+    if (pickup) f.courier_provider.value = "";
+    f.courier_provider.disabled = pickup;
+    const quoted = !!f.courier_provider.value;
+    if (f.delivery_fee_idr.readOnly && !quoted && !pickup) f.delivery_fee_idr.value = "";
+    const fare = f.courier_quote_idr;
+    const promo = f.delivery_promo;
+    const base = Number(form.dataset.base ?? f.subtotal_idr?.value);
+    if (promo) {
+      const eligible = f.courier_provider.value === "gosend" && base >= 500000;
+      promo.querySelector('[value="gosend"]').disabled = !eligible;
+      if (!quoted || (!eligible && promo.value === "gosend")) promo.value = "";
+    }
+    for (const field of [fare,promo].filter(Boolean)) {
+      field.disabled = !quoted;
+      field.closest("label").hidden = !quoted;
+    }
+    fare.required = quoted;
+    f.delivery_fee_idr.readOnly = quoted || pickup;
+    const cost = Number(fare.value);
+    const discount = promo?.value === "gosend" ? Math.min(20000,cost) : promo?.value === "half" ? Math.min(10000,Math.floor(cost/2)) : 0;
+    if (pickup) f.delivery_fee_idr.value = "0";
+    if (quoted) f.delivery_fee_idr.value = cost>0 ? String(cost-discount) : "";
+    form.querySelector("[data-courier-summary]").textContent = quoted && cost>0
+      ? "Pembeli " + money(cost-discount) + " · Subsidi Marvell " + money(discount) + (base>0 ? " · Total " + money(base+cost-discount) : "") : "";
+  }
+  document.addEventListener("input", event => {
+    const form = event.target.form;
+    if (form?.dataset.bank && form.elements.courier_provider) refreshQuote(form);
+  });
+  document.addEventListener("change", event => {
+    const form = event.target.form;
+    if (form?.dataset.bank && form.elements.courier_provider) refreshQuote(form);
+  });
   document.addEventListener("submit", async (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
-    if (form.closest("#mv-modal")) return;
+    if (form.closest("#mv-modal, [data-settings], [data-sell]")) return;
     event.preventDefault();
     state.message = "";
     const submitter = form.querySelector('button[type="submit"], button:not([type="button"])');
     submitter?.classList.add("is-busy");
     const values = Object.fromEntries(new FormData(form));
     try {
+      if (form.dataset.bank === "search") {
+        state.bankRef = values.ref.trim(); state.bankLink = null; await loadPage(); return;
+      }
+      if (form.dataset.bank) {
+        if (form.elements.courier_provider) {
+          refreshQuote(form);
+          values.delivery_fee_idr = form.elements.delivery_fee_idr.value;
+          values.half_price = form.elements.delivery_promo?.value === "half";
+          values.gosend_offer = form.elements.delivery_promo?.value === "gosend";
+          delete values.delivery_promo;
+        }
+        if (form.dataset.bank === "confirm_fee") {
+          const fee = Number(values.delivery_fee_idr);
+          values.customer_agreed = form.elements.customer_agreed.checked;
+          if (fee > Number(form.dataset.high) && !values.customer_agreed) {
+            submitter?.classList.remove("is-busy");
+            return toast("Minta persetujuan pembeli sebelum menetapkan ongkir di atas estimasi.", "error");
+          }
+          if (!confirm("Ongkir " + money(fee) + " · Total " + money(Number(form.dataset.base) + fee) +
+              ". Ongkir akan dikunci. Pembeli punya 30 menit untuk membayar. Lanjutkan?")) {
+            submitter?.classList.remove("is-busy"); return;
+          }
+        }
+        await bankAction(form.dataset.bank, form.dataset.id, values);
+        submitter?.classList.remove("is-busy"); return;
+      }
       if (form.id === "email-form") {
         state.email = String(values.email || "").trim();
         await api("/api/admin/sign-in", { method: "POST", body: { email: state.email } });
@@ -1275,6 +1533,12 @@
 
   document.addEventListener("click", async (event) => {
     dismissOverlays(event.target);
+    const sheet = document.getElementById("mv-nav-sheet");
+    if (sheet && !sheet.hidden && !event.target.closest(".mobile-nav") && event.target === sheet) {
+      sheet.hidden = true;
+      document.querySelector('[data-action="nav-sheet"]')?.setAttribute("aria-expanded", "false");
+      return;
+    }
 
     const target = event.target.closest("button");
     if (!target) return;
@@ -1291,26 +1555,54 @@
     state.message = "";
 
     try {
+      if (target.hasAttribute("data-copy-link")) {
+        await navigator.clipboard.writeText(state.bankLink.link); toast("Tautan disalin.", "ok"); return;
+      }
+      if (target.dataset.bankList) {
+        state.bankRef = ""; state.bankLink = null; state.bankList = target.dataset.bankList;
+        await loadPage(); return;
+      }
+      if (target.dataset.bill) {
+        await changePage("bca", target.dataset.bill); return;
+      }
+      if (action === "nav-sheet") {
+        const sheet = document.getElementById("mv-nav-sheet");
+        sheet.hidden = !sheet.hidden;
+        target.setAttribute("aria-expanded", String(!sheet.hidden));
+        return;
+      }
+      if (target.dataset.bankAction) { await bankAction(target.dataset.bankAction, target.dataset.id); return; }
       if (page) await changePage(page);
       else if (queue) { state.queue = queue; state.order = null; state.filter = ""; await loadQueue(); }
       else if (id) { state.page = "orders"; await openOrder(id); }
 
       else if (stockSku) {
         const current = state.stock.find((product) => product.sku === stockSku);
+        const shown = current?.active === false ? "hidden" : current?.purchasable === false ? "display" : "sale";
+        // The artificial version of a sky is its own product, so say so here.
+        const twin = /^SB-0\d$/.test(stockSku) && state.stock.find((product) => product.sku === stockSku.replace("-0", "-1"));
         const values = await openModal({
-          title: "Ubah stok fisik",
-          message: `${current?.name || stockSku}. Jumlah tersedia dihitung ulang dari stok fisik dikurangi reservasi.`,
-          glyph: "stock",
-          confirmLabel: "Simpan Stok",
-          fields: [{ type: "stepper", name: "quantity", label: "Jumlah stok fisik",
-            value: current?.stock_quantity ?? 0,
-            hint: `Saat ini dipesan ${current?.reserved_quantity ?? 0} unit. Stok fisik tidak boleh kurang dari jumlah itu.` }]
+          title: current?.name || stockSku,
+          glyph: "stock", confirmLabel: "Simpan", extra: current?.edit ? "Ubah foto dan teks" : "",
+          fields: [
+            { name: "price_idr", label: "Harga (Rp)", inputmode: "numeric", required: true, value: Number(current?.price_idr || 0).toLocaleString("id-ID"),
+              hint: twin ? `Versi artifisial punya harga sendiri, sekarang ${money(twin.price_idr)}.` : "Kelipatan Rp1.000." },
+            { type: "stepper", name: "quantity", label: "Jumlah stok", value: current?.stock_quantity ?? 0,
+              hint: current?.reserved_quantity ? `${current.reserved_quantity} sedang dipesan. Stok tidak boleh lebih kecil dari itu.` : "" },
+            { type: "seg", name: "shown", label: "Di website", value: shown,
+              options: [{ value: "sale", label: "Dijual" }, { value: "display", label: "Dipajang saja" }, { value: "hidden", label: "Sembunyi" }] }]
         });
         if (!values) return;
-        const quantity = Number(values.quantity);
+        if (values.extra) {
+          state.edit = { section: current.edit, find: current.edit === "five-skies" ? current.sku : current.name };
+          await changePage("studio"); return;
+        }
+        const price = Number(String(values.price_idr).replace(/[^\d]/g, "")), quantity = Number(values.quantity);
         if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error("Masukkan jumlah stok yang valid.");
-        await api("/api/admin/stock", { method: "POST", body: { sku: stockSku, quantity } });
-        toast(`Stok ${stockSku} disimpan.`, "ok");
+        if (!price || price % 1000) throw new Error("Harga harus kelipatan Rp1.000.");
+        await api("/api/admin/stock", { method: "POST", body: { sku: stockSku, save: {
+          price_idr: price, stock_quantity: quantity, active: values.shown !== "hidden", purchasable: values.shown === "sale" } } });
+        toast(`${current?.name || stockSku} disimpan. Website mengikutinya dalam dua menit.`, "ok");
         await loadPage();
       }
 
@@ -1318,9 +1610,11 @@
       else if (action === "enroll" || action === "restart-enroll") await startEnrollment(target);
 
       else if (action === "sign-out") {
+        state.bankLink = null; state.bank = null; state.bankRef = "";
         if (!await confirmModal({ title: "Keluar dari Marvell Admin?",
           message: "Anda perlu memasukkan kode masuk dan verifikasi dua langkah lagi.",
           glyph: "logout", tone: "alert", danger: true, confirmLabel: "Keluar" })) return;
+        window.MarvellStudio?.clear();
         await api("/api/admin/sign-out", { method: "POST", body: {} });
         state.auth = "email"; state.staff = null; state.order = null; state.message = ""; render();
       }

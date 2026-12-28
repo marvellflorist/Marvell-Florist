@@ -4,21 +4,10 @@ import { cleanEmail, cleanText } from "../../netlify/functions/_lib/validate.mjs
 import { getServiceClient } from "../../netlify/functions/_lib/supabase.mjs";
 import { sendTransactionalEmail, senders } from "../../netlify/functions/_lib/brevo.mjs";
 import { authorize, UUID, userClient } from "./_lib/admin-api.mjs";
-import { mfaClient, sessionCookies, withCookies } from "./_lib/admin-auth.mjs";
+import { sessionCookies, withCookies } from "./_lib/admin-auth.mjs";
+import { stepUp } from "./_lib/admin-stepup.mjs";
 
 const ROLES = new Set(["owner", "store_admin", "florist", "delivery"]);
-
-async function stepUp(session, code) {
-  if (!/^\d{6}$/.test(String(code || ""))) return null;
-  const auth = await mfaClient(session);
-  const factors = await auth.auth.mfa.listFactors();
-  if (factors.error || !factors.data?.totp?.length) return null;
-  const verified = await auth.auth.mfa.challengeAndVerify({
-    factorId: factors.data.totp[0].id, code: String(code)
-  });
-  if (verified.error || !verified.data?.access_token) return null;
-  return verified.data;
-}
 
 export default async (request) => {
   if (!["GET", "POST"].includes(request.method)) return methodNotAllowed(["GET", "POST"]);

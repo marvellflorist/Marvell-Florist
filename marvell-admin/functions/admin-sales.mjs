@@ -28,7 +28,7 @@ async function paidRows(db, since) {
   const rows = [];
   for (let page = 0; page < 5; page += 1) {
     const { data, error } = await db.from("orders")
-      .select(`id, subtotal_idr, delivery_fee_idr, total_idr, fulfillment_state,
+      .select(`id, sales_channel, subtotal_idr, delivery_fee_idr, total_idr, fulfillment_state,
         paid_at, order_items(sku, product_name_snapshot, quantity, line_total_idr)`)
       .eq("status", "paid").gte("paid_at", since)
       .order("paid_at", { ascending: false }).range(page * 1000, (page + 1) * 1000 - 1);
@@ -64,6 +64,7 @@ export default async (request) => {
       completed_orders: rows.filter((o) => o.fulfillment_state === "delivered").length,
       processing_orders: rows.filter((o) => o.fulfillment_state !== "delivered").length };
     if (session.staff.role === "owner") {
+      summary.order_channels = grouped(rows, row => row.sales_channel, "website");
       summary.average_order_value_idr = rows.length
         ? Math.round(summary.paid_order_value_idr / rows.length) : 0;
       summary.units_per_order = rows.length

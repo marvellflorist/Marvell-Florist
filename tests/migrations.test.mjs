@@ -26,7 +26,9 @@ for (const name of files) sources.set(name, await readFile(new URL(name, DIR), "
 /** The SQL half of these checks, which runs against a real database. */
 const VERIFY = (await Promise.all([
   readFile(new URL("supabase/verify/0001_function_privileges.sql", ROOT), "utf8"),
-  readFile(new URL("supabase/verify/0003_admin_privileges.sql", ROOT), "utf8")
+  readFile(new URL("supabase/verify/0003_admin_privileges.sql", ROOT), "utf8"),
+  readFile(new URL("supabase/verify/0005_bca.sql", ROOT), "utf8"),
+  readFile(new URL("supabase/verify/0006_shop_checkout.sql", ROOT), "utf8")
 ])).join("\n");
 
 /** The file with its comment lines removed, so prose can never satisfy a test. */
@@ -65,7 +67,14 @@ test("the migrations are numbered in the order they must run", () => {
       "0011_order_notifications.sql",
       "0012_attribution_and_consent.sql",
       "0013_admin_rpc_acl_and_aal2.sql",
-      "0014_ipaymu_sandbox.sql"
+      "0014_ipaymu_sandbox.sql",
+      "0015_bca_orders.sql",
+      "20261224135830_delivery_estimates.sql",
+      "20261224155137_qris_reconciliation.sql",
+      "20261225000100_gosend_delivery_offer.sql",
+      "20261226090000_shop_checkout.sql",
+      "20261226100000_order_mail_from_one_site.sql",
+      "20261226140000_delivery_map.sql"
     ],
     "a new migration needs a number and a place in this list"
   );
@@ -104,6 +113,8 @@ test("a revoked function is granted back only to the role that calls it", () => 
   // granted back by name. Getting this wrong breaks checkout rather than
   // leaking anything, which is why it is a separate test.
   const wants = {
+    create_bca_checkout: "service_role",
+    admin_bca_order: "authenticated",
     create_order_with_reservations: "service_role",
     commit_order_payment: "service_role",
     release_order_reservations: "service_role",
@@ -111,7 +122,7 @@ test("a revoked function is granted back only to the role that calls it", () => 
     claim_orders_for_user: "service_role",
     my_marvell_account: "service_role",
     staff_account_by_email: "service_role",
-    claim_notification_outbox: "service_role",
+    claim_order_mail: "service_role",
     enqueue_notification_escalations: "service_role",
     reconcile_paid_order_notifications: "service_role",
     admin_transition_order: "authenticated",

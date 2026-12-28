@@ -23,6 +23,10 @@ export function userClient(session) {
   });
 }
 
+/** Where to bring it: opens in any map app. Null when only an address was typed. */
+export const deliveryPoint = (row) => row.delivery_lat == null || row.delivery_lng == null ? null
+  : { lat: Number(row.delivery_lat), lng: Number(row.delivery_lng), km: row.delivery_distance_km == null ? null : Number(row.delivery_distance_km) };
+
 export function publicOrder(row, role) {
   const common = {
     id: row.id, reference: row.public_order_number,
@@ -43,7 +47,7 @@ export function publicOrder(row, role) {
   if (role === "delivery") return {
     ...common, items: common.items.map(({ sku, name, quantity, image }) => ({ sku, name, quantity, image })),
     recipient_phone: row.recipient_phone, delivery_address: row.delivery_address,
-    delivery_unit: row.delivery_unit, delivery_instructions: row.delivery_instructions
+    delivery_unit: row.delivery_unit, delivery_instructions: row.delivery_instructions, delivery_point: deliveryPoint(row)
   };
   if (role === "florist") return {
     ...common, card_message: row.card_message,
@@ -55,7 +59,7 @@ export function publicOrder(row, role) {
     ...common, attention_reason: row.attention_reason,
     customer_name: row.customer_name, email: row.email, phone: row.phone,
     recipient_phone: row.recipient_phone, delivery_address: row.delivery_address,
-    delivery_unit: row.delivery_unit, delivery_instructions: row.delivery_instructions,
+    delivery_unit: row.delivery_unit, delivery_instructions: row.delivery_instructions, delivery_point: deliveryPoint(row),
     order_notes: row.order_notes, card_message: row.card_message,
     card_sender: row.card_sender, card_anonymous: row.card_anonymous,
     card_printed_at: row.card_printed_at, card_reprint_count: row.card_reprint_count,

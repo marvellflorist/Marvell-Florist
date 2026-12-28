@@ -467,8 +467,8 @@ const BAG_HTML = await readOrderFile(new URL("../bag.html", import.meta.url), "u
 test("nothing is added to the bag while the order is unsettled", () => {
   const add = BAG_JS.slice(BAG_JS.indexOf("function handleAdd"));
   const body = add.slice(0, add.indexOf("\n  }"));
-  assert.match(body, /orderPlanSettled\?\.\(\)/, "handleAdd does not check for a settled order");
-  assert.match(body, /await Bag\.requestOrderPlan\?\.\(\)/, "it does not ask for one");
+  assert.match(body, /orderPlanNeeded\(button\)/, "handleAdd does not check for a settled order");
+  assert.match(body, /await Bag\.requestOrderPlan\?\.\(button\)/, "it does not ask for one");
   assert.match(body, /if \(!settled\) return;/, "it adds anyway when the question is dropped");
   // And the check comes before the add, not after it.
   assert.ok(body.indexOf("requestOrderPlan") < body.indexOf("Bag.add("),

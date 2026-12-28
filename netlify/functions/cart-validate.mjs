@@ -8,13 +8,14 @@
  * The browser's idea of a price is never read, so editing localStorage or the
  * page's JavaScript changes what is displayed and nothing else.
  *
- * Body:  { items: [{ sku, quantity }] }
+ * Body:  { items: [{ sku, quantity }], delivery_method, delivery_point: { lat, lng }, ask_shop }
  * Reply: { lines, corrections, subtotal_idr, delivery_fee_idr, total_idr }
  */
 
 import { ok, fail, serverError, methodNotAllowed, readJsonBody, clientIp } from "./_lib/http.mjs";
 import { cleanCartLines, ValidationError } from "./_lib/validate.mjs";
 import { priceCart } from "./_lib/pricing.mjs";
+import { readPoint } from "./_lib/delivery.mjs";
 import { isSupabaseConfigured, isCommerceTestMode } from "./_lib/env.mjs";
 import { isPlaceholderMode } from "./_lib/commerce.mjs";
 import { checkRateLimit } from "./_lib/ratelimit.mjs";
@@ -50,7 +51,8 @@ export default async (request) => {
 
     const requestedLines = cleanCartLines(body.items);
     const deliveryMethod = body.delivery_method === "delivery" ? "delivery" : "pickup";
-    const priced = await priceCart(requestedLines, { deliveryMethod });
+    const priced = await priceCart(requestedLines, { deliveryMethod,
+      point: readPoint(body.delivery_point), askShop: body.ask_shop === true });
 
     return ok(priced);
   } catch (error) {

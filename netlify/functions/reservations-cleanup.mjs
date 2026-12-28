@@ -23,6 +23,11 @@ export default async () => {
     const { data, error } = await getServiceClient().rpc("expire_stale_reservations");
     if (error) throw error;
 
+    const custom = await getServiceClient().from("orders")
+      .update({ status: "expired", payment_status: "expire" })
+      .eq("payment_provider", "bca_transfer").neq("sales_channel", "website")
+      .eq("status", "pending_payment").lte("transfer_due_at", new Date().toISOString());
+    if (custom.error) throw custom.error;
     const released = Number(data) || 0;
     if (released > 0) console.log(`[reservations-cleanup] released ${released} stale order(s)`);
 

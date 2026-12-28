@@ -27,8 +27,9 @@
   <meta name="twitter:image:src" content="https://marvellflorist.com/assets/preview.png?v=2">
   <meta name="image" content="https://marvellflorist.com/assets/preview.png?v=2">
   <link rel="image_src" href="https://marvellflorist.com/assets/preview.png?v=2">
+<link rel="stylesheet" href="/assets/five-skies.css?v=20261226e">
 <script defer src="assets/site-loader.js?v=20260424d"></script>
-<script src="assets/site-language.js?v=20261004a"></script>
+<script src="assets/site-language.js?v=20261213a"></script>
 <script src="assets/marvell-icons.js?v=20260920e"></script>
 <script src="assets/header-template.js?v=20260923a"></script>
   <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32">
@@ -2017,6 +2018,7 @@ body.product-date-panel-open .product-date-panel {
         </div>
         <h1 id="product-title" class="product-detail-title">Produk</h1>
         <p id="product-price" class="product-detail-price" hidden></p>
+        <p id="product-flowers-line" class="product-flowers-line" aria-live="polite" hidden></p>
         <section class="product-quick-config" id="product-quick-config" aria-label="Quick configuration">
           <div class="product-order-trigger-shell">
             <button class="product-order-toggle" id="product-order-toggle" type="button" aria-expanded="false" aria-controls="product-order-popup">
@@ -2080,6 +2082,31 @@ body.product-date-panel-open .product-date-panel {
     <div class="product-order-popup-form">
       <div class="product-order-view-shell" id="product-order-view-shell">
         <section class="product-order-view product-order-view--main">
+          <!-- The Five Skies only: one set of photos, two kinds of flowers. -->
+          <div class="product-order-block product-order-block--static" id="product-flowers-section" hidden>
+            <div class="product-order-static-head">
+              <p class="product-order-static-label" id="product-flowers-label">Flowers</p>
+            </div>
+            <div class="product-order-static-options">
+              <div class="product-config-choice-set" role="group" aria-labelledby="product-flowers-label">
+                <button class="product-config-choice" type="button" data-product-flowers="fresh" aria-pressed="true">
+                  <span class="product-config-choice-radio" aria-hidden="true"></span>
+                  <span class="product-config-choice-copy product-config-choice-copy--inline">
+                    <span class="product-config-choice-label">Fresh flowers</span>
+                    <span class="product-config-choice-subtext"></span>
+                  </span>
+                </button>
+                <button class="product-config-choice" type="button" data-product-flowers="artificial" aria-pressed="false">
+                  <span class="product-config-choice-radio" aria-hidden="true"></span>
+                  <span class="product-config-choice-copy product-config-choice-copy--inline">
+                    <span class="product-config-choice-label">Artificial flowers</span>
+                    <span class="product-config-choice-subtext"></span>
+                  </span>
+                </button>
+              </div>
+              <p class="product-flowers-note" id="product-flowers-note" aria-live="polite" hidden></p>
+            </div>
+          </div>
           <div class="product-order-block product-date-picker" id="product-date-section">
             <button class="product-quick-toggle" id="product-date-toggle" type="button" aria-expanded="false" aria-controls="product-order-date-view">
               <span class="product-quick-toggle-copy">
@@ -2187,6 +2214,7 @@ body.product-date-panel-open .product-date-panel {
         </section>
       </div>
     </div>
+    <p class="product-order-need" id="product-order-need" aria-live="polite" hidden></p>
     <button class="product-order-apply is-disabled" id="product-order-apply" type="button" disabled>Apply</button>
   </div>
 </aside>
@@ -2240,20 +2268,21 @@ body.product-date-panel-open .product-date-panel {
 <script src="assets/secondary-menu.js?v=20260923a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
 <script src="/assets/purchase-mode.js?v=20260920a"></script>
-<script src="/assets/newsletter.js?v=20261007a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
 <script src="assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>
 <script src="/assets/account.js?v=20260923a"></script>
 
+<script src="/assets/five-skies.js?v=20261226e"></script>
 <script src="assets/consultation-config.js?v=20260501a"></script>
-<script type="module" src="/seasonal/seasonal-page.js?v=20260921a"></script>
+<script type="module" src="/seasonal/seasonal-page.js?v=20261213a"></script>
 <script>
 const FAQ_BY_GROUP_EN = {
   bouquets: [
     { title: "Pricing", content: "Bouquets typically begin from around Rp120.000 for artificial arrangements and approximately Rp170.000 for fresh flower bouquets. The final price may vary depending on the flower selection, arrangement size, and the style requested.\n\nFinal pricing will be confirmed during consultation." },
     { title: "Customization", content: "Each bouquet is arranged individually for the order. Color palettes, wrapping styles, and flower varieties may be adjusted depending on the occasion and flower availability. If a particular flower is not available, a similar variety may be used while maintaining the overall character of the arrangement." },
     { title: "Delivery & Preparation", content: "Delivery is available across Batam. Same-day delivery may be possible depending on the preparation time required. Most bouquets can be prepared within approximately 30 minutes, though more detailed arrangements may require additional time." },
-    { title: "Ordering Process", content: "Orders are arranged through WhatsApp consultation. After confirming the design and details of the arrangement, payment can be completed via transfer. The bouquet will then be prepared and scheduled for delivery." }
+    { title: "Ordering Process", content: "Confirm your bouquet and delivery details with us on WhatsApp. If we send you a private invoice, use one of the payment methods shown there. We prepare your bouquet once we receive payment." }
   ],
   artificialArrangement: [
     { title: "Pricing", content: "Artificial flower arrangements typically begin from around Rp200.000, depending on the container, arrangement size, and materials used.\nFinal pricing will be confirmed during consultation." },
@@ -2327,7 +2356,7 @@ const FAQ_BY_GROUP_ID = {
     { title: "Harga", content: "Buket umumnya dimulai dari sekitar Rp120.000 untuk rangkaian artifisial dan sekitar Rp170.000 untuk buket bunga segar. Harga akhir dapat berubah tergantung pilihan bunga, ukuran rangkaian, dan gaya yang diminta.\n\nHarga final akan dikonfirmasi saat konsultasi." },
     { title: "Kustomisasi", content: "Setiap buket dirangkai khusus untuk tiap pesanan. Palet warna, gaya wrapping, dan jenis bunga dapat disesuaikan tergantung momen dan ketersediaan bunga. Jika bunga tertentu tidak tersedia, kami dapat menggunakan alternatif serupa sambil tetap menjaga karakter keseluruhan rangkaian." },
     { title: "Pengiriman & Persiapan", content: "Pengiriman tersedia di seluruh Batam. Pengiriman di hari yang sama mungkin bisa dilakukan tergantung waktu persiapan yang dibutuhkan. Sebagian besar buket dapat disiapkan dalam sekitar 30 menit, meski rangkaian yang lebih detail mungkin memerlukan waktu tambahan." },
-    { title: "Proses Pemesanan", content: "Pesanan diproses melalui konsultasi WhatsApp. Setelah desain dan detail rangkaian dikonfirmasi, pembayaran dapat dilakukan via transfer. Buket kemudian akan disiapkan dan dijadwalkan untuk dikirim." }
+    { title: "Proses Pemesanan", content: "Konfirmasikan desain buket dan detail pengiriman melalui WhatsApp. Jika Anda menerima tagihan pribadi, gunakan salah satu metode pembayaran yang tertera. Kami menyiapkan buket setelah pembayaran diterima." }
   ],
   artificialArrangement: [
     { title: "Harga", content: "Rangkaian bunga artifisial umumnya dimulai dari sekitar Rp200.000, tergantung wadah, ukuran rangkaian, dan material yang digunakan.\nHarga final akan dikonfirmasi saat konsultasi." },
@@ -2612,10 +2641,11 @@ async function loadFeaturedItems() {
       }
       return null;
     };
-    const payload = await fetchFirstAvailableJson([
+    const rawCatalog = await fetchFirstAvailableJson([
       "/content/featured.json",
       "content/featured.json"
     ]);
+    const payload = await window.MarvellSkies.extend(rawCatalog);
     const events = Array.isArray(payload?.events) ? payload.events : [];
     const flattened = [];
     events.forEach((event) => {
@@ -2630,6 +2660,7 @@ async function loadFeaturedItems() {
         if (!image || !title) return;
         flattened.push({
           eventId: String(event?.id || "").trim(),
+          titleId: String(product?.nameId || "").trim(),
           category: eventTitle || "Seasonal Collection",
           title,
           image,
@@ -2637,6 +2668,8 @@ async function loadFeaturedItems() {
           // Retail opt-in. Absent on everything published so far, which is
           // what keeps the archive on the consultation path.
           sku: String(product?.sku || "").trim(),
+          artificialSku: String(product?.artificialSku || "").trim(),
+          artificialPrice: product?.artificialPrice ?? null,
           purchaseMode: String(product?.purchaseMode || "").trim(),
           ...normalizeLocalizedDescriptionFields(product),
           filters: product?.filters && typeof product.filters === "object" ? product.filters : {},
@@ -2677,7 +2710,9 @@ function findCanonicalFeaturedMatch(items, category, title, image) {
 }
 function formatRupiah(value) {
   if (value === null || value === undefined || value === "") return "";
-  const numeric = Number(String(value).replace(/[^\d.-]/g, ""));
+  // "Rp500.000" and "500,000" are both five hundred thousand, never 500.
+  const text = String(value).trim();
+  const numeric = Number(/\d[.,]\d{3}(?!\d)/.test(text) ? text.replace(/[^\d-]/g, "") : text.replace(/[^\d.-]/g, ""));
   if (!Number.isFinite(numeric)) return String(value || "").trim();
   if (numeric <= 0) return "";
   return `Rp${new Intl.NumberFormat("id-ID").format(Math.round(numeric))}`;
@@ -2694,6 +2729,12 @@ function formatRupiah(value) {
 
 function pmText(en, id) {
   return window.MarvellShop?.t ? window.MarvellShop.t(en, id) : en;
+}
+
+function showDeliveryNote() {
+  const note = document.getElementById("product-shipping-delivery-note");
+  if (note) note.textContent = window.MarvellShop?.deliveryNote?.(deliveryTerms)
+    || pmText("Batam only. Any fee is discussed separately.", "Khusus area Batam. Biaya dibicarakan terpisah.");
 }
 
 /** Copy for what the catalogue says about a piece right now. */
@@ -2725,7 +2766,12 @@ function purchaseAvailabilityCopy(product) {
  * from the retail catalogue, which is the only authority for price and stock:
  * a price shown here is never taken from the CMS when a SKU exists.
  */
+let purchaseTurn = 0;
+// Set once this piece can be bought here, so the panel quotes the real fee.
+let deliveryTerms = null;
 async function applyPurchaseMode(record, { priceEl, waBtn }) {
+  // Switching between versions can ask twice in a row. Only the last answer counts.
+  const turn = ++purchaseTurn;
   const Purchase = window.MarvellPurchase;
   const purchaseEl = document.getElementById("product-purchase");
   const unavailableEl = document.getElementById("product-unavailable");
@@ -2768,22 +2814,29 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
   }
 
   const retail = await Purchase.resolveRetail(record);
+  if (turn !== purchaseTurn) return null;
   if (Purchase.resolve({ ...record, ...retail }) !== Purchase.MODES.DIRECT) return showConsultation();
 
   // The SKU only means something if the server is serving it.
   const product = await window.MarvellShop?.findProductBySku?.(retail.sku);
+  if (turn !== purchaseTurn) return null;
   if (!product) return showConsultation();
-
-  const availability = purchaseAvailabilityCopy(product);
-
-  if (unavailableEl) unavailableEl.hidden = true;
-  if (waBtn instanceof HTMLElement) waBtn.hidden = true;
-  purchaseEl.hidden = false;
 
   if (priceEl instanceof HTMLElement && product.price_idr != null) {
     priceEl.textContent = formatRupiah(product.price_idr);
     priceEl.hidden = false;
   }
+
+  const catalog = await window.MarvellShop.getCatalog();
+  if (turn !== purchaseTurn) return null;
+  if (catalog.payments?.enabled !== true) return showConsultation();
+  deliveryTerms = catalog.delivery;
+  showDeliveryNote();
+
+  const availability = purchaseAvailabilityCopy(product);
+  if (unavailableEl) unavailableEl.hidden = true;
+  if (waBtn instanceof HTMLElement) waBtn.hidden = true;
+  purchaseEl.hidden = false;
 
   if (availabilityEl) {
     availabilityEl.textContent = availability.text;
@@ -2824,6 +2877,8 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
     // confirmed the SKU is really purchasable.
     if (availability.canBuy) bagBtn.dataset.bagAdd = retail.sku;
     else delete bagBtn.dataset.bagAdd;
+    bagBtn.dataset.bagName = product.name || "";
+    bagBtn.dataset.bagImage = product.images?.[0]?.image || "";
   }
 
   const saveBtn = document.getElementById("product-save");
@@ -3109,6 +3164,8 @@ async function initDetail() {
     ? baseTitle
     : (hasExplicitTitle ? baseTitle : withDisplayNumber(baseTitle, productNumber || 1));
   const isFlowerBoardProduct = normalizeCategoryKey(category) === "flower boards";
+  const skies = matchedFeaturedItem?.eventId === "five-skies" ? window.MarvellSkies : null;
+  const skyPrice = () => formatRupiah(skies.priceFor(matchedFeaturedItem,skies.choice()));
   const mediaCollection = buildProductMediaCollection(matchedGalleryItem || matchedFeaturedItem, image);
   const desktopMedia = document.getElementById("product-media-desktop");
   const mobileCarousel = document.getElementById("product-mobile-carousel");
@@ -3173,6 +3230,16 @@ async function initDetail() {
   const productTimeAfternoonLabel = document.getElementById("product-time-afternoon-label");
   const productTimeAfternoonNote = document.getElementById("product-time-afternoon-note");
   const productNotesLabel = document.getElementById("product-notes-label");
+  const flowersSection = document.getElementById("product-flowers-section");
+  const flowersLabel = document.getElementById("product-flowers-label");
+  const flowersNote = document.getElementById("product-flowers-note");
+  const flowersLine = document.getElementById("product-flowers-line");
+  const flowerButtons = Array.from(document.querySelectorAll("[data-product-flowers]"));
+  const flowersSoldOut = new Set();
+  // The stock code behind the button, once the last choice has been looked up.
+  let flowersReady = Promise.resolve();
+  // True once the order details were applied, until the piece is in the bag.
+  let flowersSettled = false;
   const pickupAddressShort = "Ruko Kintamani, Jl. Raja H. Fisabilillah Blok C11";
   const pickupAddressFull = "Komp. Ruko Kintamani, Jl. Raja H. Fisabilillah Blok C11, Teluk Tering, Batam Kota, Batam City, Riau Islands 29444";
   const getCollapsedDescriptionHeight = () => {
@@ -3309,21 +3376,65 @@ async function initDetail() {
     && (!config.giftingEnabled || config.cardChoice !== "add-message" || Boolean(config.message.trim()))
   );
 
+  /** What the grey button is waiting for, in words. */
+  const paintOrderNeed = () => {
+    const line = document.getElementById("product-order-need");
+    if (!line) return;
+    const missing = !collectingOrderPlanForBag ? [] : [
+      !config.preferredDate && !preferredDateIsUnsure && pmText("date", "tanggal"),
+      !config.timeWindow && pmText("time", "waktu"),
+      !isFlowerBoardProduct && !config.deliveryMode && pmText("delivery or pickup", "antar atau ambil sendiri"),
+      config.giftingEnabled && config.cardChoice === "add-message" && !config.message.trim() && pmText("card message", "pesan kartu")
+    ].filter(Boolean);
+    line.hidden = !missing.length;
+    line.textContent = missing.length ? pmText("Still to choose: ", "Masih perlu diisi: ") + missing.join(", ") + "." : "";
+  };
+
   // Set while the bag is waiting on this panel: Apply then means "this order
   // is settled", not "keep what I have chosen".
   let collectingOrderPlanForBag = false;
   let resolveOrderPlanRequest = null;
 
   /** Ends the bag's wait, however the panel was left. */
-  function settleOrderPlanRequest() {
+  function settleOrderPlanRequest(answered = false) {
     collectingOrderPlanForBag = false;
     const resolve = resolveOrderPlanRequest;
     resolveOrderPlanRequest = null;
-    if (typeof resolve === "function") resolve();
+    if (typeof resolve === "function") resolve(answered);
   }
+
+  /** One plan serves the whole bag, so a second piece starts from its answers. */
+  const prefillOrderPlan = () => {
+    const saved = window.MarvellBag?.readOrderPlan?.();
+    if (!saved || config.preferredDate || preferredDateIsUnsure || config.timeWindow || config.deliveryMode) return;
+    config.preferredDate = saved.date || "";
+    preferredDateIsUnsure = saved.dateUnsure === true;
+    config.timeWindow = saved.timeWindow || "";
+    config.deliveryMode = isFlowerBoardProduct ? "" : saved.fulfilment || "";
+    if (!config.notes && saved.notes) {
+      config.notes = saved.notes;
+      if (notesField instanceof HTMLTextAreaElement) notesField.value = saved.notes;
+    }
+    updateQuickConfigUI();
+  };
+
+  /** When the bag is waiting, the button does what it says: adds, at this price. */
+  const paintOrderApply = () => {
+    if (!(orderApply instanceof HTMLButtonElement)) return;
+    orderApply.textContent = collectingOrderPlanForBag ? pmText("Add to Bag", "Tambah ke Tas") : pmText("Apply", "Terapkan");
+    const price = collectingOrderPlanForBag
+      ? document.querySelector("#product-bag-btn .product-action-price")?.textContent || "" : "";
+    if (!price) return;
+    const amount = document.createElement("span");
+    amount.className = "product-action-price";
+    amount.textContent = price;
+    orderApply.append(amount);
+  };
 
   const updateOrderApplyState = () => {
     if (!(orderApply instanceof HTMLButtonElement)) return;
+    paintOrderApply();
+    paintOrderNeed();
     const shouldEnable = collectingOrderPlanForBag ? hasCompleteOrderPlan() : hasOrderConfiguration();
     orderApply.disabled = !shouldEnable;
     orderApply.classList.toggle("is-disabled", !shouldEnable);
@@ -3376,7 +3487,7 @@ async function initDetail() {
     if (productDateOtherLabel instanceof HTMLElement) productDateOtherLabel.textContent = t("Others", "Lainnya");
     if (productShippingLabel instanceof HTMLElement) productShippingLabel.textContent = t("Delivery or pickup", "Pengantaran atau ambil sendiri");
     if (productShippingDeliveryLabel instanceof HTMLElement) productShippingDeliveryLabel.textContent = t("Delivery", "Pengantaran");
-    if (productShippingDeliveryNote instanceof HTMLElement) productShippingDeliveryNote.textContent = t("Batam only. Any fee is discussed separately.", "Khusus area Batam. Biaya dibicarakan terpisah.");
+    showDeliveryNote();
     if (productShippingPickupLabel instanceof HTMLElement) productShippingPickupLabel.textContent = t("Pickup", "Ambil sendiri");
     if (productShippingPickupNote instanceof HTMLElement) productShippingPickupNote.textContent = t(pickupAddressShort, pickupAddressShort);
     if (productTimeLabel instanceof HTMLElement) productTimeLabel.textContent = t("Choose time", "Pilih waktu");
@@ -3390,7 +3501,7 @@ async function initDetail() {
       "Kartu pesan, tanggal pilihan, atau catatan dapat ditambahkan sebelum Anda melanjutkan ke WhatsApp. Setiap detail tetap opsional."
     );
     if (orderDateKicker instanceof HTMLElement) orderDateKicker.textContent = t("Dates", "Tanggal");
-    if (orderApply instanceof HTMLButtonElement) orderApply.textContent = t("Apply", "Terapkan");
+    paintOrderApply();
     if (productNotesLabel instanceof HTMLElement) productNotesLabel.textContent = t("Notes", "Catatan");
     const blankButton = document.getElementById("product-gifting-blank");
     const messageButton = document.getElementById("product-gifting-message");
@@ -3498,6 +3609,31 @@ async function initDetail() {
       }
     }
   };
+  const updateFlowers = () => {
+    if (!skies || !(flowersSection instanceof HTMLElement)) return;
+    const current = skies.choice();
+    flowersSection.hidden = false;
+    if (flowersLabel instanceof HTMLElement) flowersLabel.textContent = pmText("Flowers", "Bunga");
+    flowerButtons.forEach((button) => {
+      const kind = button.dataset.productFlowers;
+      const isOut = flowersSoldOut.has(kind);
+      button.classList.toggle("is-active", kind === current);
+      button.classList.toggle("is-unavailable", isOut);
+      button.disabled = isOut;
+      button.setAttribute("aria-pressed", kind === current ? "true" : "false");
+      button.querySelector(".product-config-choice-label").textContent = skies.label(kind);
+      button.querySelector(".product-config-choice-subtext").textContent = isOut
+        ? pmText("Sold out", "Habis") : skies.rupiah(skies.priceFor(matchedFeaturedItem, kind));
+    });
+    if (flowersNote instanceof HTMLElement) {
+      flowersNote.hidden = current !== "artificial";
+      flowersNote.textContent = flowersNote.hidden ? "" : skies.photoNote();
+    }
+    if (flowersLine instanceof HTMLElement) {
+      flowersLine.textContent = skies.otherNote(matchedFeaturedItem, current);
+      flowersLine.hidden = !flowersLine.textContent;
+    }
+  };
   const updateQuickConfigUI = () => {
     if (config.timeWindow === "morning" && isMorningTimeUnavailable()) {
       config.timeWindow = "";
@@ -3542,6 +3678,7 @@ async function initDetail() {
     if (messageFieldWrap instanceof HTMLElement) {
       messageFieldWrap.classList.toggle("is-visible", config.giftingEnabled && config.cardChoice === "add-message");
     }
+    updateFlowers();
     syncDateTriggerValue();
     syncShippingTriggerValue();
     syncTimeTriggerValue();
@@ -3549,7 +3686,9 @@ async function initDetail() {
     updateOrderApplyState();
     if (waBtn instanceof HTMLAnchorElement) {
       waBtn.href = buildWaLink(resolvePhone(category, title, image), {
-        productName: title,
+        productName: skies
+          ? [title, skies.label(skies.choice()), skyPrice()].filter(Boolean).join(" · ")
+          : title,
         link: window.location.href,
         giftingEnabled: isFlowerBoardProduct ? false : config.giftingEnabled,
         cardChoice: isFlowerBoardProduct ? "" : (config.giftingEnabled ? config.cardChoice : ""),
@@ -3568,14 +3707,15 @@ async function initDetail() {
   if (desktopMedia instanceof HTMLElement) {
     desktopMedia.innerHTML = safeMedia.map((entry, index) => `
       <div class="product-detail-stack-item ${index === 0 ? "product-detail-stack-item--primary" : "product-detail-stack-item--secondary"}">
-        <img class="product-detail-image" src="${escapeHtml(entry.image)}" alt="${escapeHtml(index === 0 ? title : `${title} image ${index + 1}`)}" loading="lazy" decoding="async" fetchpriority="auto" style="--product-detail-position:${escapeHtml(entry.scrollPosition || "left top")};">
+        <img class="product-detail-image" src="${escapeHtml(entry.image)}" alt="${escapeHtml(index === 0 ? title : `${title} image ${index + 1}`)}" loading="${index ? "lazy" : "eager"}" decoding="async" fetchpriority="${index ? "auto" : "high"}" style="--product-detail-position:${escapeHtml(entry.scrollPosition || "left top")};">
       </div>
     `).join("");
+    window.MarvellSkies?.onPhoto?.(desktopMedia.querySelector("img"), 0, 1, (dark) => document.body.classList.toggle("product-photo-dark", dark));
   }
   if (mobileTrack instanceof HTMLElement) {
     mobileTrack.innerHTML = safeMedia.map((entry, index) => `
       <div class="product-detail-mobile-slide ${index === 0 ? "product-detail-mobile-slide--primary" : "product-detail-mobile-slide--secondary"}" data-product-mobile-slide="${index}">
-        <img class="product-detail-image" src="${escapeHtml(entry.image)}" alt="${escapeHtml(index === 0 ? title : `${title} image ${index + 1}`)}" loading="lazy" decoding="async" fetchpriority="auto" style="--product-detail-position:${escapeHtml(entry.scrollPosition || "left top")};">
+        <img class="product-detail-image" src="${escapeHtml(entry.image)}" alt="${escapeHtml(index === 0 ? title : `${title} image ${index + 1}`)}" loading="${index ? "lazy" : "eager"}" decoding="async" fetchpriority="${index ? "auto" : "high"}" style="--product-detail-position:${escapeHtml(entry.scrollPosition || "left top")};">
       </div>
     `).join("");
     const primaryMobileImage = mobileTrack.querySelector(".product-detail-mobile-slide--primary .product-detail-image");
@@ -3618,6 +3758,7 @@ async function initDetail() {
   updateQuickConfigCopy();
   if (priceEl instanceof HTMLElement) {
     const priceText =
+      skies ? skyPrice() :
       formatRupiah(matchedGalleryItem?.price)
       || formatRupiah(matchedFeaturedItem?.price)
       || formatRupiah(priceParam)
@@ -3627,7 +3768,7 @@ async function initDetail() {
     priceEl.hidden = !priceText;
     // Decides between Add to Bag, consultation and an unavailable state, and
     // may replace the price above with the catalogue's own.
-    void applyPurchaseMode(matchedFeaturedItem || matchedGalleryItem || { title, category }, {
+    if (!skies) void applyPurchaseMode(matchedFeaturedItem || matchedGalleryItem || { title, category }, {
       priceEl,
       waBtn
     });
@@ -3686,6 +3827,7 @@ async function initDetail() {
     orderToggle.dataset.bound = "1";
     orderToggle.addEventListener("click", () => {
       const isOpen = document.body.classList.contains("product-order-popup-open");
+      if (!isOpen) prefillOrderPlan();
       setOrderPopupState(!isOpen, "manual");
     });
   }
@@ -3815,7 +3957,7 @@ async function initDetail() {
     orderApply.dataset.bound = "1";
     orderApply.addEventListener("click", () => {
       if (orderApply.disabled) return;
-      if (collectingOrderPlanForBag) {
+      const saveOrderPlan = () => {
         const saved = window.MarvellBag?.writeOrderPlan?.({
           date: config.preferredDate,
           dateUnsure: preferredDateIsUnsure,
@@ -3824,16 +3966,27 @@ async function initDetail() {
           fulfilment: isFlowerBoardProduct ? "delivery" : config.deliveryMode,
           notes: config.notes
         });
-        if (!saved) return;
-        hasReviewedOrderPlan = true;
-        if (config.giftingEnabled && config.cardChoice === "add-message") {
+        if (saved && config.giftingEnabled && config.cardChoice === "add-message") {
           try { window.sessionStorage.setItem("marvell-cart-gift-message", config.message.trim()); } catch (_error) {}
         }
-        settleOrderPlanRequest();
-        setOrderPopupState(false, "manual");
+        return Boolean(saved);
+      };
+      if (collectingOrderPlanForBag) {
+        if (!saveOrderPlan()) return;
+        hasReviewedOrderPlan = true;
+        const answered = () => {
+          settleOrderPlanRequest(true);
+          setOrderPopupState(false, "manual");
+        };
+        // The button carries the stock code of the flowers chosen a moment ago.
+        if (skies) void flowersReady.catch(() => {}).then(answered);
+        else answered();
         return;
       }
       hasReviewedOrderPlan = true;
+      // Settled before the bag asked: Add to Bag then adds at once.
+      const purchase = document.getElementById("product-purchase");
+      if (purchase && !purchase.hidden && hasCompleteOrderPlan()) flowersSettled = saveOrderPlan();
       setOrderPopupState(false, "manual");
       if (waBtn instanceof HTMLAnchorElement) {
         window.requestAnimationFrame(() => waBtn.focus());
@@ -3852,12 +4005,17 @@ async function initDetail() {
     window.MarvellBag?.registerOrderPlanCollector?.(() => new Promise((resolve) => {
       collectingOrderPlanForBag = true;
       resolveOrderPlanRequest = resolve;
+      prefillOrderPlan();
       updateOrderApplyState();
       setOrderPopupState(true, "bag");
       if (orderPopupClose instanceof HTMLButtonElement) {
         window.requestAnimationFrame(() => orderPopupClose.focus());
       }
-    }));
+    }), {
+      // Fresh or artificial is a question of its own, for every bouquet added.
+      asks: (button) => Boolean(skies) && button?.id === "product-bag-btn" && !flowersSettled
+    });
+    window.addEventListener("marvell:bag-change", () => { flowersSettled = false; });
   }
   if (orderPopupClose instanceof HTMLButtonElement && orderPopupClose.dataset.bound !== "1") {
     orderPopupClose.dataset.bound = "1";
@@ -3898,6 +4056,29 @@ async function initDetail() {
     title,
     image
   };
+  if (matchedFeaturedItem && ["graduation","five-skies"].includes(matchedFeaturedItem.eventId)) {
+    const syncCollectionDetail = () => {
+      const id = window.MarvellLanguage?.getLanguage?.() === "id";
+      const heading = id && matchedFeaturedItem.titleId ? matchedFeaturedItem.titleId : title;
+      if (titleEl) titleEl.textContent = heading;
+      document.title = heading + " | Marvell Florist";
+      if (matchedFeaturedItem.eventId === "five-skies" && !matchedFeaturedItem.price && priceEl) {
+        priceEl.textContent = id ? "Harga sesuai permintaan" : "Price on request";
+        priceEl.hidden = false;
+      }
+      if (descriptionCopy && window.MarvellLanguage) {
+        descriptionCopy.textContent = window.MarvellLanguage.localizeProductDescription(productDescriptionSource);
+      }
+      if (descriptionToggle) {
+        const expanded = descriptionSection?.classList.contains("is-expanded");
+        descriptionToggle.textContent = expanded ? (id ? "Tampilkan lebih sedikit" : "Show less")
+          : (id ? "Baca selengkapnya" : "Read more");
+      }
+      window.requestAnimationFrame(syncDescriptionToggle);
+    };
+    window.addEventListener("marvell-language-change", syncCollectionDetail);
+    window.requestAnimationFrame(syncCollectionDetail);
+  }
   const baseDescription = String(
     window.MarvellLanguage?.localizeProductDescription?.(productDescriptionSource)
       || matchedGalleryItem?.description
@@ -3968,7 +4149,7 @@ async function initDetail() {
       `;
     }
   }
-  renderRelatedProducts({
+  const showRelated = () => renderRelatedProducts({
     category,
     currentImage: image,
     currentTitle: title,
@@ -3976,6 +4157,55 @@ async function initDetail() {
     galleryItems,
     featuredItems
   });
+  if (!skies) flowersSection?.remove();
+  if (skies) {
+    priceEl.setAttribute("aria-live","polite");
+    const saveBouquet = () => {
+      if (!saveBtn) return;
+      skies.syncFavorite(saveBtn,title,category,image,matchedFeaturedItem);
+      window.MarvellFavorites?.syncButtons?.(document);
+    };
+    // Fresh and artificial are two stock codes with their own price and stock.
+    const applyFlowers = (kind) => {
+      const href = skies.withChoice(location.href,kind,matchedFeaturedItem);
+      if (href !== location.pathname + location.search + location.hash) history.replaceState(history.state,"",href);
+      const amount = skyPrice();
+      if (amount) {
+        priceEl.textContent = amount;
+        priceEl.hidden = false;
+      }
+      flowersReady = applyPurchaseMode({...matchedFeaturedItem, sku: skies.skuFor(matchedFeaturedItem,kind)}, { priceEl, waBtn });
+      void flowersReady.then(() => { saveBouquet(); updateOrderApplyState(); }).catch(() => {});
+      updateQuickConfigUI();
+    };
+    flowerButtons.forEach((button) => button.addEventListener("click", () => applyFlowers(button.dataset.productFlowers)));
+    window.addEventListener("marvell-language-change", () => { updateQuickConfigCopy(); applyFlowers(skies.choice()); });
+    window.addEventListener("pageshow", (event) => { if (event.persisted) applyFlowers(skies.choice()); });
+    applyFlowers(skies.choice());
+    // A version that has run out cannot be chosen, and never stands as the default.
+    void (async () => {
+      const kinds = ["fresh","artificial"];
+      for (const kind of kinds) {
+        const product = await window.MarvellShop?.findProductBySku?.(skies.skuFor(matchedFeaturedItem,kind));
+        if (product?.availability === "sold_out") flowersSoldOut.add(kind);
+      }
+      const other = kinds.find((kind) => kind !== skies.choice() && !flowersSoldOut.has(kind));
+      if (flowersSoldOut.has(skies.choice()) && other) applyFlowers(other);
+      else updateFlowers();
+      // "Add to bag" on a saved bouquet comes here to ask which flowers.
+      const answerHash = () => {
+        if (location.hash !== "#order") return;
+        history.replaceState(history.state,"",location.pathname + location.search);
+        const bagBtn = document.getElementById("product-bag-btn");
+        if (bagBtn?.dataset.bagAdd) bagBtn.click();
+        else if (orderToggle instanceof HTMLButtonElement) orderToggle.click();
+      };
+      window.addEventListener("hashchange", answerHash);
+      await flowersReady;
+      answerHash();
+    })().catch(() => {});
+  }
+  showRelated();
 }
 
 function toFilterList(value) {
@@ -4045,11 +4275,13 @@ function buildFeaturedRelatedCard(item) {
   const categoryName = String(item?.category || "Seasonal Collection").trim();
   const title = String(item?.title || "").trim();
   const image = String(item?.image || "").trim();
+  const href = `product.html?category=${encodeURIComponent(categoryName)}&title=${encodeURIComponent(title)}&image=${encodeURIComponent(image)}`;
+  const skies = item.eventId === "five-skies" ? window.MarvellSkies : null;
   return {
-    href: `product.html?category=${encodeURIComponent(categoryName)}&title=${encodeURIComponent(title)}&image=${encodeURIComponent(image)}`,
+    href: skies ? skies.withChoice(href,"fresh",item) : href,
     image,
     title,
-    price: formatRupiah(item?.price)
+    price: formatRupiah(skies ? skies.priceFor(item) : item.price)
   };
 }
 

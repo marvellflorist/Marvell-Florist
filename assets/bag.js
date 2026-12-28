@@ -118,6 +118,11 @@
       .bag-launcher-btn.has-items .bag-launcher-count {
         display: block;
       }
+      /* A phone gives every icon a wider slot, so the number is placed from
+         the middle of the slot, where the bag is, and not from its corner. */
+      @media (max-width: 768px) {
+        .header-bar .bag-launcher-count { top: 9px; right: auto; left: calc(50% + 8px); }
+      }
       .bag-launcher-count::after {
         content: attr(data-count);
       }
@@ -407,8 +412,7 @@
         </div>
       </div>
       <div class="mv-panel-foot">
-        <a class="mv-cta mv-cta--apply" href="/checkout.html">${escapeHtml(t("Checkout", "Checkout"))}</a>
-        <a class="bag-panel-link" href="${escapeHtml(BAG_PAGE)}">${escapeHtml(t("View bag", "Lihat tas"))}</a>
+        <a class="mv-cta mv-cta--apply" href="${escapeHtml(BAG_PAGE)}">${escapeHtml(t("View bag", "Lihat tas"))}</a>
       </div>
     `;
   }
@@ -539,7 +543,7 @@
    * everything else — price, stock, and whether the add stands at all.
    */
   async function handleAdd(button) {
-    const sku = String(button.dataset.bagAdd || "").trim();
+    let sku = String(button.dataset.bagAdd || "").trim();
     if (!sku) return;
 
     const quantityField = button.dataset.bagQuantityField
@@ -553,7 +557,7 @@
     // and whether it is delivered or collected. The product page opens its
     // Order details step here and this waits; if the question is closed rather
     // than answered, nothing is added and the shopper is where they were.
-    if (!Bag.orderPlanSettled?.()) {
+    if (Bag.orderPlanNeeded ? Bag.orderPlanNeeded(button) : !Bag.orderPlanSettled?.()) {
       // A page with no Order details step of its own cannot ask, so say so
       // rather than letting the button do nothing. Silence here would read as
       // a broken button, which is worse than an answer.
@@ -574,8 +578,11 @@
         `);
         return;
       }
-      const settled = await Bag.requestOrderPlan?.();
+      const settled = await Bag.requestOrderPlan?.(button);
       if (!settled) return;
+      // The answers can change which piece this is: fresh and artificial are two.
+      sku = String(button.dataset.bagAdd || "").trim();
+      if (!sku) return;
     }
 
     if (!Bag.add(sku, quantity)) {

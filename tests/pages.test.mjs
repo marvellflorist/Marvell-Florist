@@ -29,6 +29,7 @@ process.on("beforeExit", () => {
 });
 
 const SHOP_CORE = await readFile(new URL("assets/marvell-shop.js", ROOT), "utf8");
+const DELIVERY_MAP = await readFile(new URL("../assets/delivery-map.js", import.meta.url), "utf8");
 const CART_UI = await readFile(new URL("assets/bag.js", ROOT), "utf8");
 
 /** A catalogue shaped exactly like /api/catalog returns. */
@@ -120,7 +121,7 @@ async function renderPage(file, {
       return { ok: true, status: 200, json: async () => catalog };
     }
     if (target.includes("/api/cart/validate")) {
-      const response = typeof cartResponse === "function" ? cartResponse() : cartResponse;
+      const response = typeof cartResponse === "function" ? cartResponse(JSON.parse(init.body)) : cartResponse;
       return { ok: true, status: 200, json: async () => response || { ok: true, lines: [], corrections: [], subtotal_idr: 0, delivery_fee_idr: 0, total_idr: 0 } };
     }
     if (target.includes("/content/featured.json")) {
@@ -139,6 +140,7 @@ async function renderPage(file, {
     .filter((block) => block.trim());
 
   window.eval(SHOP_CORE);
+  window.eval(DELIVERY_MAP);
   if (withCartUi) window.eval(CART_UI);
   inline.forEach((block) => window.eval(block));
 
@@ -215,7 +217,8 @@ test("a product that can be bought here offers Add to Bag, and only that", async
   // asking for a decision it had already made, and offering two ways to buy
   // one thing.
   const { document } = await renderPage("shop-product.html", {
-    url: "https://marvellflorist.com/product/soft-tones-no-1"
+    url: "https://marvellflorist.com/product/soft-tones-no-1",
+    catalog: { ...catalogWith([product()]), payments: { enabled: true } }
   });
 
   assert.equal(document.querySelector("[data-product-name]").textContent, "Soft Tones No. 1");
@@ -265,7 +268,7 @@ test("a piece that cannot be bought here carries the consultation instead", asyn
   const soldOut = product({ availability: "sold_out", in_stock: false, purchasable: false, available_quantity: 0 });
   const { document } = await renderPage("shop-product.html", {
     url: "https://marvellflorist.com/product/soft-tones-no-1",
-    catalog: catalogWith([soldOut])
+    catalog: { ...catalogWith([soldOut]), payments: { enabled: true } }
   });
 
   assert.equal(document.querySelector("[data-product-buy]").hidden, true);
@@ -341,6 +344,7 @@ test("an unknown product slug shows a not-found state", async () => {
 test("cart page renders server-priced lines and totals", async () => {
   const { document } = await renderPage("bag.html", {
     url: "https://marvellflorist.com/bag",
+    catalog: { ...catalogWith([product()]), payments: { enabled: true, methods: ["transfer", "qris"], bank: "BCA" } },
     bag: [{ sku: "ST-01", quantity: 2 }],
     cartResponse: {
       ok: true,
@@ -366,10 +370,12 @@ test("cart page renders server-priced lines and totals", async () => {
   assert.equal(document.querySelector("[data-cart-subtotal]").textContent, "Rp1.700.000");
   assert.equal(document.querySelector("[data-cart-total]").textContent, "Rp1.700.000");
   assert.equal(lines[0].querySelectorAll(".bag-card-price").length, 1, "one product price");
-  assert.equal(document.querySelector(".bag-filled-side .bag-info-box [data-cart-checkout]")?.getAttribute("href"), "/checkout.html");
+  assert.equal(document.querySelector(".bag-filled-side .bag-info-box [data-cart-checkout]")?.getAttribute("href"), "/checkout");
+  assert.equal(document.querySelector("[data-cart-checkout]").textContent, "Checkout");
   assert.equal(document.querySelector(".bag-selections [data-cart-checkout]"), null, "checkout does not sit under the products");
-  assert.equal(document.querySelector("[data-bag-payment-label]").textContent, "Available payment options");
-  assert.deepEqual([...document.querySelectorAll(".bag-payment-options img")].map((img) => img.alt), ["QRIS", "OVO", "BCA", "GoPay"]);
+  assert.equal(document.querySelector("[data-bag-payment-label]").textContent, "Payment options");
+  assert.match(document.querySelector("[data-bag-payment-note]").textContent, /Check the account name before you send/);
+  assert.deepEqual([...document.querySelectorAll(".bag-payment-options img")].map((img) => img.alt), ["QRIS", "BCA"], "only the methods that are switched on");
   assert.equal(document.querySelector(".bag-help").open, false, "help starts as a compact accordion");
   assert.match(document.querySelector("[data-bag-help-copy]").textContent, /Monday to Saturday in Batam/);
 });
@@ -380,6 +386,7 @@ test("each cart product shows the saved plan as quiet text with an edit link", a
     url: "https://marvellflorist.com/bag?lang=en",
     bag: [{ sku: "ST-01", quantity: 1 }, { sku: "ST-02", quantity: 1 }],
     orderPlan: plan,
+    catalog: { ...catalogWith([product()]), payments: { enabled: true } },
     cartResponse: {
       ok: true,
       lines: [
@@ -394,7 +401,7 @@ test("each cart product shows the saved plan as quiet text with an edit link", a
   for (const line of lines) {
     const details = line.querySelector(".bag-card-plan");
     assert.ok(details, "the plan belongs below this product");
-    assert.match(details.textContent, /2030-09-24 · Afternoon, 13:00-18:00/);
+    assert.match(details.textContent, /Tuesday,? 24 September 2030 · Afternoon, 13:00-18:00/);
     assert.match(details.textContent, /Delivered in Batam/);
   }
   assert.equal(document.querySelector(".bag-selections > [data-bag-plan]"), null);
@@ -469,7 +476,8 @@ test("the shopping bag controls stay neutral around the hero and payment marks",
     .replace(/\.bag-payment-logo--[^{}]+\{[^}]*\}/g, "")
     .replace(/\.bag-filled-hero\s*\{[^}]*\}/g, "")
     .replace(/\.bag-filled-title\s*\{[^}]*\}/g, "");
-  for (const method of ["QRIS", "OVO", "BCA", "GoPay"]) {
+  assert.doesNotMatch(html, /iPaymu|alt="(?:GoPay|QRIS|OVO)"/i);
+  for (const method of ["BCA"]) {
     assert.match(html, new RegExp(`alt="${method}"`));
   }
 
@@ -536,7 +544,7 @@ test("checkout shows the payments-disabled state instead of a dead button", asyn
 
   const blocked = document.querySelector("[data-checkout-blocked]");
   assert.equal(blocked.hidden, false);
-  assert.match(blocked.textContent, /Online payment is not live yet/);
+  assert.match(blocked.textContent, /Online payment is not available/);
   assert.match(blocked.querySelector("a").href, /wa\.me/);
   assert.equal(document.querySelector("[data-checkout-form]").hidden, true);
 });
@@ -850,4 +858,74 @@ test("an order number alone will not open an order", async () => {
   assert.equal(calls[0].body.receipt_token, "", "no token is invented from the reference");
   assert.ok(document.querySelector("[data-order-email-form]"), "the page asks for the email");
   assert.ok(document.querySelector("[data-order-article]").hidden, "no order is shown");
+});
+
+test("Batam delivery gives a range in the bag and checkout, pickup removes the estimate", async () => {
+  const opts = {
+    catalog:{ ...catalogWith([product()]), payments:{ enabled:true,provider:"bca_transfer" } },
+    bag:[{sku:"ST-01",quantity:1}],
+    orderPlan:{date:tomorrow(), timeWindow:"morning",fulfilment:"delivery"},
+    cartResponse: ({delivery_method}) => ({
+      ok:true,lines:[{sku:"ST-01",name:"Roses",quantity:1,unit_price_idr:850000,line_total_idr:850000,available_quantity:1}],
+      corrections:[],subtotal_idr:850000,
+      ...(delivery_method==="delivery" ? {delivery_estimate:{low:10000,high:20000},delivery_fee_idr:null,total_idr:null}
+        : {delivery_fee_idr:0,total_idr:850000})
+    })
+  };
+  const bag = await renderPage("bag.html",opts);
+  assert.equal(bag.document.querySelector("[data-cart-total]").textContent,"Rp860.000 – Rp870.000");
+  const {document} = await renderPage("checkout.html", opts);
+  const field = key => document.querySelector("[" + key + "]");
+  assert.equal(field("data-summary-delivery").textContent,"Rp10.000 – Rp20.000");
+  assert.equal(field("data-summary-total").textContent,"Rp860.000 – Rp870.000");
+  assert.equal(field("data-delivery-address-field").hidden,false);
+  assert.match(field("data-checkout-submit").textContent,/Request delivery quote/);
+  document.querySelector('[name="delivery_method"][value="pickup"]').click();
+  await new Promise(resolve => setTimeout(resolve,30));
+  assert.equal(field("data-summary-total").textContent,"Rp850.000");
+  assert.equal(field("data-delivery-address-field").hidden,true);
+  assert.match(field("data-checkout-submit").textContent,/Continue to payment/);
+  const wa = await renderPage("checkout.html",{...opts,catalog:catalogWith([product()])});
+  assert.match(wa.document.querySelector("[data-checkout-blocked]").textContent,/Online payment is not available/);
+});
+
+test("delivery by map: no fee until a place is marked, and no order without one", async () => {
+  const line = {sku:"ST-01",name:"Roses",quantity:1,unit_price_idr:450000,line_total_idr:450000,available_quantity:1};
+  const opts = {
+    catalog:{ ...catalogWith([product()]), payments:{enabled:true,provider:"bca_transfer",methods:["transfer"],bank:"Mandiri"},
+      delivery:{mode:"map",fee:null,estimate:null,from:12000,shop:{lat:1.13,lng:104.03},promos:[{from:500000,off:20000}]} },
+    bag:[{sku:"ST-01",quantity:1}], orderPlan:{date:tomorrow(),timeWindow:"morning",fulfilment:"delivery"},
+    cartResponse: (body) => ({ ok:true,lines:[line],corrections:[],subtotal_idr:450000,delivery_estimate:null,quote:"q",
+      ...(body.delivery_point ? { delivery:{distance_km:8,saving:0,next:{more:50000,off:20000}},delivery_fee_idr:22000,total_idr:472000 }
+        : { delivery:{needs_point:true,from:12000,off:0,next:{more:50000,off:20000}},delivery_fee_idr:null,total_idr:null }) })
+  };
+  const bag = await renderPage("bag.html",opts), inBag = key => bag.document.querySelector("[" + key + "]");
+  assert.equal(inBag("data-cart-delivery").textContent,"From Rp12.000");
+  assert.equal(inBag("data-cart-total").textContent,"Rp450.000");
+  assert.match(inBag("data-cart-promo").textContent,/Add Rp50\.000 more for up to Rp20\.000 off delivery/);
+  assert.match(bag.document.querySelector(".bag-payment-options").textContent,/Mandiri transfer/);
+  assert.ok(!bag.document.querySelector('.bag-payment-options img[src*="bca"]'));
+  const page = await renderPage("checkout.html",{...opts,session:{"marvell-delivery-point":JSON.stringify({lat:1.0432,lng:103.9712})}});
+  assert.equal(page.document.querySelector("[data-summary-delivery]").textContent,"Rp22.000");
+  assert.equal(page.document.querySelector("[data-summary-total]").textContent,"Rp472.000");
+  const fresh = await renderPage("checkout.html",opts), {document} = fresh;
+  assert.equal(document.querySelector("[data-delivery-map]").hidden,false);
+  assert.equal(document.querySelector("[data-summary-delivery]").textContent,"Mark it on the map");
+  for (const [name,value] of [["customer_name","Sinta"],["phone","08123456789"],["email","s@example.com"],["delivery_address","Jl. A 1"]])
+    document.querySelector(`[name="${name}"]`).value = value;
+  document.querySelector("[data-checkout-form]").dispatchEvent(new fresh.window.Event("submit",{bubbles:true,cancelable:true}));
+  await new Promise(resolve => setTimeout(resolve,30));
+  assert.match(document.querySelector("[data-checkout-notice]").textContent,/Mark the delivery address on the map/);
+  assert.ok(!fresh.calls.some(call => call.target.includes("/api/checkout")));
+});
+
+test("a page has one masthead: nothing inside a page may be a second <header>", async () => {
+  // The masthead styles every <header> as a fixed bar, so a second one hid the
+  // order number and the payment status behind the menu.
+  const { readdir } = await import("node:fs/promises");
+  for (const name of (await readdir(new URL("../", import.meta.url))).filter((file) => file.endsWith(".html"))) {
+    const html = await readFile(new URL(`../${name}`, import.meta.url), "utf8");
+    const main = /<main[\s\S]*?<\/main>/i.exec(html)?.[0] || "";
+    assert.ok(!/<header[\s>]/i.test(main), `${name} has a <header> inside <main>`);
+  }
 });

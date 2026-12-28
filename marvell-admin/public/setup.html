@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#1b1a18">
+  <title>Marvell setup</title>
+  <link rel="preload" href="/assets/AdelioDisplayCondensed-Light-v0.1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/admin.css">
+  <link rel="stylesheet" href="/assets/setup.css">
+  <script defer src="/assets/setup.js"></script>
+</head>
+<body class="setup">
+  <header><span class="brand-mark">Marvell</span></header>
+  <main>
+    <h1>Connect the website</h1>
+    <p class="lead">Two keys turn on accounts, orders and the newsletter. Each one is checked as soon as you save, then stored encrypted. Nobody can read them back, including through this page.</p>
+
+    <form id="keys" autocomplete="off" novalidate>
+      <section class="panel" data-key="supabase">
+        <h2>1. Supabase</h2>
+        <p>Accounts, orders, prices and stock.</p>
+        <ol>
+          <li>Open the page below and sign in.</li>
+          <li>Find <b>Secret keys</b>, then <b>default</b>. Tap the eye, then copy.</li>
+          <li>Paste it here. It starts with <code>sb_secret_</code></li>
+        </ol>
+        <a class="secondary" href="https://supabase.com/dashboard/project/zvjhsqewwhtcfxpegagq/settings/api-keys" target="_blank" rel="noopener noreferrer">Open Supabase keys</a>
+        <label class="field"><span>Secret key</span>
+          <input name="supabase_key" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true"></label>
+        <p class="result" role="status" hidden></p>
+      </section>
+
+      <section class="panel" data-key="brevo">
+        <h2>2. Brevo</h2>
+        <p>Newsletter, sign-in codes and order emails.</p>
+        <ol>
+          <li>Open the page below and sign in.</li>
+          <li>Tap <b>Generate a new API key</b> and name it <b>Website</b>.</li>
+          <li>Copy it and paste it here. It starts with <code>xkeysib-</code></li>
+        </ol>
+        <a class="secondary" href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noopener noreferrer">Open Brevo keys</a>
+        <label class="field"><span>API key</span>
+          <input name="brevo_key" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true"></label>
+        <p class="result" role="status" hidden></p>
+      </section>
+
+      <button class="primary" type="submit">Check and save</button>
+      <p class="result" id="overall" role="status" hidden></p>
+    </form>
+  </main>
+</body>
+</html>

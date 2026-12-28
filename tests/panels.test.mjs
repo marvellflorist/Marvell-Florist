@@ -217,8 +217,8 @@ test("adding to the bag confirms it with the Apply Filters button", async () => 
   assert.match(panel.textContent, /Added to bag/);
   assert.match(panel.textContent, /Rosalind/);
   const cta = panel.querySelector(".mv-panel-foot .mv-cta");
-  assert.ok(cta.classList.contains("mv-cta--apply"), "checkout uses the site's one apply button");
-  assert.equal(cta.getAttribute("href"), "/checkout.html");
+  assert.ok(cta.classList.contains("mv-cta--apply"), "the bag uses the site's one apply button");
+  assert.equal(cta.getAttribute("href"), "/bag.html");
 });
 
 test("the contact panel survives loading before the shop core", async () => {
@@ -447,34 +447,10 @@ test("a row that leaves the panel keeps its arrow rather than gaining a plus", (
   assert.match(rule, /rotate\(-45deg\)/);
 });
 
-/**
- * The masthead cluster and a panel's utility row are the same four icons, so
- * they sit at the same spacing. The header was at 13px on a phone and the panel
- * row at 10px — one cluster, two rhythms, and 13px across a 390px masthead
- * reads as separate controls rather than a group.
- *
- * Careful, if this ever needs changing: the `gap: 16px` on
- * .mobile-header-actions in header-template.js is inert, because the same file
- * makes that box `display: contents` on a phone. The icons are direct flex
- * children of .header-bar there, so .header-bar's gap is the one that decides.
- */
-test("the phone masthead spaces its icons like a panel's utility row", () => {
-  const header = phoneRules(HEADER_CSS);
-  // Every `.header-bar { … }` in a phone block, and the last one that sets a
-  // gap is the one the cascade lands on.
-  const gaps = [...header.matchAll(/\.header-bar \{([^}]*)\}/g)]
-    .map((match) => /gap:\s*(\d+)px/.exec(match[1]))
-    .filter(Boolean);
-  assert.equal(gaps.length, 1,
-    `the phone masthead sets its gap ${gaps.length} times; it should be said once`);
-  const headerGap = gaps[gaps.length - 1];
-
-  const shop = phoneRules(SHOP_CSS);
-  const rowAt = shop.indexOf(".mv-panel-utility-actions {");
-  assert.notEqual(rowAt, -1);
-  const rowGap = /gap:\s*(\d+)px/.exec(shop.slice(rowAt, shop.indexOf("}", rowAt)));
-  assert.ok(rowGap, "the panel's utility row sets no gap");
-
-  assert.equal(headerGap[1], rowGap[1],
-    `the masthead is at ${headerGap[1]}px and the panel row at ${rowGap[1]}px — same icons, different rhythm`);
+test("phone header groups hug the edges with symmetrical space for the centred wordmark", () => {
+  const rules = phoneRules(HEADER_CSS);
+  assert.match(rules, /padding-inline: max\(4px, env\(safe-area-inset-left\)\)/);
+  assert.match(rules, /--mv-slot: clamp\(28px, 9vw, 42px\);\s*gap: 0px !important/);
+  assert.match(rules, /max-width: calc\(100% - 6 \* var\(--mv-slot\) - 16px\)/);
+  assert.match(rules, /min-width: var\(--mv-slot\) !important;[\s\S]*?height: 44px !important/);
 });

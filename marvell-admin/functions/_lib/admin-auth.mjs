@@ -60,6 +60,7 @@ function aalOf(token) {
 
 export async function readAdminSession(request) {
   const jar = cookies(request);
+  if (!jar[ACCESS] && !jar[REFRESH]) return null;
   const auth = newAuthClient();
   let accessToken = jar[ACCESS];
   let refreshToken = jar[REFRESH];

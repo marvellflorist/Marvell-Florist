@@ -18,10 +18,21 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Your Order | Marvell Florist">
 <meta name="twitter:description" content="Your Marvell Florist order confirmation.">
-<script src="assets/site-language.js?v=20261004a"></script>
+<script>
+(() => {
+  const key = new URLSearchParams(location.hash.slice(1)).get("receipt");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(key || "")) return;
+  const number = (location.pathname.split("/")[2] || new URLSearchParams(location.search).get("order") || "").toUpperCase();
+  try {
+    sessionStorage.setItem("marvell-receipt:" + number, key);
+    history.replaceState(null, "", location.pathname + location.search);
+  } catch {}
+})();
+</script>
+<script src="/assets/site-language.js?v=20261213a"></script>
 <script src="/assets/marvell-shop.js?v=20260922b"></script>
-<script src="assets/marvell-icons.js?v=20260920e"></script>
-<script src="assets/header-template.js?v=20260923a"></script>
+<script src="/assets/marvell-icons.js?v=20260920e"></script>
+<script src="/assets/header-template.js?v=20260923a"></script>
 <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32">
 <link rel="icon" href="/assets/logo.webp?v=4" type="image/webp" sizes="32x32" media="(prefers-color-scheme: light)">
 <link rel="icon" href="/assets/darklogo.png?v=1" type="image/png" sizes="32x32" media="(prefers-color-scheme: dark)">
@@ -89,13 +100,35 @@ header, header::before, header::after {
   pointer-events: auto;
 }
 .shop-main { padding-top: var(--header-height); }
+[data-transfer]:not([hidden]) {display:grid;gap:10px;margin:4px auto 32px;padding:24px;background:#f8f6f1;line-height:1.5;font-size:14px}
+[data-transfer] strong {font-size:24px;letter-spacing:.09em;font-weight:500}
+.pay-title {margin:0;font-size:16px;font-weight:600}
+.pay-list {display:grid;margin:0}
+.pay-line {display:grid;grid-template-columns:minmax(84px,30%) minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;padding:6px 0;border-top:1px solid #e6e1d6}
+.pay-line dt {color:#726d64;font-size:13px}
+.pay-line dd {margin:0;font-size:16px;overflow-wrap:anywhere}
+.pay-line dd.is-main {font-size:clamp(16px,4.8vw,20px);letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pay-copy {min-height:36px;padding:0 12px;border:1px solid #cfc8ba;background:#fff;font:500 12px/1 inherit;font-family:inherit;color:#2f2923;cursor:pointer}
+.pay-qr {display:block;width:min(300px,100%);height:auto;margin:6px auto;background:#fff}
+.pay-note {margin:0;color:#726d64;font-size:13px}
+[data-transfer] .shop-btn {width:100%;justify-content:center}
+[data-transfer] ol {list-style:none;padding:0;margin-top:8px}
+[data-transfer] li {padding:6px 0 6px 16px;border-left:2px solid #dad6cd;color:#726d64}
+[data-transfer] li.reached {border-color:#38513f;color:#263c2b}
+[data-transfer] li[aria-current] {font-weight:700}
+[data-print][hidden] {display:none!important}
+@media print {
+  body > :not(main), main a, main button, main ol, [data-order-missing] {display:none!important}
+  #order-main {margin:0;padding:0;width:100%}
+  .checkout-aside {position:static!important}
+}
 </style>
 </head>
-<body class="shop-page">
+<body class="shop-page" data-own-contact>
 <header>
   <div class="header-bar">
     <a class="header-contact" href="https://wa.me/6281275017456" target="_blank" rel="noopener noreferrer">Contact Us</a>
-    <a class="header-logo" href="index.html" aria-label="Marvell Florist home">
+    <a class="header-logo" href="/index.html" aria-label="Marvell Florist home">
       <span class="header-logo-text">MARVELL FLORIST</span>
     </a>
     <a class="search-toggle" href="gallery.html?entry=home-hero" aria-label="Browse arrangements">
@@ -116,13 +149,14 @@ header, header::before, header::after {
   <div class="shop-loading" data-order-loading>Looking up your order…</div>
 
   <article data-order-article hidden>
-    <header class="shop-header">
+    <div class="shop-header">
       <p class="shop-kicker" data-order-kicker>Order</p>
       <h1 class="shop-title" data-order-title></h1>
       <div><span class="order-status-chip" data-order-status></span></div>
       <p class="shop-lede" data-order-message></p>
-    </header>
+    </div>
 
+    <section data-transfer hidden aria-live="polite"></section>
     <div class="checkout-layout">
       <section class="field-grid">
         <h2 class="shop-section-title" data-order-items-title>What you ordered</h2>
@@ -141,10 +175,13 @@ header, header::before, header::after {
           <span data-order-delivery-label>Delivery</span>
           <span data-order-delivery>—</span>
         </div>
+        <p hidden data-delivery-saving style="font-size:13px;color:#38513f"></p>
         <div class="summary-line is-total">
           <span data-order-total-label>Total</span>
           <span data-order-total>—</span>
         </div>
+        <button class="shop-btn is-full" type="button" data-print hidden></button>
+        <button class="shop-btn is-ghost is-full" type="button" data-refresh></button>
         <a class="shop-btn is-full" data-order-whatsapp href="#" target="_blank" rel="noopener noreferrer">
           Message us about this order
         </a>
@@ -243,6 +280,251 @@ header, header::before, header::after {
     })
   };
 
+  let sandboxPoll;
+  function renderSandbox(info, box) {
+    const text = {
+      ready:t("Choose a method on Midtrans. Options depend on test account settings.",
+        "Pilih metode di Midtrans sesuai pengaturan akun uji coba."),
+      creating:t("Preparing your test payment…","Menyiapkan simulasi pembayaran…"),
+      open:t("Use the same test link to finish checkout.","Gunakan tautan simulasi yang sama untuk melanjutkan."),
+      pending:t("Waiting for Midtrans confirmation. Do not pay again.","Menunggu konfirmasi Midtrans. Jangan bayar lagi."),
+      settled:t("Test payment verified","Simulasi pembayaran terverifikasi"),
+      expired:t("Test payment window closed.","Waktu simulasi pembayaran telah berakhir."),
+      failed:t("Test payment unsuccessful.","Simulasi pembayaran tidak berhasil."),
+      unavailable:t("Status unavailable. Refresh before trying again.","Status belum tersedia. Perbarui halaman terlebih dahulu."),
+      review:t("Test payment needs review. Do not pay again.","Simulasi perlu diperiksa. Jangan bayar lagi.")
+    };
+    el("[data-order-kicker]").textContent = "Midtrans · Sandbox";
+    el("[data-order-status]").textContent = text[info.state] || text.review;
+    el("[data-order-message]").textContent = t("Test only. No money moves and no flowers will be sent.",
+      "Hanya simulasi. Tidak ada dana atau bunga yang dikirim.");
+    el("[data-order-whatsapp]").hidden = true;
+    box.hidden = false;
+    if (info.state === "ready") {
+      const start = document.createElement("button");
+      start.className = "shop-btn";
+      start.textContent = t("Start test checkout","Mulai simulasi pembayaran");
+      start.onclick = () => { start.disabled = true; load({start_snap:true}); };
+      box.append(start);
+    } else if (info.state === "open" && /^https:\/\/app\.sandbox\.midtrans\.com\/snap\/v[123]\/(vtweb|redirection)\/[a-zA-Z0-9_-]{16,128}$/.test(info.url || "")) {
+      const link = document.createElement("a");
+      link.className = "shop-btn";
+      link.href = info.url;
+      link.rel = "noreferrer noopener";
+      link.textContent = t("Choose payment method","Pilih metode pembayaran");
+      box.append(link);
+    } else if (info.state === "settled") {
+      box.textContent = "Sandbox · " + String(info.channel || "").toUpperCase();
+    }
+    if (["open","creating","pending"].includes(info.state) && polls++ < POLL_ATTEMPTS)
+      sandboxPoll = window.setTimeout(() => load(),POLL_INTERVAL_MS);
+  }
+  let deadlineTimer;
+  function renderTransfer(order) {
+    clearTimeout(deadlineTimer);
+    clearTimeout(sandboxPoll);
+    const box = el("[data-transfer]");
+    box.replaceChildren();
+    box.hidden = true;
+    const print = el("[data-print]");
+    print.hidden = order.status !== "paid";
+    print.textContent = t("Print or save receipt", "Cetak atau simpan tanda terima");
+    print.onclick = () => window.print();
+    el("[data-refresh]").textContent = t("Refresh status", "Perbarui status");
+    el("[data-refresh]").onclick = () => location.reload();
+    if (order.sandbox) return renderSandbox(order.sandbox, box);
+    if (!order.bank_transfer) return;
+    const msg = el("[data-order-message]");
+    const time = value => new Date(value).toLocaleString(t("en-GB","id-ID"), { timeZone:"Asia/Jakarta",
+      day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit" }) + " WIB";
+    const paid = order.status === "paid";
+    const pending = order.status === "pending_payment";
+    el("[data-order-kicker]").textContent = paid ? t("Marvell Florist · Receipt", "Marvell Florist · Tanda terima")
+      : pending ? t("Marvell Florist · Invoice", "Marvell Florist · Tagihan") : "Marvell Florist";
+    if (paid) {
+      const pickup = order.delivery_method === "pickup";
+      const steps = [
+        ["new", t("Payment received","Dana diterima")],
+        ["acknowledged", t("Order confirmed","Pesanan dikonfirmasi")],
+        ["preparing", t("Preparing your arrangement","Rangkaian sedang disiapkan")],
+        ["ready", pickup ? t("Ready for pickup","Siap diambil") : t("Ready to send","Siap dikirim")],
+        ...pickup ? [] : [["out_for_delivery",t("Out for delivery","Dalam pengiriman")]],
+        ["delivered", pickup ? t("Collected","Sudah diambil") : t("Delivered","Sudah diterima")]
+      ];
+      const current = steps.findIndex(([key]) => key === order.fulfillment_state);
+      const line = document.createElement("p");
+      const via = {qris:"QRIS",transfer:t("Bank transfer","Transfer bank"),midtrans:t("Paid online","Dibayar online")}[order.paid_via];
+      line.textContent = [via, time(order.paid_at)].filter(Boolean).join(" · ");
+      box.append(line);
+      box.hidden = false;
+      if (!order.needs_attention && current >= 0) {
+        msg.textContent = steps[current][1];
+        const list = document.createElement("ol");
+        steps.forEach(([,label],i) => {
+          const item = document.createElement("li");
+          item.textContent = label;
+          if (i <= current) item.className = "reached";
+          if (i === current) item.setAttribute("aria-current","step");
+          list.append(item);
+        });
+        box.append(list);
+      }
+      return;
+    }
+    if (order.status === "refunded") return;
+    if (order.delivery_estimate) {
+      const estimate = order.delivery_estimate;
+      const left = Date.parse(estimate.until) - Date.now();
+      if (pending && left > 0) {
+        const wa = el("[data-order-whatsapp]");
+        wa.textContent = t("Ask for my delivery quote","Konfirmasi ongkir via WhatsApp");
+        const request = t("Hello, please confirm the delivery fee for order ","Halo, mohon konfirmasi ongkir pesanan ") + order.order_number;
+        wa.href = "https://wa.me/" + ORDER_PHONE + "?text=" + encodeURIComponent(request);
+      }
+      const open = pending && left > 0;
+      const range = base => formatIdr(base + estimate.low) + " – " + formatIdr(base + estimate.high);
+      el("[data-order-delivery-label]").textContent = t("Est. delivery","Estimasi ongkir");
+      el("[data-order-delivery]").textContent = range(0);
+      el("[data-order-total-label]").textContent = t("Est. total","Estimasi total");
+      el("[data-order-total]").textContent = range(order.subtotal_idr);
+      el("[data-order-kicker]").textContent = t("Marvell Florist · Delivery request","Marvell Florist · Permintaan pengiriman");
+      if (pending) el("[data-order-status]").textContent = open ? t("Awaiting delivery quote","Menunggu konfirmasi ongkir") : t("Expired","Kedaluwarsa");
+      msg.textContent = open ? t("Please wait to pay. Message our team on WhatsApp with this order number and refresh here for your final invoice. Stock held until ",
+        "Jangan transfer dulu. Hubungi tim kami lewat WhatsApp dengan nomor pesanan ini dan perbarui halaman untuk melihat tagihan akhir. Stok ditahan sampai ") + time(estimate.until) + "."
+        : t("This request has closed. Do not transfer. Contact us to check availability.",
+          "Permintaan ini telah ditutup. Jangan transfer. Hubungi kami untuk cek ketersediaan.");
+      if (open) deadlineTimer = setTimeout(() => renderTransfer(order), left + 50);
+      return;
+    }
+    const remaining = Date.parse(order.transfer_due_at) - Date.now();
+    if (!pending || !(remaining > 0) || !(order.beneficiary || order.qris || order.online)) {
+      msg.textContent = t("Please do not pay for this order. If you already have, message us with your order number.",
+        "Mohon jangan membayar pesanan ini. Jika sudah terlanjur, hubungi kami dengan nomor pesanan Anda.");
+      if (pending && remaining <= 0) el("[data-order-status]").textContent = t("Expired", "Kedaluwarsa");
+      return;
+    }
+    box.hidden = false;
+    deadlineTimer = setTimeout(() => renderTransfer(order), Math.min(remaining + 50, 2 ** 31 - 1));
+    if (order.payment_reported_at) {
+      el("[data-order-status]").textContent = t("Checking your payment","Pembayaran sedang diperiksa");
+      msg.textContent = t("Thank you. We are checking our account and will email you once the money arrives. Please don't pay again.",
+        "Terima kasih. Kami sedang memeriksa rekening kami dan akan mengirim email begitu dananya masuk. Mohon jangan bayar lagi.");
+      note(box, t("Your pieces stay reserved until ","Rangkaian Anda tetap kami simpan sampai ") + time(order.transfer_due_at) + ".");
+      again(30000);
+      return;
+    }
+    const until = time(order.transfer_due_at);
+    msg.textContent = t("Your pieces are held until " + until + ". Please pay once.",
+      "Rangkaian Anda kami simpan sampai " + until + ". Mohon bayar satu kali.");
+    if (order.online) renderOnline(order, box, msg);
+    if (order.online && order.online.state !== "ready" && !["expired","failed","unavailable"].includes(order.online.state)) return;
+    if (order.qris && /^(?:data:image\/png;base64,|\/media\/[a-f0-9]{32}\.(?:png|jpg|webp)$)/.test(order.qris.image || "")) renderQris(order, box);
+    if (order.beneficiary) renderBank(order, box);
+    if (order.qris || order.beneficiary) {
+      const done = document.createElement("button");
+      done.className = "shop-btn"; done.type = "button";
+      done.textContent = t("I have paid","Saya sudah membayar");
+      done.onclick = () => { done.disabled = true; load({report_payment:true}); };
+      box.append(done);
+      note(box, t("We confirm once the money shows in our account. We never ask for a PIN or OTP.",
+        "Kami konfirmasi setelah dananya terlihat di rekening kami. Kami tidak pernah meminta PIN atau OTP."));
+    }
+  }
+
+  let nextLook;
+  function again(delay) {
+    clearTimeout(nextLook);
+    if (polls++ < 40) nextLook = setTimeout(() => load(), delay);
+  }
+  function note(box, text) {
+    const line = document.createElement("p");
+    line.className = "pay-note"; line.textContent = text;
+    box.append(line);
+  }
+  function title(box, text) {
+    const line = document.createElement("h2");
+    line.className = "pay-title"; line.textContent = text;
+    box.append(line);
+  }
+  /** Label, value, and a button that copies the value when it is worth copying. */
+  function rows(box, entries) {
+    const list = document.createElement("dl");
+    list.className = "pay-list";
+    for (const [label, value, copy, main] of entries) {
+      const line = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+      line.className = "pay-line"; dt.textContent = label; dd.textContent = value;
+      if (main) dd.className = "is-main";
+      line.append(dt, dd);
+      if (copy) {
+        const button = document.createElement("button");
+        button.className = "pay-copy"; button.type = "button"; button.textContent = t("Copy","Salin");
+        button.setAttribute("aria-label", t("Copy ","Salin ") + label);
+        button.onclick = async () => {
+          try { await navigator.clipboard.writeText(copy); button.textContent = t("Copied","Tersalin"); }
+          catch { getSelection()?.selectAllChildren(dd); }
+          setTimeout(() => { button.textContent = t("Copy","Salin"); }, 1800);
+        };
+        line.append(button);
+      }
+      list.append(line);
+    }
+    box.append(list);
+  }
+  function renderBank(order, box) {
+    title(box, order.qris || order.online ? t("Or by bank transfer","Atau transfer bank") : t("Bank transfer","Transfer bank"));
+    rows(box, [
+      [t("Bank","Bank"), order.beneficiary.bank || "BCA"],
+      [t("Account number","Nomor rekening"), order.beneficiary.account, order.beneficiary.account, true],
+      [t("Account name","Atas nama"), order.beneficiary.name],
+      [t("Amount","Jumlah"), formatIdr(order.total_idr), String(order.total_idr), true],
+      [t("Transfer note","Berita transfer"), order.order_number, order.order_number]
+    ]);
+    note(box, t("Check the account name in your banking app before you send.","Cocokkan nama rekening di aplikasi bank Anda sebelum mengirim."));
+  }
+  function renderQris(order, box) {
+    title(box, order.online ? t("Or scan our QRIS","Atau pindai QRIS kami") : "QRIS");
+    const qr = document.createElement("img");
+    qr.className = "pay-qr"; qr.src = order.qris.image; qr.alt = "QRIS " + order.qris.merchant;
+    box.append(qr);
+    rows(box, [[t("Merchant","Merchant"), order.qris.merchant],
+      [t("Amount to enter","Jumlah yang diisi"), formatIdr(order.total_idr), String(order.total_idr), true]]);
+    const save = document.createElement("a");
+    save.href = order.qris.image; save.download = "Marvell-QRIS"; save.textContent = t("Save the QR to your phone","Simpan QR ke ponsel");
+    box.append(save);
+    note(box, t("On this phone? Save the QR, then open it from your bank or e-wallet app.","Membuka di ponsel ini? Simpan QR, lalu buka dari aplikasi bank atau e-wallet Anda."));
+  }
+  /** QRIS, GoPay, virtual accounts and cards, on Midtrans' own page. */
+  function renderOnline(order, box, msg) {
+    const { state, url } = order.online;
+    if (state === "ready" || state === "open") {
+      const pay = document.createElement("button");
+      pay.className = "shop-btn"; pay.type = "button";
+      pay.textContent = t("Pay ","Bayar ") + formatIdr(order.total_idr);
+      pay.onclick = () => {
+        if (safePage(url)) return location.assign(url);
+        pay.disabled = true; pay.textContent = t("Opening the payment page","Membuka halaman pembayaran");
+        load({start_payment:true});
+      };
+      box.append(pay);
+      note(box, t("QRIS, GoPay, virtual account or card, on a secure Midtrans page. Your order is confirmed automatically.",
+        "QRIS, GoPay, virtual account, atau kartu, di halaman aman Midtrans. Pesanan Anda langsung terkonfirmasi."));
+      if (state === "open") again(POLL_INTERVAL_MS);
+      return;
+    }
+    const text = {
+      creating:t("Opening the payment page.","Membuka halaman pembayaran."),
+      pending:t("Waiting for your payment to arrive. Please don't pay again.","Menunggu pembayaran Anda masuk. Mohon jangan bayar lagi."),
+      review:t("We need to check this payment by hand. Please message us before paying again.","Pembayaran ini perlu kami periksa. Hubungi kami sebelum membayar lagi."),
+      unavailable:t("The payment page is not answering. Refresh in a minute.","Halaman pembayaran belum merespons. Perbarui halaman sebentar lagi."),
+      expired:t("The online payment window has closed.","Waktu pembayaran online sudah berakhir."),
+      failed:t("The online payment was cancelled.","Pembayaran online dibatalkan.")
+    }[state];
+    if (["creating","pending","review"].includes(state)) msg.textContent = text; else note(box, text);
+    if (["creating","pending"].includes(state)) again(POLL_INTERVAL_MS);
+    if (["creating","pending","review"].includes(state)) box.hidden = !box.childElementCount;
+  }
+  const safePage = url => /^https:\/\/app\.midtrans\.com\/snap\/v[1-9]\/(?:vtweb|redirection)\/[A-Za-z0-9_-]{16,128}$/.test(url || "");
+
   function render(order) {
     loading.hidden = true;
     article.hidden = false;
@@ -286,7 +568,7 @@ header, header::before, header::after {
           : t("Pickup in Batam", "Ambil di Batam")
       ]);
     }
-    if (order.delivery_date) details.push([t("Date", "Tanggal"), order.delivery_date]);
+    if (order.delivery_date) details.push([t("Date", "Tanggal"), window.MarvellShop.formatDay(order.delivery_date)]);
     if (order.delivery_time_window) {
       details.push([
         t("Time", "Waktu"),
@@ -307,7 +589,13 @@ header, header::before, header::after {
     el("[data-order-subtotal]").textContent = formatIdr(order.subtotal_idr);
     el("[data-order-delivery]").textContent = order.delivery_fee_idr > 0
       ? formatIdr(order.delivery_fee_idr)
-      : t("Confirmed with you", "Dikonfirmasi bersama Anda");
+      : formatIdr(0);
+    const saving = el("[data-delivery-saving]");
+    saving.hidden = !(order.delivery_discount_idr > 0 && !order.delivery_estimate);
+    saving.textContent = saving.hidden ? "" : t("Marvell covered ", "Marvell menanggung ") +
+      formatIdr(order.delivery_discount_idr) + t(" of delivery.", " dari ongkir.");
+    if (!saving.hidden && order.delivery_fee_idr === 0)
+      el("[data-order-delivery]").textContent = t("Free","Gratis");
     el("[data-order-total]").textContent = formatIdr(order.total_idr);
 
     const whatsapp = el("[data-order-whatsapp]");
@@ -316,15 +604,14 @@ header, header::before, header::after {
       `${t("Hello, about my order", "Halo, mengenai pesanan saya")} ${order.order_number}`
     )}`;
 
-    // The bag has become an order; carrying it forward would invite a
-    // duplicate purchase.
-    if (order.status === "paid") Bag.clear();
+    renderTransfer(order);
+    if (!order.bank_transfer && order.status === "paid") Bag.clear();
 
     // Payment clears through a webhook, not the browser, so a freshly placed
     // order is often still pending on first paint. Poll briefly, then stop.
-    if (order.status === "pending_payment" && polls < POLL_ATTEMPTS) {
+    if (!order.bank_transfer && order.status === "pending_payment" && polls < POLL_ATTEMPTS) {
       polls += 1;
-      window.setTimeout(load, POLL_INTERVAL_MS);
+      window.setTimeout(() => load(), POLL_INTERVAL_MS);
     }
   }
 
@@ -356,11 +643,13 @@ header, header::before, header::after {
         "Masukkan email pesanan Anda. Kami akan mengirim tautan tanda terima yang aman."
       ))}</p>
       <form data-order-email-form style="display:grid;gap:14px;justify-items:center;margin-top:18px;">
+        <input class="field-input" aria-label="Order number" name="number" required maxlength="24" placeholder="${escapeHtml(t("Order number","Nomor pesanan"))}" value="${escapeHtml(readOrderNumber())}">
         <input type="email" name="email" autocomplete="email" spellcheck="false" maxlength="254" required
           placeholder="${escapeHtml(t("Email address", "Alamat email"))}"
           style="width:min(320px,100%);height:40px;padding:0 0 2px;border:0;border-bottom:1px solid rgba(29,26,24,0.24);background:transparent;font:inherit;font-size:14px;text-align:center;">
         <button class="shop-btn" type="submit">${escapeHtml(t("Email receipt link", "Kirim tautan email"))}</button>
       </form>
+      <a class="shop-btn is-ghost" href="https://wa.me/${ORDER_PHONE}" rel="noreferrer">${escapeHtml(t("Ordered without email? Contact us","Tanpa email? Hubungi kami"))}</a>
     `;
 
     const form = missing.querySelector("[data-order-email-form]");
@@ -372,7 +661,7 @@ header, header::before, header::after {
       try {
         await fetch("/api/receipt/request", {
           method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ order_number: readOrderNumber(), email: value })
+          body: JSON.stringify({ order_number: form.elements.number.value, email: value })
         });
         missing.querySelector("p").textContent = t(
           "If the details match, we will email a secure link.",
@@ -386,8 +675,9 @@ header, header::before, header::after {
     });
   }
 
-  async function load() {
+  async function load(action = {}) {
     const orderNumber = readOrderNumber();
+    if (!orderNumber && /^\/order(?:\.html)?\/?$/.test(location.pathname)) return renderEmailPrompt();
     if (!orderNumber) return renderNotFound();
 
     const receiptToken = readReceiptToken(orderNumber);
@@ -397,15 +687,19 @@ header, header::before, header::after {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         cache: "no-store",
-        body: JSON.stringify({ receipt_token: receiptToken })
+        body: JSON.stringify({ receipt_token: receiptToken, ...action })
       });
       const data = await response.json().catch(() => null);
 
       if (!data?.ok || !data.order) {
+        // A step that failed must not take the whole order off the screen.
+        if (response.status !== 404 && Object.keys(action).length) return load();
+        if (response.status !== 404) return renderNotFound();
         try { window.sessionStorage.removeItem(`marvell-receipt:${orderNumber}`); } catch (_error) {}
         return renderEmailPrompt(data?.message);
       }
       render(data.order);
+      if (action.start_payment && safePage(data.order.online?.url)) location.assign(data.order.online.url);
     } catch (_error) {
       renderNotFound();
     }
@@ -415,13 +709,13 @@ header, header::before, header::after {
 })();
 </script>
 
-<script src="/assets/newsletter.js?v=20261007a"></script>
-<script src="assets/shared-contact.js?v=20260921f"></script>
-<script src="assets/favorites.js?v=20260923a"></script>
+<script src="/assets/newsletter.js?v=20261213a"></script>
+<script src="/assets/shared-contact.js?v=20260921f"></script>
+<script src="/assets/favorites.js?v=20260923a"></script>
 <script src="/assets/bag.js?v=20260921c"></script>
 <script src="/assets/account.js?v=20260923a"></script>
 
-<script src="assets/secondary-menu.js?v=20260923a"></script>
-<script src="assets/shared-footer.js?v=20260923c"></script>
+<script src="/assets/secondary-menu.js?v=20260923a"></script>
+<script src="/assets/shared-footer.js?v=20260923c"></script>
 </body>
 </html>

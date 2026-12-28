@@ -37,6 +37,7 @@
 
   const IMPRESSIONS_KEY = "marvell-note-impressions";
   const DONE_KEY = "marvell-note-subscribed";
+  const BREVO_SIGNUP_URL = "https://b74b65e1.sibforms.com/serve/MUIFAMKdIJhpOx1HWUl89JbsL4z_HZlai8gA9-4sm_PxS5PXcoOT3JqhIM_12M_niatvuQFdTCF9Iqou0a8-eEuQ10uiAUGg0oVJVQvNajyprzl8r2mVwhZLIPntzQmcN_fDT2Xhtlyb3ORHcSxpL5Vffjz2u4NbLUHFkIYyNo61mAw_3mKdIVSo581jm6qqsK-JpqT8uLJQHi2lEg==";
   const START = Date.now();
   const FIRST_INVITE_MS = 2 * 60 * 1000;
   const REPEAT_INVITE_MS = 5 * 60 * 1000;
@@ -83,7 +84,8 @@
     '.nl-form button:active:not(:disabled){transform:translateY(0)}',
     '.nl-form button:disabled{opacity:.5;cursor:default}',
     '.nl-terms{margin:14px 0 0;max-width:550px;font:12px/1.6 "Inter Tight",sans-serif;color:#858b91}',
-    '.nl-terms a{color:inherit;text-decoration:underline;text-underline-offset:3px}',
+    '.nl-terms a,.nl-signup-link{color:inherit;text-decoration:underline;text-underline-offset:3px}',
+    '.nl-signup-link{display:inline-block;margin-top:10px;font:12px/1.6 "Inter Tight",sans-serif;color:#000}',
     '.nl-status{margin:12px 0 0;font:14px/1.5 "Inter Tight",sans-serif;color:#35383a}',
     '.nl-status[data-tone=error]{color:#9a4a35}',
     '.nl-status[hidden]{display:none}',
@@ -93,7 +95,7 @@
        pieces of chrome rather than one stack sliding off the corner. The
        button moves up on narrow screens, so the lift moves with it. */
     ':root{--nl-card-lift:150px}',
-    '.nl-card{position:fixed;right:24px;bottom:var(--nl-card-lift);z-index:11020;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - var(--nl-card-lift) - 24px);overflow-y:auto;overscroll-behavior:contain;padding:54px 32px 48px;background:#fff;box-shadow:0 10px 42px #0003;font-family:"Inter Tight",sans-serif;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .4s ease,transform .4s ease}',
+    '.nl-card{position:fixed;right:24px;bottom:var(--nl-card-lift);z-index:11020;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - var(--nl-card-lift) - 24px);overflow-y:auto;overscroll-behavior:contain;padding:54px 32px 48px;background:#fff;font-family:"Inter Tight",sans-serif;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .4s ease,transform .4s ease}',
     '.nl-card.is-visible{opacity:1;transform:translateY(0);pointer-events:auto}',
     '.nl-card h2{font-size:30px;margin-bottom:20px}',
     '.nl-card[hidden]{display:none!important}',
@@ -675,7 +677,10 @@
     block.innerHTML = hasSubscribed()
       ? `<h2>${escapeHtml(t("Marvell updates", "Kabar Marvell"))}</h2>
          <p class="nl-status">${escapeHtml(SUCCESS())}</p>`
-      : `<h2>${escapeHtml(TITLE())}</h2>${formMarkup("footer")}`;
+      : `<h2>${escapeHtml(TITLE())}</h2>${formMarkup("footer")}
+         <a class="nl-signup-link" href="${BREVO_SIGNUP_URL}">${escapeHtml(t(
+           "Subscribe with email only", "Berlangganan dengan email saja"
+         ))}</a>`;
     const grid = footer.querySelector(".footer-grid");
     if (grid) grid.before(block);
     else footer.prepend(block);

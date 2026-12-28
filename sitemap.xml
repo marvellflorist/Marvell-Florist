@@ -49,27 +49,12 @@
     <loc>https://marvellflorist.com/featured</loc>
   </url>
   <url>
+    <loc>https://marvellflorist.com/featured?event=five-skies</loc>
+  </url>
+  <url>
     <loc>https://marvellflorist.com/journals</loc>
   </url>
   <url>
     <loc>https://marvellflorist.com/journal</loc>
-  </url>
-  <url>
-    <loc>https://marvellflorist.com/product/soft-tones-no-1</loc>
-  </url>
-  <url>
-    <loc>https://marvellflorist.com/product/soft-tones-no-2</loc>
-  </url>
-  <url>
-    <loc>https://marvellflorist.com/product/soft-tones-no-3</loc>
-  </url>
-  <url>
-    <loc>https://marvellflorist.com/product/soft-tones-no-4</loc>
-  </url>
-  <url>
-    <loc>https://marvellflorist.com/product/soft-tones-no-5</loc>
-  </url>
-  <url>
-    <loc>https://marvellflorist.com/product/soft-tones-no-6</loc>
   </url>
 </urlset>
