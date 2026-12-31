@@ -407,8 +407,16 @@ header, header::before, header::after {
     deadlineTimer = setTimeout(() => renderTransfer(order), Math.min(remaining + 50, 2 ** 31 - 1));
     if (order.payment_reported_at) {
       el("[data-order-status]").textContent = t("Checking your payment","Pembayaran sedang diperiksa");
-      msg.textContent = t("Thank you. We are checking our account and will email you once the money arrives. Please don't pay again.",
-        "Terima kasih. Kami sedang memeriksa rekening kami dan akan mengirim email begitu dananya masuk. Mohon jangan bayar lagi.");
+      msg.textContent = t("Thank you. Send us your transfer slip on WhatsApp so the shop can check it sooner. We will email you once the money arrives. Please don't pay again.",
+        "Terima kasih. Kirim bukti transfer Anda lewat WhatsApp agar toko dapat memeriksanya lebih cepat. Kami akan mengirim email begitu dananya masuk. Mohon jangan bayar lagi.");
+      // A slip on WhatsApp reaches the shop where its other orders arrive.
+      const slip = document.createElement("a");
+      slip.className = "shop-btn"; slip.id = "order-slip"; slip.target = "_blank"; slip.rel = "noopener noreferrer";
+      slip.textContent = t("Send transfer slip","Kirim bukti transfer");
+      slip.href = `https://wa.me/${ORDER_PHONE}?text=${encodeURIComponent(t(
+        `Hello, I have paid ${formatIdr(order.total_idr)} for order ${order.order_number}. Here is my transfer slip:`,
+        `Halo, saya sudah transfer ${formatIdr(order.total_idr)} untuk pesanan ${order.order_number}. Ini bukti transfernya:`))}`;
+      box.append(slip);
       note(box, t("Your pieces stay reserved until ","Rangkaian Anda tetap kami simpan sampai ") + time(order.transfer_due_at) + ".");
       again(30000);
       return;

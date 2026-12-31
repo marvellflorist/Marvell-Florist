@@ -1596,7 +1596,8 @@
               title: "Bisakah saya meminta desain kustom atau mengirim referensi?",
               tocTitle: "Permintaan kustom",
               paragraphs: [
-                "Bisa. Anda dapat mengirim gambar inspirasi, warna yang diinginkan, atau arahan gaya. Pekerjaan kustom adalah bagian dari proses dan akan dikonfirmasi melalui konsultasi."
+                "Bisa. Anda dapat mengirim gambar inspirasi, warna yang diinginkan, atau arahan gaya. Pekerjaan kustom adalah bagian dari proses dan akan dikonfirmasi melalui konsultasi.",
+                "Pengecualiannya papan bunga: teks ucapannya sesuai pesanan Anda, sedangkan desainnya mengikuti yang sedang kami sediakan untuk momen tersebut."
               ]
             },
             {
@@ -1670,7 +1671,8 @@
               title: "Can I request a custom design or send a reference?",
               tocTitle: "Custom requests",
               paragraphs: [
-                "Yes. Customers may send inspiration images, preferred colors, or style directions. Custom work is part of the process and is confirmed through consultation."
+                "Yes. Customers may send inspiration images, preferred colors, or style directions. Custom work is part of the process and is confirmed through consultation.",
+                "Flower boards are the exception: the wording is yours, and the design is the one we have for the occasion at the time."
               ]
             },
             {
@@ -2167,6 +2169,7 @@
               paragraphs: [
                 "Setiap rangkaian dibuat secara khusus.",
                 "Pelanggan dapat meminta warna, gaya, atau referensi tertentu, tetapi hasil yang persis sama tidak selalu dapat dijamin karena ketersediaan bunga, material, dan musim dapat berubah.",
+                "Pengecualiannya papan bunga: teks ucapannya sesuai pesanan Anda, sedangkan desainnya mengikuti yang sedang kami sediakan untuk momen tersebut.",
                 "Jika substitusi diperlukan, tampilan dan kualitas keseluruhan karya tetap menjadi prioritas.",
                 "Foto, kategori, dan harga yang ditampilkan di website bersifat referensial sampai detail akhirnya dikonfirmasi melalui konsultasi."
               ]
@@ -2247,6 +2250,7 @@
               paragraphs: [
                 "Each arrangement is custom-made.",
                 "Customers may request specific colors, styles, or references, but exact replication cannot be guaranteed because flower availability, materials, and seasonality vary.",
+                "Flower boards are the exception: the wording is yours, and the design is the one we have for the occasion at the time.",
                 "When substitutions are necessary, the overall look and quality of the arrangement remain the priority.",
                 "Images, categories, and listed prices on the website are provided as reference until the final details are confirmed through consultation."
               ]
