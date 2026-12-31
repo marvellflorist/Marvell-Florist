@@ -2780,6 +2780,7 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
   const testEl = document.getElementById("product-purchase-test");
 
   const showConsultation = () => {
+    setFaqOnline(false);
     if (purchaseEl) purchaseEl.hidden = true;
     if (unavailableEl) unavailableEl.hidden = true;
     if (waBtn instanceof HTMLElement) waBtn.hidden = false;
@@ -2837,6 +2838,7 @@ async function applyPurchaseMode(record, { priceEl, waBtn }) {
   if (unavailableEl) unavailableEl.hidden = true;
   if (waBtn instanceof HTMLElement) waBtn.hidden = true;
   purchaseEl.hidden = false;
+  setFaqOnline(availability.canBuy);
 
   if (availabilityEl) {
     availabilityEl.textContent = availability.text;
@@ -3032,9 +3034,17 @@ function buildWaLink(phone, options = {}) {
   ].filter(Boolean).join("\n");
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
+// A piece that can be bought here explains buying here, and anything else
+// keeps the WhatsApp wording. Known only once the catalogue has answered.
+let shownFaq = null;
+function setFaqOnline(online) {
+  if (!shownFaq || Boolean(shownFaq[3].online) === online) return;
+  renderFaq(shownFaq[0], shownFaq[1], shownFaq[2], { ...shownFaq[3], online });
+}
 function renderFaq(group, title, image, options = {}) {
   const wrap = document.getElementById("product-faq");
   if (!(wrap instanceof HTMLElement)) return;
+  shownFaq = [group, title, image, options];
   const faqGroups = getFaqGroups();
   const activeLanguage = typeof window.MarvellLanguage?.getLanguage === "function"
     ? window.MarvellLanguage.getLanguage()
@@ -3045,7 +3055,21 @@ function renderFaq(group, title, image, options = {}) {
     const faqTitle = String(item?.title || "").trim().toLowerCase();
     return faqTitle !== "pricing" && faqTitle !== "harga";
   });
-  const orderFaq = activeLanguage === "id"
+  let onlineOrder = null;
+  if (options?.online === true) {
+    const id = activeLanguage === "id";
+    const online = id ? [
+      { title: "Cara memesan?", content: "Pilih tanggal serta pengiriman atau ambil di toko pada Detail pesanan, lalu tambahkan ke tas dan selesaikan pesanan di situs ini. Pembayaran melalui transfer bank, dan kami mulai menyiapkan setelah pembayaran diterima.\nPerlu bantuan dulu? Kirim pesan kepada kami di WhatsApp." },
+      { title: "Pengiriman & Persiapan", content: "Pengiriman tersedia di seluruh Batam. Tandai lokasi di peta saat checkout untuk melihat biayanya sebelum membayar. Anda juga dapat mengambil pesanan di toko." }
+    ] : [
+      { title: "How to order?", content: "Choose your date and delivery or pickup in Order details, then add the piece to your bag and check out here. Payment is by bank transfer, and we begin once it has arrived.\nWould you like help first? Message us on WhatsApp." },
+      { title: "Delivery & Preparation", content: "Delivery is available across Batam. Mark the place on the map at checkout to see the fee before you pay. You can also collect your order from the shop." }
+    ];
+    const replaced = /^(?:delivery & preparation|ordering process|pengiriman & persiapan|proses pemesanan)$/i;
+    faqs.splice(0, faqs.length, ...faqs.filter((item) => !replaced.test(String(item?.title || "").trim())), online[1]);
+    onlineOrder = online[0];
+  }
+  const orderFaq = onlineOrder || (activeLanguage === "id"
     ? {
         title: "Cara memesan?",
         content: "Gunakan halaman ini sebagai referensi, lalu lanjutkan ke WhatsApp untuk mengonfirmasi detail desain, ketersediaan, waktu pengiriman, dan harga akhir sebelum rangkaian kami siapkan."
@@ -3053,7 +3077,7 @@ function renderFaq(group, title, image, options = {}) {
     : {
         title: "How to order?",
         content: "Use this page as a reference, then continue on WhatsApp to confirm design details, availability, delivery timing, and final pricing before we prepare your arrangement."
-      };
+      });
   const orderedFaqs = [orderFaq, ...faqs];
   const toFaqParagraphs = (content) => String(content || "")
     .split(/\n+/)

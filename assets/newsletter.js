@@ -522,6 +522,7 @@
       }
 
       put(DONE_KEY, true);
+      window.MarvellAnalytics?.track?.("newsletter_signup", { path: location.pathname });
       stopInvitations();
       // Built from the fields this submit validated, not from storage, so the
       // confirmation can only ever name the person who just filled it in.

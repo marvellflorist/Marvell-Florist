@@ -129,6 +129,12 @@ test("analytics rejects sensitive event payloads and strips order references fro
   assert.throws(() => validateEvent({ session_id, event_name: "page_view",
     properties: { email: "buyer@example.com" } }), /sensitive_properties/);
   assert.equal(safePath("/order/MV-2345-6789?receipt=secret"), "/order/:reference");
+  assert.deepEqual(validateEvent({ session_id, event_name: "click", properties: {
+    path: "/product", name: "product_bag_btn", area: "page", item: "dawn", to: "/bag?x=buyer@example.com" } }).properties,
+  { path: "/product", name: "product_bag_btn", area: "page", item: "dawn", to: "/bag" });
+  assert.deepEqual(validateEvent({ session_id, event_name: "click",
+    properties: { name: "Buyer@Example.com", to: "/order/MV-2345-6789" } }).properties, { to: "/order/:reference" });
+  assert.equal(normalizeTouch({ utm_source: "team" }).source, "team");
   assert.deepEqual(normalizeTouch({ utm_source: "IG", utm_medium: "Reel",
     utm_campaign: "October Launch" }), {
     source: "instagram", medium: "reel", campaign: "october_launch", content: null

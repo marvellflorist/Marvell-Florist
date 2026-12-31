@@ -6,8 +6,13 @@
   const LANGUAGE_PROMPT_KEY = "marvell-language-prompt-v1";
   const SESSION_KEY = "marvell-analytics-session-v1";
   const VERSION = "2026-09-01";
+  // The shop's own phones open marvellflorist.com/?utm_source=team once, and are
+  // then marked in every visit so they can be left out of the figures.
+  const TEAM_KEY = "marvell-team";
   let current = null;
   let sessionId = "";
+  // What happens before a visit has its number waits here for a moment.
+  let waiting = [];
   let previousFocus = null;
   const t = (en, id) => window.MarvellLanguage?.getLanguage?.() === "id" ? id : en;
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
@@ -252,6 +257,7 @@
 
   function stopAnalytics() {
     sessionId = "";
+    waiting = [];
     try { sessionStorage.removeItem(SESSION_KEY); } catch {}
     window.MarvellAnalytics?.disable?.();
     // Remove first-party GA identifiers when a previous choice is withdrawn.
@@ -305,28 +311,114 @@
     if (!current?.analytics || !current.receipt_id) return;
     const query = new URLSearchParams(location.search);
     let prior = "";
-    try { prior = sessionStorage.getItem(SESSION_KEY) || ""; } catch {}
+    let team = query.get("utm_source") === "team";
+    try {
+      prior = sessionStorage.getItem(SESSION_KEY) || "";
+      if (team) localStorage.setItem(TEAM_KEY, "1");
+      else team = localStorage.getItem(TEAM_KEY) === "1";
+    } catch {}
     try {
       const response = await fetch("/api/analytics/session", { method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ visitor_id: current.visitor_id, consent_receipt_id: current.receipt_id,
           session_id: prior, landing_path: location.pathname, referrer_category: referrerCategory(),
-          touch: { utm_source: query.get("utm_source"), utm_medium: query.get("utm_medium"),
+          touch: team ? { utm_source: "team" } : { utm_source: query.get("utm_source"), utm_medium: query.get("utm_medium"),
             utm_campaign: query.get("utm_campaign"), utm_content: query.get("utm_content") } }) });
       const data = await response.json();
       if (!response.ok || !data.session_id) return;
       sessionId = data.session_id;
       try { sessionStorage.setItem(SESSION_KEY, sessionId); } catch {}
       track("page_view", { path: location.pathname });
+      pageDetail();
+      for (const early of waiting.splice(0)) track(...early);
     } catch { /* optional measurement never changes the page */ }
   }
 
   function track(eventName, properties = {}, productSku = "") {
-    if (!current?.analytics || !sessionId) return;
+    if (!current?.analytics) return;
+    if (!sessionId) { if (waiting.length < 20) waiting.push([eventName, properties, productSku]); return; }
+    // keepalive lets a tap be counted even though it leaves the page.
     fetch("/api/analytics/event", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId, event_name: eventName,
+      keepalive: true, body: JSON.stringify({ session_id: sessionId, event_name: eventName,
         properties, product_sku: productSku }) }).catch(() => {});
   }
+
+  const token = (value, max = 60) => String(value || "").toLowerCase().normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "_").slice(0, max).replace(/^_+|_+$/g, "");
+  const pagePath = () => location.pathname.replace(/\.html$/, "").replace(/^\/index$/, "/");
+  // Pages where a control can carry someone's own words, so only its fixed
+  // name in the page's code is ever recorded there.
+  const personalPage = () => /^\/(?:account|order|checkout|bag|wishlist)(?:\/|$)/.test(pagePath());
+
+  /** Which bouquet or collection this page shows. */
+  function pageDetail() {
+    const query = new URLSearchParams(location.search), path = pagePath();
+    if (path === "/product") track("view_item", { path, item: token(query.get("title")), collection_id: token(query.get("category")) });
+    else if (path.startsWith("/product/")) track("view_item", { path: "/product", item: token(path.slice(9)) });
+    else if (path === "/featured") track("view_collection", { path, collection_id: token(query.get("event")) || "all" });
+    else if (path === "/gallery") track("view_collection", { path, collection_id: token(query.get("category")) || "all" });
+  }
+
+  /** A control's fixed name: never what a customer typed. */
+  function controlName(node, link) {
+    // An order number or a saved record's id is dropped from the name.
+    if (node.id) return token(node.id).replace(/_(?=[a-z0-9]*[0-9])[a-z0-9]{4,}.*$/, "") || "control";
+    const mark = [...node.attributes].find(({ name }) => /^data-/.test(name) && !/^data-(?:bound|lang|i18n)/.test(name));
+    if (!link && mark) return token(mark.name.slice(5) + (/^[a-z0-9 _-]{1,24}$/i.test(mark.value) && !personalPage() ? "_" + mark.value : ""));
+    if (node.classList[0]) {
+      // Repeated buttons, such as the questions on a page, are told apart by order.
+      const alike = link ? [] : [...document.getElementsByClassName(node.classList[0])];
+      return token(node.classList[0], 54) + (alike.length > 1 ? "_" + (alike.indexOf(node) + 1) : "");
+    }
+    return personalPage() ? node.tagName.toLowerCase() : token(node.getAttribute("aria-label") || node.textContent, 40) || node.tagName.toLowerCase();
+  }
+  function controlArea(node) {
+    if (node.closest(".mv-consent")) return "cookie_notice";
+    if (node.closest('.menu-head,.menu-body,.menu-view')) return "menu";
+    if (node.closest('[role="dialog"],dialog')) return "dialog";
+    if (node.closest("header")) return "header";
+    if (node.closest("footer")) return "footer";
+    return token(node.closest("section[id],article[id],aside[id]")?.id) || "page";
+  }
+  let last = { node: null, at: 0 };
+  function onClick(event) {
+    const node = event.target instanceof Element
+      ? event.target.closest('a[href],button,[role="button"],summary,input[type="submit"],input[type="button"]') : null;
+    if (!node || node.closest(".mv-consent")) return;
+    // Some phones report one tap twice.
+    const now = Date.now();
+    if (last.node === node && now - last.at < 500) return;
+    last = { node, at: now };
+    const link = node.tagName === "A" ? node : null;
+    const detail = { path: pagePath(), name: controlName(node, link), area: controlArea(node) };
+    let name = "click";
+    if (link) {
+      let to = null;
+      try { to = new URL(link.getAttribute("href"), location.href); } catch {}
+      if (to && /(?:^|\.)(?:wa\.me|whatsapp\.com)$/.test(to.hostname)) name = "whatsapp_click";
+      else if (to && /^(?:mailto|tel):$/.test(to.protocol)) detail.to = to.protocol.slice(0, -1);
+      else if (to && /^https?:$/.test(to.protocol)) {
+        detail.to = to.origin === location.origin ? to.pathname : token(to.hostname.replace(/^www\./, ""));
+        const item = to.origin === location.origin && !personalPage()
+          ? token(to.searchParams.get("title") || to.searchParams.get("event") || to.searchParams.get("category")) : "";
+        if (item) detail.item = item;
+      }
+    }
+    if (!detail.item && pagePath() === "/product") detail.item = token(new URLSearchParams(location.search).get("title"));
+    if (!detail.item) delete detail.item;
+    track(name, detail);
+  }
+  window.addEventListener("click", onClick, true);
+  // What people look for on the home page, once they pause typing.
+  let searching = 0;
+  window.addEventListener("input", (event) => {
+    if (event.target?.id !== "search-input") return;
+    clearTimeout(searching);
+    searching = setTimeout(() => {
+      const item = token(event.target.value, 40);
+      if (item.length > 2) track("search", { path: pagePath(), item });
+    }, 1500);
+  }, true);
 
   window.MarvellConsent = { open: () => show(true), track,
     sessionId: () => current?.analytics ? sessionId : "",
