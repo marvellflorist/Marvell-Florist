@@ -469,7 +469,7 @@
         </section>
       </div>
       <div class="footer-bottom">
-        <p class="footer-copyright">© 2006–2026 Marvell Florist</p>
+        <p class="footer-copyright">© 2006–2027 Marvell Florist</p>
         <div class="footer-brand" aria-label="Marvell Florist">MARVELL FLORIST</div>
         <div class="footer-language">
           <span class="footer-language-label" data-footer-language-label>Language</span>
