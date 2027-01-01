@@ -2,8 +2,6 @@
   "use strict";
   if (window.MarvellConsent) return;
   const KEY = "marvell-browser-consent-v1";
-  const LANGUAGE_KEY = "marvell-language";
-  const LANGUAGE_PROMPT_KEY = "marvell-language-prompt-v1";
   const SESSION_KEY = "marvell-analytics-session-v1";
   const VERSION = "2026-09-01";
   // The shop's own phones open marvellflorist.com/?utm_source=team once, and are
@@ -37,13 +35,11 @@
     .mv-consent.is-visible{opacity:1;pointer-events:auto}
     .mv-consent-panel{position:relative;box-sizing:border-box;width:min(100%,560px);max-height:calc(100dvh - 40px);overflow-y:auto;background:#fff;color:#1d1a18;padding:clamp(34px,4.4vw,52px) clamp(24px,5vw,56px) clamp(28px,3.4vw,40px);border:0;font:14px/1.7 "Inter Tight",Arial,sans-serif;opacity:0;transform:translateY(14px);transition:opacity .35s ease,transform .35s cubic-bezier(.22,1,.36,1)}
     .mv-consent.is-visible .mv-consent-panel{opacity:1;transform:translateY(0)}
-    .mv-consent-panel--language{text-align:center;width:min(100%,470px)}
     .mv-consent-panel h2{margin:0 0 14px;font:300 clamp(23px,2.5vw,31px)/1.24 "AdelioDisplayCondensed","Inter Tight",Arial,sans-serif;letter-spacing:.03em}
     .mv-consent-panel p{max-width:46ch;margin:0 0 14px;color:rgba(29,26,24,.58);font-size:13.5px;line-height:1.7}
     .mv-consent-panel p:last-child{margin-bottom:0}
     .mv-consent-panel p a{color:#1d1a18;text-underline-offset:3px}
     .mv-consent-note{margin:16px 0 0!important;font-size:12px!important;color:rgba(29,26,24,.45)!important}
-    .mv-consent-panel--language p{margin-left:auto;margin-right:auto}
     .mv-consent-close{position:absolute;top:clamp(16px,2vw,24px);right:clamp(16px,2vw,26px);width:34px;height:34px;border:0;background:none;color:#1d1a18;padding:0;cursor:pointer;font:22px/1 Arial,sans-serif;transition:opacity .2s ease}
     .mv-consent-close:hover,.mv-consent-close:focus-visible{opacity:.55;outline:none}
     .mv-consent-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;width:100%;margin-top:26px}
@@ -59,10 +55,7 @@
     .mv-consent-choice{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid rgba(29,26,24,.12);font-size:13.5px;cursor:pointer}
     .mv-consent-choice:last-child{border-bottom:0}
     .mv-consent-choice input{flex:none;width:17px;height:17px;margin:0;accent-color:#12100e;cursor:pointer}
-    .mv-consent-panel--language .mv-consent-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:24px}
-    .mv-consent-panel--language .mv-consent-primary{width:100%;padding:0 12px;background:transparent;color:#12100e}
-    .mv-consent-panel--language .mv-consent-primary:hover,.mv-consent-panel--language .mv-consent-primary:focus-visible{background:#12100e;color:#fff}
-    @media(max-width:600px){.mv-consent{padding:14px}.mv-consent-panel{max-height:calc(100dvh - 28px);padding:44px 22px 26px}.mv-consent-actions{gap:10px 16px}.mv-consent-panel--language .mv-consent-actions{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:600px){.mv-consent{padding:14px}.mv-consent-panel{max-height:calc(100dvh - 28px);padding:44px 22px 26px}.mv-consent-actions{gap:10px 16px}}
     @media(prefers-reduced-motion:reduce){.mv-consent,.mv-consent-panel,.mv-consent-actions button{transition:none}}`;
   document.head.appendChild(style);
 
@@ -105,57 +98,6 @@
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     });
-  }
-
-  function showLanguage() {
-    if (!document.querySelector(".mv-consent")) previousFocus = document.activeElement;
-    else { close(false, showLanguage); return; }
-    const layer = document.createElement("div");
-    layer.className = "mv-consent";
-    const panel = document.createElement("div");
-    panel.className = "mv-consent-panel mv-consent-panel--language";
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-modal", "true");
-    panel.setAttribute("aria-labelledby", "mv-language-title");
-    const dismiss = document.createElement("button");
-    dismiss.type = "button";
-    dismiss.className = "mv-consent-close";
-    dismiss.textContent = "×";
-    dismiss.setAttribute("aria-label", t("Continue with the current language", "Lanjutkan dengan bahasa saat ini"));
-    dismiss.addEventListener("click", () => chooseLanguage(window.MarvellLanguage?.getLanguage?.() || "en"));
-    const title = document.createElement("h2");
-    title.id = "mv-language-title";
-    title.textContent = t("Welcome to Marvell Florist", "Selamat datang di Marvell Florist");
-    const intro = document.createElement("p");
-    intro.textContent = t(
-      "Which language would you like to use?",
-      "Bahasa mana yang ingin Anda gunakan?"
-    );
-    const actions = document.createElement("div");
-    actions.className = "mv-consent-actions";
-    for (const [language, label] of [["en", "English"], ["id", "Bahasa Indonesia"]]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "mv-consent-primary";
-      button.textContent = label;
-      button.addEventListener("click", () => chooseLanguage(language));
-      actions.appendChild(button);
-    }
-    panel.append(dismiss, title, intro, actions);
-    layer.appendChild(panel); document.body.appendChild(layer);
-    addDialogKeyHandling(layer, panel, dismiss);
-    reveal(layer);
-    actions.querySelector("button")?.focus();
-  }
-
-  function chooseLanguage(language) {
-    const selected = language === "id" ? "id" : "en";
-    window.MarvellLanguage?.setLanguage?.(selected);
-    try {
-      localStorage.setItem(LANGUAGE_KEY, selected);
-      localStorage.setItem(LANGUAGE_PROMPT_KEY, selected);
-    } catch {}
-    close(false, () => show(false));
   }
 
   function show(manage = false) {
@@ -423,14 +365,9 @@
   window.MarvellConsent = { open: () => show(true), track,
     sessionId: () => current?.analytics ? sessionId : "",
     choices: () => current ? { analytics: current.analytics, marketing: current.marketing } : null };
-  const hasLanguagePromptChoice = () => {
-    const fromUrl = new URLSearchParams(location.search).get("lang")?.trim().toLowerCase();
-    if (fromUrl === "en" || fromUrl === "id") return true;
-    try { return ["en", "id"].includes(String(localStorage.getItem(LANGUAGE_PROMPT_KEY) || "").toLowerCase()); }
-    catch { return false; }
-  };
-  if (!hasLanguagePromptChoice()) showLanguage();
-  else if (!current) show(false);
+  // The site opens in the phone's own language (site-language.js); the menu and
+  // the footer both have a switch.
+  if (!current) show(false);
   else if (current.analytics) { window.MarvellAnalytics?.enable?.(); startAnalytics(); }
   else stopAnalytics();
 })();

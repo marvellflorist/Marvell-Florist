@@ -5,7 +5,7 @@ import { JSDOM } from "jsdom";
 
 const consentScript = await readFile(new URL("../assets/consent.js", import.meta.url), "utf8");
 
-test("language and cookie choices open as early centered dialogs with no persistent privacy button", async () => {
+test("the cookie choice opens as an early centered dialog, with no language question before it", async () => {
   const dom = new JSDOM("<!doctype html><html><head></head><body><button id='before'>Before</button></body></html>", {
     url: "https://marvellflorist.com/", runScripts: "outside-only"
   });
@@ -22,18 +22,12 @@ test("language and cookie choices open as early centered dialogs with no persist
 
   const dialog = window.document.querySelector('[role="dialog"][aria-modal="true"]');
   assert.ok(dialog);
-  assert.match(dialog.textContent, /Welcome to Marvell Florist/);
+  assert.doesNotMatch(window.document.body.textContent, /Which language/);
   assert.equal(window.document.querySelector(".mv-privacy-btn"), null);
   assert.match(window.document.querySelector("style").textContent, /place-items:center/);
   assert.match(window.document.querySelector("style").textContent, /backdrop-filter:blur/);
 
-  const languageButtons = [...dialog.querySelectorAll(".mv-consent-actions button")];
-  assert.deepEqual(languageButtons.map((button) => button.textContent), ["English", "Bahasa Indonesia"]);
-  languageButtons[0].click();
-  await new Promise((resolve) => setTimeout(resolve, 380));
-  assert.equal(window.localStorage.getItem("marvell-language-prompt-v1"), "en", "the welcome choice is remembered separately from a language query");
-
-  const cookieDialog = window.document.querySelector('[role="dialog"][aria-modal="true"]');
+  const cookieDialog = dialog;
   assert.match(cookieDialog.textContent, /We Use Cookies/);
   assert.match(cookieDialog.textContent, /Privacy Policy/);
   assert.equal(cookieDialog.querySelector('a[href="/privacy-policy.html"]')?.textContent, "Privacy Policy");
@@ -71,7 +65,6 @@ test("the footer has a regular cookie settings control", async () => {
 async function openPage(url, { analytics = true, body = "" } = {}) {
   const dom = new JSDOM(`<!doctype html><html><head></head><body>${body}</body></html>`, { url, runScripts: "outside-only" });
   const { window } = dom, events = [], sessions = [];
-  window.localStorage.setItem("marvell-language-prompt-v1", "en");
   window.localStorage.setItem("marvell-browser-consent-v1", JSON.stringify({ version: "2026-09-01",
     visitor_id: "d8a26c6d-3d1e-42fd-9b44-72e2080e31cd", analytics, marketing: false, receipt_id: "r1" }));
   window.fetch = async (address, options) => {
